@@ -149,12 +149,6 @@ fun SettingsCategoryRouteScreen(
     var showLauncherPicker by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
-    // 弹窗的选中回调会先更新 activeDialog 关闭弹窗；延迟两帧再重建 Activity，
-    // 避免 Activity.recreate() 阻塞主线程导致弹窗停留。
-    fun recreateAfterDialogDismiss() {
-        coroutineScope.runAfterUiSettles { activity.recreate() }
-    }
-
     val backupExportSuccess = stringResource(R.string.backup_export_success)
     val backupExportFailed = stringResource(R.string.backup_export_failed)
     val requestPipAlert = stringResource(R.string.request_pip_alert)
@@ -269,9 +263,10 @@ fun SettingsCategoryRouteScreen(
             if (value != Preferences.useDarkMode) {
                 saveString(HOME_USE_DARK_MODE, value)
                 // 立即刷新设置项状态；follow_system 与 always_off 在浅色系统下
-                // 可能不会触发 Activity 重建，必须手动刷新才能看到选择变化
+                // 可能不会触发配置变化，必须手动刷新才能看到选择变化
                 refreshKey++
-                // AppCompatDelegate 会自行重建 Activity；先等待弹窗关闭再切换
+                // MainActivity 已声明 uiMode，AppCompat 会原地更新资源而不是重建；
+                // 先等待弹窗关闭再切换，避免切换瞬间压在弹窗动画上
                 coroutineScope.runAfterUiSettles {
                     ThemeUtils.applyDarkModeFromPreferences(context)
                 }
@@ -345,13 +340,11 @@ fun SettingsCategoryRouteScreen(
         onThemeColorChange = { key ->
             saveString(HOME_THEME_COLOR, key)
             refreshKey++
-            recreateAfterDialogDismiss()
         },
         onPureBlackDarkModeChange = { enabled ->
             if (enabled != Preferences.pureBlackDarkMode) {
                 saveBoolean(HOME_PURE_BLACK_DARK_MODE, enabled)
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onHomeCategoryPreferencesChange = { order, hiddenKeys ->
@@ -389,7 +382,9 @@ fun SettingsCategoryRouteScreen(
             if (old != value) {
                 Preferences.preferenceSp.edit { putString(HOME_APP_LANGUAGE, value) }
                 refreshKey++
-                recreateAfterDialogDismiss()
+                // 语言目前写进 attachBaseContext 的 Configuration，仍需重建；
+                // 下一步会改为 AppCompatDelegate.setApplicationLocales + configChanges。
+                coroutineScope.runAfterUiSettles { activity.recreate() }
             }
         },
         onAppFontScaleChange = { key ->
@@ -399,14 +394,12 @@ fun SettingsCategoryRouteScreen(
                     putString(SettingsPreferenceKeys.APP_FONT_SCALE, pref.key)
                 }
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onIgnoreSystemDisplaySizeChange = { enabled ->
             if (enabled != Preferences.ignoreSystemDisplaySize) {
                 saveBoolean(SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE, enabled)
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onCheckUpdate = {

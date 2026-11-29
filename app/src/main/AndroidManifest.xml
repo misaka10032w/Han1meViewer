@@ -83,7 +83,7 @@
         <activity
             android:name=".ui.activity.MainActivity"
             android:supportsPictureInPicture="true"
-            android:configChanges="orientation|smallestScreenSize|screenLayout|screenSize|keyboardHidden"
+            android:configChanges="orientation|smallestScreenSize|screenLayout|screenSize|keyboardHidden|uiMode|fontScale|density"
             android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Hanime">
