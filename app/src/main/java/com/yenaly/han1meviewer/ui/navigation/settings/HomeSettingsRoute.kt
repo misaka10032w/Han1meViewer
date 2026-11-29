@@ -52,6 +52,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.BackupManager
 import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.base.AppFontScale
+import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -92,7 +93,6 @@ private const val HOME_DISABLE_PREDICTIVE_BACK = "disable_predictive_back"
 private const val HOME_SHOW_EXIT_CONFIRM = "show_exit_confirm"
 private const val HOME_DISABLE_COMMENTS = "disable_comments"
 private const val HOME_USE_LOCK_SCREEN = "use_lock_screen"
-private const val HOME_APP_LANGUAGE = "app_language"
 private const val HOME_THEME_COLOR = "theme_color"
 private const val HOME_PURE_BLACK_DARK_MODE = "pure_black_dark_mode"
 private const val HOME_SEARCH_GRID_COLUMNS_COMPACT = "search_grid_columns_compact"
@@ -378,13 +378,18 @@ fun SettingsCategoryRouteScreen(
         },
         onOpenPlayerSettings = onNavigateToPlayerSettings,
         onOpenAppLanguageSettings = { value ->
-            val old = Preferences.preferenceSp.getString(HOME_APP_LANGUAGE, "system") ?: "system"
+            val old = Preferences.preferenceSp.getString(
+                SettingsPreferenceKeys.APP_LANGUAGE,
+                "system"
+            ) ?: "system"
             if (old != value) {
-                Preferences.preferenceSp.edit { putString(HOME_APP_LANGUAGE, value) }
+                Preferences.preferenceSp.edit {
+                    putString(SettingsPreferenceKeys.APP_LANGUAGE, value)
+                }
                 refreshKey++
-                // 语言目前写进 attachBaseContext 的 Configuration，仍需重建；
-                // 下一步会改为 AppCompatDelegate.setApplicationLocales + configChanges。
-                coroutineScope.runAfterUiSettles { activity.recreate() }
+                // MainActivity 声明了 locale|layoutDirection，AppCompat / 框架会
+                // 原地更新 Resources，不再重建 Activity。
+                AppLocale.applyAppLanguage(value)
             }
         },
         onAppFontScaleChange = { key ->
@@ -618,8 +623,10 @@ private fun buildHomeSettingsUiState(
         "always_on" -> context.getString(R.string.always_on)
         else -> Preferences.useDarkMode
     }
-    val appLanguageValue =
-        Preferences.preferenceSp.getString(HOME_APP_LANGUAGE, "system") ?: "system"
+    val appLanguageValue = Preferences.preferenceSp.getString(
+        SettingsPreferenceKeys.APP_LANGUAGE,
+        "system"
+    ) ?: "system"
     val appLanguageLabel = when (appLanguageValue) {
         "system" -> context.getString(R.string.follow_system)
         "zh-rCN" -> context.getString(R.string.simplified_chinese)

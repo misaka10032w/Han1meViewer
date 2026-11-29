@@ -1,6 +1,7 @@
 package com.yenaly.han1meviewer.base
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -43,9 +44,17 @@ open class BaseFragmentActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setUiStyle()
         super.onCreate(savedInstanceState)
+        // 把设置里的语言同步给 AppCompat/框架：API < 33 时 setApplicationLocales
+        // 只保存静态状态，必须在 delegate 挂上后调用，否则系统语言变化会盖掉显式语言。
+        AppLocale.syncApplicationLocales(this)
     }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.syncDefaultLocale(newConfig)
     }
 }
