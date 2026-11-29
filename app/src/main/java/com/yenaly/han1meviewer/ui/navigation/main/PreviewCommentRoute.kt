@@ -36,6 +36,8 @@ import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
+import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
 import com.yenaly.han1meviewer.ui.screen.home.preview.shiftMonthCode
 import com.yenaly.han1meviewer.ui.screen.home.preview.toNormalDateLabel
 import com.yenaly.han1meviewer.ui.screen.video.ChildCommentScreen
@@ -262,36 +264,39 @@ fun PreviewCommentRouteScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(R.string.latest_hanime_comment, currentDateLabel))
-                },
-                navigationIcon = {
-                    FilledIconButton(onClick = onBack) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                actions = {
-                    FilledIconButton(onClick = { shiftCommentMonth(-1) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.previous_month),
-                        )
-                    }
-                    FilledIconButton(
-                        onClick = { shiftCommentMonth(1) },
-                        enabled = currentDateCode < currentMonth,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(R.string.next_month),
-                        )
-                    }
-                },
-            )
+            HanimeAppBarSurface {
+                TopAppBar(
+                    colors = hanimeTopAppBarColors(),
+                    title = {
+                        Text(stringResource(R.string.latest_hanime_comment, currentDateLabel))
+                    },
+                    navigationIcon = {
+                        FilledIconButton(onClick = onBack) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
+                                contentDescription = stringResource(R.string.back),
+                            )
+                        }
+                    },
+                    actions = {
+                        FilledIconButton(onClick = { shiftCommentMonth(-1) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.previous_month),
+                            )
+                        }
+                        FilledIconButton(
+                            onClick = { shiftCommentMonth(1) },
+                            enabled = currentDateCode < currentMonth,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.next_month),
+                            )
+                        }
+                        },
+                )
+            }
         }
     ) { paddingValues ->
         key(currentDateCode) {

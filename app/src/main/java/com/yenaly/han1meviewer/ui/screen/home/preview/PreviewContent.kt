@@ -52,6 +52,8 @@ import com.yenaly.han1meviewer.logic.exception.HanimeNotFoundException
 import com.yenaly.han1meviewer.logic.model.HanimePreview
 import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.pienization
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
+import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
@@ -69,70 +71,73 @@ fun PreviewContent(
 ) {
     val loadingHint = rememberRandomLoadingHint()
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                AnimatedContent(
-                    targetState = uiState.currentDateLabel,
-                    transitionSpec = {
-                        val forward = uiState.monthAnimationDirection >= 0
-                        (slideInVertically(
-                            animationSpec = tween(320, easing = LinearOutSlowInEasing),
-                            initialOffsetY = { height -> if (forward) height / 2 else -height / 2 }
-                        ) + fadeIn(
-                            animationSpec = tween(
-                                260,
-                                delayMillis = 40,
-                                easing = LinearOutSlowInEasing
-                            )
-                        )) togetherWith
-                                (slideOutVertically(
-                                    animationSpec = tween(220, easing = FastOutLinearInEasing),
-                                    targetOffsetY = { height -> if (forward) -height / 2 else height / 2 }
-                                ) + fadeOut(
-                                    animationSpec = tween(170, easing = FastOutLinearInEasing)
-                                ))
-                    },
-                    label = "preview_month_title",
-                ) { animatedDateLabel ->
-                    Text(stringResource(R.string.latest_hanime_list_monthly, animatedDateLabel))
-                }
-            },
-            navigationIcon = {
-                FilledIconButton(onClick = { onEvent(PreviewEvent.OnBack) }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
-                        contentDescription = stringResource(R.string.back),
-                    )
-                }
-            },
-            actions = {
-                FilledIconButton(onClick = { onEvent(PreviewEvent.OnOpenGetchuPreview) }) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = stringResource(R.string.getchu_preview),
-                    )
-                }
-                FilledIconButton(onClick = {
-                    onEvent(PreviewEvent.OnOpenComment(
-                        uiState.currentDateLabel,
-                        uiState.monthHeaderState.dateCode
-                    ))
-                }) {
-                    BadgedBox(
-                        badge = {
-                            if (uiState.commentCount > 0) {
-                                Badge { Text(uiState.commentCount.toString()) }
-                            }
-                        }
-                    ) {
+        HanimeAppBarSurface {
+            TopAppBar(
+                colors = hanimeTopAppBarColors(),
+                title = {
+                    AnimatedContent(
+                        targetState = uiState.currentDateLabel,
+                        transitionSpec = {
+                            val forward = uiState.monthAnimationDirection >= 0
+                            (slideInVertically(
+                                animationSpec = tween(320, easing = LinearOutSlowInEasing),
+                                initialOffsetY = { height -> if (forward) height / 2 else -height / 2 }
+                            ) + fadeIn(
+                                animationSpec = tween(
+                                    260,
+                                    delayMillis = 40,
+                                    easing = LinearOutSlowInEasing
+                                )
+                            )) togetherWith
+                                    (slideOutVertically(
+                                        animationSpec = tween(220, easing = FastOutLinearInEasing),
+                                        targetOffsetY = { height -> if (forward) -height / 2 else height / 2 }
+                                    ) + fadeOut(
+                                        animationSpec = tween(170, easing = FastOutLinearInEasing)
+                                    ))
+                        },
+                        label = "preview_month_title",
+                    ) { animatedDateLabel ->
+                        Text(stringResource(R.string.latest_hanime_list_monthly, animatedDateLabel))
+                    }
+                },
+                navigationIcon = {
+                    FilledIconButton(onClick = { onEvent(PreviewEvent.OnBack) }) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_baseline_comment_24),
-                            contentDescription = stringResource(R.string.comment),
+                            painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
-                }
-            },
-        )
+                },
+                actions = {
+                    FilledIconButton(onClick = { onEvent(PreviewEvent.OnOpenGetchuPreview) }) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = stringResource(R.string.getchu_preview),
+                        )
+                    }
+                    FilledIconButton(onClick = {
+                        onEvent(PreviewEvent.OnOpenComment(
+                            uiState.currentDateLabel,
+                            uiState.monthHeaderState.dateCode
+                        ))
+                    }) {
+                        BadgedBox(
+                            badge = {
+                                if (uiState.commentCount > 0) {
+                                    Badge { Text(uiState.commentCount.toString()) }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_comment_24),
+                                contentDescription = stringResource(R.string.comment),
+                            )
+                        }
+                    }
+                },
+            )
+        }
 
         LazyColumn(
             modifier = Modifier

@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.activity.MainActivity
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
+import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
 import com.yenaly.han1meviewer.ui.navigation.main.navigateSettingsCategoryDestination
 import com.yenaly.han1meviewer.ui.screen.settings.SettingsCategoryItem
 import com.yenaly.han1meviewer.util.findActivityOrNull
@@ -101,19 +103,22 @@ private fun SettingsSinglePaneScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (currentScreen.showToolbar) {
-                TopAppBar(
-                    title = { Text(stringResource(currentScreen.titleRes)) },
-                    navigationIcon = {
-                        FilledIconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                            )
-                        }
-                    },
-                    actions = { actions() },
-                    modifier = Modifier.statusBarsPadding(),
-                )
+                HanimeAppBarSurface {
+                    TopAppBar(
+                        colors = hanimeTopAppBarColors(),
+                        title = { Text(stringResource(currentScreen.titleRes)) },
+                        navigationIcon = {
+                            FilledIconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.back),
+                                )
+                            }
+                        },
+                        actions = { actions() },
+                        modifier = Modifier.statusBarsPadding(),
+                    )
+                }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
