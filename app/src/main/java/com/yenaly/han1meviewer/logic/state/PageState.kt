@@ -30,13 +30,7 @@ sealed class PageState<out T> {
     ) : PageState<T>()
 }
 
-val <T> PageState<T>.hasData: Boolean
-    get() = when (this) {
-        is PageState.Success -> true
-        is PageState.Error -> cachedInfo != null
-        else -> false
-    }
-
+/** 手里有可展示的数据时非空：[Success] 的 info，或 [Error] 保留的缓存。 */
 val <T> PageState<T>.dataOrNull: T?
     get() = when (this) {
         is PageState.Success -> info

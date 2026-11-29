@@ -13,18 +13,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.pienization
 import com.yenaly.han1meviewer.ui.component.PageContent
-import com.yenaly.han1meviewer.ui.component.isFirstPageEmpty
-import com.yenaly.han1meviewer.ui.component.isFirstPageError
-import com.yenaly.han1meviewer.ui.component.isFirstPageLoading
 import com.yenaly.han1meviewer.ui.screen.home.preview.PreviewImageViewerDialog
 import com.yenaly.han1meviewer.ui.screen.home.preview.PreviewImageViewerState
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import androidx.compose.foundation.layout.padding
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,27 +48,30 @@ fun GetchuPreviewDetailScreen(
         onBack = onBack,
     ) { innerPadding ->
         PageContent(
-            isLoading = state.isFirstPageLoading,
-            isError = state.isFirstPageError,
-            isEmpty = state.isFirstPageEmpty,
-            errorMessage = (state as? PageState.Error)?.throwable?.pienization.toString(),
-            onRetry = { viewModel.getDetail(id) },
+            state = state,
+            // 保留原有的错误文案格式（pienization）
+            error = {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    ErrorContent(
+                        message = it.pienization.toString(),
+                        onRetry = { viewModel.getDetail(id) },
+                    )
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            loadingMessage = loadingHint
-        ) {
-            state.dataOrNull?.let { detail ->
-                GetchuPreviewDetailContent(
-                    detail = detail,
-                    onOpenImage = { index, images ->
-                        imageViewerState = PreviewImageViewerState(images, index)
-                    },
-                    onNavigateToDetail = onNavigateToDetail,
-                    onNavigateToVideoUrl = onNavigateToVideoUrl,
-                    imageLoader = imageLoader
-                )
-            }
+            loadingMessage = loadingHint,
+        ) { detail ->
+            GetchuPreviewDetailContent(
+                detail = detail,
+                onOpenImage = { index, images ->
+                    imageViewerState = PreviewImageViewerState(images, index)
+                },
+                onNavigateToDetail = onNavigateToDetail,
+                onNavigateToVideoUrl = onNavigateToVideoUrl,
+                imageLoader = imageLoader
+            )
         }
     }
 
