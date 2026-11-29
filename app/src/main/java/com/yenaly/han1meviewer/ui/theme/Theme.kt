@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -11,11 +15,12 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -55,9 +60,10 @@ fun HanimeTheme(
 
         else -> preset.colorScheme(isDark)
     }
-    val colorScheme =
+    val targetColorScheme =
         if (isDark && appearance.pureBlack) presetColorScheme.toPureBlackColorScheme()
         else presetColorScheme
+    val colorScheme = animateColorScheme(targetColorScheme)
 
     // 取系统原始值，而不是 Activity 的 Configuration：AppLocale.wrap 会把旧的
     // 字体/密度覆盖写进 Activity，切换设置后不重建时那份值已经过期。
@@ -70,7 +76,7 @@ fun HanimeTheme(
     }
     val compatEnabled = appearance.ignoreSystemDisplaySize && !LocalInspectionMode.current
 
-    SyncSystemBars(isDark)
+    SyncSystemBars(backgroundColor = colorScheme.background)
 
     // 密度同时兼容「显示大小」：以系统 density 为输入，而不是当前窗口已经
     // 被 AppLocale.wrap 调整过的 density，这样开/关设置时不会叠加。
@@ -115,19 +121,112 @@ private fun AppMaterialTheme(
     }
 }
 
+private val ThemeColorAnimationSpec: AnimationSpec<Color> =
+    tween(durationMillis = 320, easing = FastOutSlowInEasing)
+
 /**
- * 主题切换不再重建 Activity，`enableEdgeToEdge` 初始化时算好的系统栏图标颜色
- * 不会自动更新，这里按当前明暗同步一次。
+ * 把整套 Material ColorScheme 从当前值补间到目标值，避免主题色/夜间模式突变。
+ * 初始组合时 [animateColorAsState] 直接以目标值为起点，不会启动动画。
  */
 @Composable
-private fun SyncSystemBars(darkTheme: Boolean) {
+private fun animateColorScheme(target: ColorScheme): ColorScheme = target.copy(
+    primary = animateSchemeColor(target.primary, "primary"),
+    onPrimary = animateSchemeColor(target.onPrimary, "onPrimary"),
+    primaryContainer = animateSchemeColor(target.primaryContainer, "primaryContainer"),
+    onPrimaryContainer = animateSchemeColor(target.onPrimaryContainer, "onPrimaryContainer"),
+    inversePrimary = animateSchemeColor(target.inversePrimary, "inversePrimary"),
+    secondary = animateSchemeColor(target.secondary, "secondary"),
+    onSecondary = animateSchemeColor(target.onSecondary, "onSecondary"),
+    secondaryContainer = animateSchemeColor(target.secondaryContainer, "secondaryContainer"),
+    onSecondaryContainer = animateSchemeColor(
+        target.onSecondaryContainer,
+        "onSecondaryContainer"
+    ),
+    tertiary = animateSchemeColor(target.tertiary, "tertiary"),
+    onTertiary = animateSchemeColor(target.onTertiary, "onTertiary"),
+    tertiaryContainer = animateSchemeColor(target.tertiaryContainer, "tertiaryContainer"),
+    onTertiaryContainer = animateSchemeColor(
+        target.onTertiaryContainer,
+        "onTertiaryContainer"
+    ),
+    background = animateSchemeColor(target.background, "background"),
+    onBackground = animateSchemeColor(target.onBackground, "onBackground"),
+    surface = animateSchemeColor(target.surface, "surface"),
+    onSurface = animateSchemeColor(target.onSurface, "onSurface"),
+    surfaceVariant = animateSchemeColor(target.surfaceVariant, "surfaceVariant"),
+    onSurfaceVariant = animateSchemeColor(target.onSurfaceVariant, "onSurfaceVariant"),
+    surfaceTint = animateSchemeColor(target.surfaceTint, "surfaceTint"),
+    inverseSurface = animateSchemeColor(target.inverseSurface, "inverseSurface"),
+    inverseOnSurface = animateSchemeColor(target.inverseOnSurface, "inverseOnSurface"),
+    error = animateSchemeColor(target.error, "error"),
+    onError = animateSchemeColor(target.onError, "onError"),
+    errorContainer = animateSchemeColor(target.errorContainer, "errorContainer"),
+    onErrorContainer = animateSchemeColor(target.onErrorContainer, "onErrorContainer"),
+    outline = animateSchemeColor(target.outline, "outline"),
+    outlineVariant = animateSchemeColor(target.outlineVariant, "outlineVariant"),
+    scrim = animateSchemeColor(target.scrim, "scrim"),
+    surfaceBright = animateSchemeColor(target.surfaceBright, "surfaceBright"),
+    surfaceDim = animateSchemeColor(target.surfaceDim, "surfaceDim"),
+    surfaceContainer = animateSchemeColor(target.surfaceContainer, "surfaceContainer"),
+    surfaceContainerHigh = animateSchemeColor(
+        target.surfaceContainerHigh,
+        "surfaceContainerHigh"
+    ),
+    surfaceContainerHighest = animateSchemeColor(
+        target.surfaceContainerHighest,
+        "surfaceContainerHighest"
+    ),
+    surfaceContainerLow = animateSchemeColor(target.surfaceContainerLow, "surfaceContainerLow"),
+    surfaceContainerLowest = animateSchemeColor(
+        target.surfaceContainerLowest,
+        "surfaceContainerLowest"
+    ),
+    primaryFixed = animateSchemeColor(target.primaryFixed, "primaryFixed"),
+    primaryFixedDim = animateSchemeColor(target.primaryFixedDim, "primaryFixedDim"),
+    onPrimaryFixed = animateSchemeColor(target.onPrimaryFixed, "onPrimaryFixed"),
+    onPrimaryFixedVariant = animateSchemeColor(
+        target.onPrimaryFixedVariant,
+        "onPrimaryFixedVariant"
+    ),
+    secondaryFixed = animateSchemeColor(target.secondaryFixed, "secondaryFixed"),
+    secondaryFixedDim = animateSchemeColor(target.secondaryFixedDim, "secondaryFixedDim"),
+    onSecondaryFixed = animateSchemeColor(target.onSecondaryFixed, "onSecondaryFixed"),
+    onSecondaryFixedVariant = animateSchemeColor(
+        target.onSecondaryFixedVariant,
+        "onSecondaryFixedVariant"
+    ),
+    tertiaryFixed = animateSchemeColor(target.tertiaryFixed, "tertiaryFixed"),
+    tertiaryFixedDim = animateSchemeColor(target.tertiaryFixedDim, "tertiaryFixedDim"),
+    onTertiaryFixed = animateSchemeColor(target.onTertiaryFixed, "onTertiaryFixed"),
+    onTertiaryFixedVariant = animateSchemeColor(
+        target.onTertiaryFixedVariant,
+        "onTertiaryFixedVariant"
+    ),
+)
+
+@Composable
+private fun animateSchemeColor(target: Color, label: String): Color =
+    animateColorAsState(
+        targetValue = target,
+        animationSpec = ThemeColorAnimationSpec,
+        label = label,
+    ).value
+
+/**
+ * 主题切换不再重建 Activity，`enableEdgeToEdge` 初始化时算好的系统栏图标颜色
+ * 不会自动更新。这里跟随动画中的背景亮度，在跨过中间灰时切换一次，避免
+ * 颜色还在过渡时图标就突然反色。
+ */
+@Composable
+private fun SyncSystemBars(backgroundColor: Color) {
+    val lightIcons = backgroundColor.luminance() > 0.5f
     val view = LocalView.current
     if (view.isInEditMode) return
     val activity = view.context.findActivityOrNull<Activity>() ?: return
-    SideEffect {
+    LaunchedEffect(lightIcons) {
         WindowCompat.getInsetsController(activity.window, view).apply {
-            isAppearanceLightStatusBars = !darkTheme
-            isAppearanceLightNavigationBars = !darkTheme
+            isAppearanceLightStatusBars = lightIcons
+            isAppearanceLightNavigationBars = lightIcons
         }
     }
 }
