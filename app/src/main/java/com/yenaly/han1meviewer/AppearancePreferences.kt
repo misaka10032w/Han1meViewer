@@ -22,6 +22,7 @@ data class AppearanceState(
     val darkMode: String,
     val themeColor: String,
     val pureBlack: Boolean,
+    val language: String,
     val fontScale: AppFontScale,
     val ignoreSystemDisplaySize: Boolean,
 ) {
@@ -30,6 +31,7 @@ data class AppearanceState(
             darkMode = "always_off",
             themeColor = ThemeColorPreset.DEFAULT.key,
             pureBlack = false,
+            language = "system",
             fontScale = AppFontScale.DEFAULT,
             ignoreSystemDisplaySize = AppDisplayDensity.DEFAULT_ENABLED,
         )
@@ -42,6 +44,7 @@ object AppearancePreferences {
         SettingsPreferenceKeys.USE_DARK_MODE,
         SettingsPreferenceKeys.THEME_COLOR,
         SettingsPreferenceKeys.PURE_BLACK_DARK_MODE,
+        SettingsPreferenceKeys.APP_LANGUAGE,
         SettingsPreferenceKeys.APP_FONT_SCALE,
         SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE,
     )
@@ -77,6 +80,7 @@ object AppearancePreferences {
             ThemeColorPreset.DEFAULT.key
         ) ?: ThemeColorPreset.DEFAULT.key,
         pureBlack = prefs.getBoolean(SettingsPreferenceKeys.PURE_BLACK_DARK_MODE, false),
+        language = prefs.getString(SettingsPreferenceKeys.APP_LANGUAGE, "system") ?: "system",
         fontScale = AppFontScale.fromKey(
             prefs.getString(SettingsPreferenceKeys.APP_FONT_SCALE, AppFontScale.DEFAULT.key)
         ),

@@ -56,5 +56,8 @@ open class BaseFragmentActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppLocale.syncDefaultLocale(newConfig)
+        // 系统配置变更会把 Resources 重置回 attach 时的 override，运行时覆盖需重新套用；
+        // 放在 super 之后，uiMode 才是 AppCompat 更新过的值。
+        AppLocale.applyRuntimeConfiguration(this)
     }
 }

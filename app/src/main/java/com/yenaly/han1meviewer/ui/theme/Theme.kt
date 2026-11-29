@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
@@ -30,6 +31,7 @@ import androidx.core.view.WindowCompat
 import com.yenaly.han1meviewer.AppearancePreferences
 import com.yenaly.han1meviewer.base.AppDisplayDensity
 import com.yenaly.han1meviewer.base.AppFontScale
+import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.displayRealWidthPx
 import com.yenaly.han1meviewer.util.findActivityOrNull
 
@@ -78,27 +80,66 @@ fun HanimeTheme(
 
     SyncSystemBars(backgroundColor = colorScheme.background)
 
-    // 密度同时兼容「显示大小」：以系统 density 为输入，而不是当前窗口已经
-    // 被 AppLocale.wrap 调整过的 density，这样开/关设置时不会叠加。
-    // 折叠 / 分屏等不重建 Activity 的窗口尺寸变化也在这里刷新。
-    BoxWithConstraints {
-        val resolvedDensity = if (compatEnabled) {
-            val displayWidthPx = remember(LocalConfiguration.current) {
-                displayRealWidthPx()
-            }
-            AppDisplayDensity.resolve(
-                currentDensity = systemMetrics.density,
-                windowWidthPx = constraints.maxWidth,
-                displayWidthPx = displayWidthPx,
-                enabled = true,
-            )
+    // 运行时覆盖分两路：LocalContext/LocalConfiguration 让主内容立刻读到新配置；
+    // applyRuntimeConfiguration 写回 Activity Resources，覆盖不走 LocalContext 的 Dialog/Popup/BottomSheet。
+    val inspection = LocalInspectionMode.current
+    val baseContext = LocalContext.current
+    val runtimeConfigContext = remember(
+        baseContext,
+        configuration,
+        appearance.language,
+        appearance.fontScale,
+        appearance.ignoreSystemDisplaySize,
+        inspection,
+    ) {
+        if (inspection) baseContext else AppLocale.wrapForRuntime(baseContext)
+    }
+    val localContext = remember(baseContext, runtimeConfigContext, inspection) {
+        if (inspection) {
+            baseContext
         } else {
-            systemMetrics.density
+            AppLocale.configurationContext(baseContext, runtimeConfigContext)
         }
-        val appDensity = remember(resolvedDensity, fontScale) {
-            Density(resolvedDensity, fontScale)
+    }
+    // 深拷贝：Resources.getConfiguration() 是会被原地修改的活对象，不能直接当 LocalConfiguration。
+    val runtimeConfiguration = remember(runtimeConfigContext, inspection, configuration) {
+        if (inspection) configuration
+        else Configuration(runtimeConfigContext.resources.configuration)
+    }
+
+    // 设置变化时写回；系统配置变更由 BaseFragmentActivity.onConfigurationChanged 负责。
+    LaunchedEffect(runtimeConfigContext) {
+        if (!inspection) {
+            AppLocale.applyRuntimeConfiguration(baseContext)
         }
-        AppMaterialTheme(colorScheme = colorScheme, density = appDensity, content = content)
+    }
+
+    CompositionLocalProvider(
+        LocalContext provides localContext,
+        LocalConfiguration provides runtimeConfiguration,
+    ) {
+        // 密度同时兼容「显示大小」：以系统 density 为输入，而不是当前窗口已经
+        // 被 AppLocale.wrap 调整过的 density，这样开/关设置时不会叠加。
+        // 折叠 / 分屏等不重建 Activity 的窗口尺寸变化也在这里刷新。
+        BoxWithConstraints {
+            val resolvedDensity = if (compatEnabled) {
+                val displayWidthPx = remember(LocalConfiguration.current) {
+                    displayRealWidthPx()
+                }
+                AppDisplayDensity.resolve(
+                    currentDensity = systemMetrics.density,
+                    windowWidthPx = constraints.maxWidth,
+                    displayWidthPx = displayWidthPx,
+                    enabled = true,
+                )
+            } else {
+                systemMetrics.density
+            }
+            val appDensity = remember(resolvedDensity, fontScale) {
+                Density(resolvedDensity, fontScale)
+            }
+            AppMaterialTheme(colorScheme = colorScheme, density = appDensity, content = content)
+        }
     }
 }
 
