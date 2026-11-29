@@ -31,8 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -370,18 +369,11 @@ fun CommentScreen(
                     }
                 }
 
-                PullToRefreshBox(
+                HanimePullToRefreshBox(
                     isRefreshing = state is PageState.Loading && !isPreviewCommentPrefetched,
                     onRefresh = onRefresh,
                     state = refreshingState,
                     modifier = Modifier.fillMaxSize(),
-                    indicator = {
-                        PullToRefreshDefaults.LoadingIndicator(
-                            state = refreshingState,
-                            isRefreshing = state is PageState.Loading && !isPreviewCommentPrefetched,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
-                    }
                 ) {
                     ListBody()
                 }

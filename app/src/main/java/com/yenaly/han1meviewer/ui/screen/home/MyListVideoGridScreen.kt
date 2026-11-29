@@ -10,8 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +39,7 @@ import com.yenaly.han1meviewer.ui.screen.home.videogrid.VideoGridUiState
 import com.yenaly.han1meviewer.ui.screen.home.videogrid.canLoadMore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -180,7 +179,7 @@ fun VideoGridScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
-        PullToRefreshBox(
+        HanimePullToRefreshBox(
             isRefreshing = refreshing,
             state = refreshingState,
             onRefresh = {
@@ -190,13 +189,6 @@ fun VideoGridScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshingState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
         ) {
             PageContent(
                 isLoading = false,

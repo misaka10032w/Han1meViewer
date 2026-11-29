@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +40,7 @@ import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 已上传视频 Tab 页面。
@@ -106,17 +105,11 @@ fun CreatorUploadedPage(
                     )
                 })
         }
-        PullToRefreshBox(
+        HanimePullToRefreshBox(
             isRefreshing = refreshing,
             state = refreshState,
             onRefresh = { onEvent(CreatorCenterEvent.OnSortChange(CreatorTab.Uploaded, sort)) },
             modifier = Modifier.fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState, isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
         ) {
             PageContent(
                 isLoading = state is PageState.Loading && items.isEmpty(),
@@ -251,17 +244,11 @@ fun CreatorUploadingPage(
                     )
                 })
         }
-        PullToRefreshBox(
+        HanimePullToRefreshBox(
             isRefreshing = refreshing,
             state = refreshState,
             onRefresh = { onEvent(CreatorCenterEvent.OnSortChange(CreatorTab.Uploading, sort)) },
             modifier = Modifier.fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState, isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
         ) {
             PageContent(
                 isLoading = state is PageState.Loading && items.isEmpty(),

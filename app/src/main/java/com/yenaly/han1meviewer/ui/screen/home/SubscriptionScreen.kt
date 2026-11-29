@@ -1,13 +1,11 @@
 package com.yenaly.han1meviewer.ui.screen.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,13 +22,13 @@ import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.PageContent
-import com.yenaly.han1meviewer.ui.component.PullRefreshOverlay
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionContent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionEvent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionUiState
 import com.yenaly.han1meviewer.ui.viewmodel.MySubscriptionsViewModel
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 订阅页面 Screen 层。
@@ -121,16 +119,14 @@ fun SubscriptionScreen(
         onBack = null,
         scrollBehavior = scrollBehavior,
     ) { innerPadding ->
-        Box(
+        HanimePullToRefreshBox(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .pullToRefresh(
-                    state = refreshState,
-                    isRefreshing = isRefreshing,
-                    onRefresh = { handleEvent(SubscriptionEvent.OnRefresh) }
-                )
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background),
+            state = refreshState,
+            isRefreshing = isRefreshing,
+            onRefresh = { handleEvent(SubscriptionEvent.OnRefresh) },
         ) {
             // 有缓存时保持内容可见，加载 / 错误态只在没有任何缓存时占满屏
             val hasCache = cachedArtists.value.isNotEmpty() && cachedVideos.value.isNotEmpty()
@@ -147,11 +143,6 @@ fun SubscriptionScreen(
                     gridState = gridState,
                 )
             }
-
-            PullRefreshOverlay(
-                state = refreshState,
-                isRefreshing = isRefreshing,
-            )
         }
     }
 }

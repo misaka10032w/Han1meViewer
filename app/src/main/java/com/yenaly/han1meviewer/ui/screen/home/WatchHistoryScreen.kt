@@ -34,8 +34,6 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +87,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 @Composable
 fun WatchHistoryTabScreen(
@@ -487,18 +486,11 @@ private fun OnlineWatchHistoryScreen(
             }
         }
 
-        PullToRefreshBox(
+        HanimePullToRefreshBox(
             isRefreshing = refreshing,
             state = refreshState,
             onRefresh = { onRefresh(sort) },
             modifier = Modifier.fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
         ) {
             PageContent(
                 isLoading = state is PageState.Loading && items.isEmpty(),

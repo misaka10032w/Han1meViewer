@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,6 @@ import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.PageContent
-import com.yenaly.han1meviewer.ui.component.PullRefreshOverlay
 import com.yenaly.han1meviewer.ui.component.isFirstPageEmpty
 import com.yenaly.han1meviewer.ui.component.isFirstPageError
 import com.yenaly.han1meviewer.ui.component.isFirstPageLoading
@@ -42,6 +40,7 @@ import com.yenaly.han1meviewer.ui.screen.home.homepage.component.HomePageTopBar
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.util.findActivityOrNull
 import com.yenaly.han1meviewer.util.toNetworkErrorMessageRes
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 首页容器屏幕，负责连接 ViewModel 状态与导航回调。
@@ -105,16 +104,11 @@ fun HomePageScreen(
                 onSearchClick = { onEvent(HomeUiEvent.OpenSearchPage()) },
                 onNavigateToPreview = { onEvent(HomeUiEvent.NavigateToPreview) }
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pullToRefresh(
-                        state = refreshState,
-                        isRefreshing = isCurrentlyRefreshing,
-                        onRefresh = {
-                            viewModel.getHomePage(isRefresh = true)
-                        }
-                    )
+            HanimePullToRefreshBox(
+                modifier = Modifier.fillMaxSize(),
+                state = refreshState,
+                isRefreshing = isCurrentlyRefreshing,
+                onRefresh = { viewModel.getHomePage(isRefresh = true) },
             ) {
                 PageContent(
                     isLoading = pageState.isFirstPageLoading,
@@ -142,12 +136,6 @@ fun HomePageScreen(
                         }
                     }
                 }
-
-                PullRefreshOverlay(
-                    state = refreshState,
-                    isRefreshing = isCurrentlyRefreshing,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.screen.home.myplaylist
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -10,7 +9,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,12 +29,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.PullRefreshOverlay
 import com.yenaly.han1meviewer.ui.component.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.TextInputField
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 播放列表页面 Screen 层。
@@ -138,20 +136,17 @@ fun PlaylistScreen(
             }
         },
     ) { innerPadding ->
-        Box(
+        HanimePullToRefreshBox(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .pullToRefresh(
-                    state = refreshState,
-                    isRefreshing = isRefreshing,
-                    onRefresh = { handleEvent(PlaylistEvent.OnRefresh) })
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background),
+            state = refreshState,
+            isRefreshing = isRefreshing,
+            onRefresh = { handleEvent(PlaylistEvent.OnRefresh) },
         ) {
             // 加载 / 错误 / 空态由 PlaylistContent 内部的 PageContent 统一处理
             PlaylistContent(uiState = uiState, onEvent = handleEvent, rawState = state)
-
-            PullRefreshOverlay(state = refreshState, isRefreshing = isRefreshing)
 
             if (uiState.showSheet && !temporarilyHideSheetForNavigation) {
                 PlaylistBottomSheet(
