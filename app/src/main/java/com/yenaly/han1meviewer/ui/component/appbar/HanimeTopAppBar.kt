@@ -24,7 +24,7 @@ fun HanimeTopAppBar(
     actions: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    HanimeAppBarSurface(modifier = modifier) {
+    HanimeAppBarSurface(modifier = modifier, scrollBehavior = scrollBehavior) {
         TopAppBar(
             colors = hanimeTopAppBarColors(),
             title = {
