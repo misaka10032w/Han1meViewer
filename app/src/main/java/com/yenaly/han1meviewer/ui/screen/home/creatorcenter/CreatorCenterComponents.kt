@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.CreatorSort
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.component.SelectableTag
 
 /**
  * 排序筛选行：最新/热门/最旧。
@@ -48,30 +47,22 @@ internal fun CreatorSortRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CreatorSortChip(
+        SelectableTag(
             text = stringResource(R.string.sort_by_newest),
-            selected = sort == CreatorSort.Latest
-        ) { onRefresh(CreatorSort.Latest) }
-        CreatorSortChip(
+            selected = sort == CreatorSort.Latest,
+            onClick = { onRefresh(CreatorSort.Latest) },
+        )
+        SelectableTag(
             text = stringResource(R.string.popular),
-            selected = sort == CreatorSort.Popular
-        ) { onRefresh(CreatorSort.Popular) }
-        CreatorSortChip(
+            selected = sort == CreatorSort.Popular,
+            onClick = { onRefresh(CreatorSort.Popular) },
+        )
+        SelectableTag(
             text = stringResource(R.string.sort_by_oldest),
-            selected = sort == CreatorSort.Oldest
-        ) { onRefresh(CreatorSort.Oldest) }
+            selected = sort == CreatorSort.Oldest,
+            onClick = { onRefresh(CreatorSort.Oldest) },
+        )
     }
-}
-
-@Composable
-private fun CreatorSortChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick, label = { Text(text) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-            labelColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        ),
-    )
 }
 
 /**

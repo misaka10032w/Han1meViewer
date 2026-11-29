@@ -122,7 +122,8 @@ fun PlaylistContent(
                                 else if (uiState.isLoadingMore) PageState.Loading
                                 else PageState.Success(Unit),
                                 loadedPage = uiState.playlistPage - 1,
-                                isLoadingMore = uiState.isLoadingMore
+                                isLoadingMore = uiState.isLoadingMore,
+                                onRetry = { onEvent(PlaylistEvent.OnLoadMore) },
                             )
                         }
                     }

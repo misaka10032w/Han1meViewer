@@ -91,6 +91,7 @@ fun SubscriptionScreen(
         videos = cachedVideos.value,
         isRefreshing = isRefreshing,
         canLoadMore = canLoadMore,
+        isLoadingMore = viewModel.isLoadingMore,
         currentPage = loadedPage,
         maxPage = maxPage,
         error = (state as? PageState.Error)?.throwable,

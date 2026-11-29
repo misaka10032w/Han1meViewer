@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.component
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,10 +31,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 加载更多底部组件
- * @param state 加载状态
+ * @param state 列表状态：Loading 显示转圈，NoMoreData 显示"已全部加载"，Error 显示失败
  * @param modifier 修饰符
  * @param textColor 文字颜色
  * @param loadedPage 已加载页数
+ * @param isLoadingMore 下一页加载中
+ * @param onRetry 加载下一页失败时的重试回调；为 null 时失败文案不可点击
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -43,6 +46,7 @@ fun LoadMoreFooter(
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     loadedPage: Int? = null,
     isLoadingMore: Boolean = false,
+    onRetry: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -84,7 +88,8 @@ fun LoadMoreFooter(
                 Text(
                     text = stringResource(R.string.load_failed_retry),
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = if (onRetry != null) Modifier.clickable(onClick = onRetry) else Modifier,
                 )
             }
         }

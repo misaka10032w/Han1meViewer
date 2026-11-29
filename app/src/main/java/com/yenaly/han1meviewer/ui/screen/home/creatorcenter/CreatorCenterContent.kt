@@ -170,7 +170,8 @@ fun CreatorUploadedPage(
                                 LoadMoreFooter(
                                     state = state,
                                     loadedPage = loadedPageCount,
-                                    isLoadingMore = isLoadingMore
+                                    isLoadingMore = isLoadingMore,
+                                    onRetry = { onEvent(CreatorCenterEvent.OnLoadMore(CreatorTab.Uploaded)) },
                                 )
                             }
                         }
@@ -301,7 +302,8 @@ fun CreatorUploadingPage(
                                 LoadMoreFooter(
                                     state = state,
                                     loadedPage = loadedPageCount,
-                                    isLoadingMore = isLoadingMore
+                                    isLoadingMore = isLoadingMore,
+                                    onRetry = { onEvent(CreatorCenterEvent.OnLoadMore(CreatorTab.Uploading)) },
                                 )
                             }
                         }

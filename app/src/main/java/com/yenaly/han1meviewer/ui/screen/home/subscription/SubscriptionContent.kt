@@ -190,9 +190,10 @@ fun SubscriptionContent(
                         )
                     } else {
                         LoadMoreFooter(
-                            state = PageState.Success(emptyList<String>()),
-                            isLoadingMore = uiState.canLoadMore,
-                            loadedPage = currentPage
+                            state = if (uiState.canLoadMore) PageState.Success(Unit) else PageState.NoMoreData,
+                            isLoadingMore = uiState.isLoadingMore,
+                            loadedPage = currentPage,
+                            onRetry = { onEvent(SubscriptionEvent.OnLoadMore) },
                         )
                     }
                 }

@@ -19,6 +19,7 @@ data class SubscriptionUiState(
     val videos: List<SubscriptionVideosItem> = emptyList(),
     val isRefreshing: Boolean = false,
     val canLoadMore: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val currentPage: Int = 1,
     val maxPage: Int = 1,
     val error: Throwable? = null,

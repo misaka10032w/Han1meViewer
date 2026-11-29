@@ -2,6 +2,9 @@ package com.yenaly.han1meviewer.ui.viewmodel
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.MySubscriptions
@@ -23,8 +26,11 @@ class MySubscriptionsViewModel : ViewModel() {
     val subscriptionsState: StateFlow<PageState<MySubscriptions>> = _subscriptionsState.asStateFlow()
 
     private var currentPage = 1
-    private var hasMore = true
-    private var isLoadingMore = false
+    // 供 UI 组合页脚状态；用快照状态让变更能触发重组
+    var hasMore by mutableStateOf(true)
+        private set
+    var isLoadingMore by mutableStateOf(false)
+        private set
     private val cachedVideos = mutableListOf<SubscriptionVideosItem>()
     private val cachedArtists = mutableListOf<SubscriptionItem>()
 

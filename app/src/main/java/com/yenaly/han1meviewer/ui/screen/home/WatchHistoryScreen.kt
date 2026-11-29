@@ -88,6 +88,7 @@ import java.util.Date
 import java.util.Locale
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.ui.component.SelectableTag
 
 @Composable
 fun WatchHistoryTabScreen(
@@ -468,17 +469,17 @@ private fun OnlineWatchHistoryScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OnlineHistorySortChip(
+                SelectableTag(
                     text = stringResource(R.string.sort_by_newest),
                     selected = sort == OnlineWatchHistorySort.Latest,
                     onClick = { onRefresh(OnlineWatchHistorySort.Latest) },
                 )
-                OnlineHistorySortChip(
+                SelectableTag(
                     text = stringResource(R.string.popular),
                     selected = sort == OnlineWatchHistorySort.Popular,
                     onClick = { onRefresh(OnlineWatchHistorySort.Popular) },
                 )
-                OnlineHistorySortChip(
+                SelectableTag(
                     text = stringResource(R.string.sort_by_oldest),
                     selected = sort == OnlineWatchHistorySort.Oldest,
                     onClick = { onRefresh(OnlineWatchHistorySort.Oldest) },
@@ -520,6 +521,7 @@ private fun OnlineWatchHistoryScreen(
                     loadedPageCount = loadedPageCount,
                     state = state,
                     isLoadingMore = isLoadingMore,
+                    onRetry = onLoadMore,
                     onOpenVideo = onOpenVideo,
                     onDeleteVideo = { pendingDelete = it },
                     totalPages = totalPages,
@@ -537,6 +539,7 @@ private fun OnlineWatchHistoryGrid(
     loadedPageCount: Int,
     state: PageState<*>,
     isLoadingMore: Boolean,
+    onRetry: () -> Unit,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
     totalPages: Int,
@@ -585,6 +588,7 @@ private fun OnlineWatchHistoryGrid(
                         state = state,
                         loadedPage = loadedPageCount,
                         isLoadingMore = isLoadingMore,
+                        onRetry = onRetry,
                     )
                 }
             }
@@ -602,30 +606,6 @@ private fun LazyGridState.canLoadMore(
     }
     val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false
     return lastVisible >= layoutInfo.totalItemsCount - 4
-}
-
-@Composable
-private fun OnlineHistorySortChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(text) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            labelColor = if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        ),
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
