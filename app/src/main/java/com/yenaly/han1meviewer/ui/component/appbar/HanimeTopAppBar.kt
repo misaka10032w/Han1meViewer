@@ -17,10 +17,11 @@ import com.yenaly.han1meviewer.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HanimeTopAppBar(
-    title: String,
-    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    title: String = "",
+    onBack: (() -> Unit)?,
     subtitle: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
@@ -28,21 +29,27 @@ fun HanimeTopAppBar(
         TopAppBar(
             colors = hanimeTopAppBarColors(),
             title = {
-                if (subtitle != null) {
-                    Column {
+                when {
+                    // 需要下拉菜单等交互的标题（如 Getchu 月份选择）走这里
+                    titleContent != null -> titleContent()
+                    subtitle != null -> {
+                        Column {
+                            Text(
+                                text = title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            subtitle()
+                        }
+                    }
+
+                    else -> {
                         Text(
                             text = title,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        subtitle()
                     }
-                } else {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             },
             navigationIcon = {

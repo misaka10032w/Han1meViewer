@@ -1,14 +1,7 @@
 package com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
@@ -31,6 +23,8 @@ import com.yenaly.han1meviewer.ui.component.isFirstPageLoading
 import com.yenaly.han1meviewer.ui.screen.home.preview.PreviewImageViewerDialog
 import com.yenaly.han1meviewer.ui.screen.home.preview.PreviewImageViewerState
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
+import androidx.compose.foundation.layout.padding
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,29 +45,19 @@ fun GetchuPreviewDetailScreen(
     }
     LaunchedEffect(id) { viewModel.getDetail(id) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.getchu_preview_detail)) },
-            navigationIcon = {
-                FilledIconButton(onClick = onBack) {
-                    Icon(
-                        painterResource(R.drawable.ic_baseline_arrow_back_24),
-                        stringResource(R.string.back)
-                    )
-                }
-            },
-        )
+    HanimeScaffold(
+        title = stringResource(R.string.getchu_preview_detail),
+        onBack = onBack,
+    ) { innerPadding ->
         PageContent(
             isLoading = state.isFirstPageLoading,
             isError = state.isFirstPageError,
             isEmpty = state.isFirstPageEmpty,
             errorMessage = (state as? PageState.Error)?.throwable?.pienization.toString(),
             onRetry = { viewModel.getDetail(id) },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             loadingMessage = loadingHint
         ) {
             state.dataOrNull?.let { detail ->

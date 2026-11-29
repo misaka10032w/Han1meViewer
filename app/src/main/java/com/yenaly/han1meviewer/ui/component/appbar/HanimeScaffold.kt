@@ -20,12 +20,15 @@ import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HanimeScaffold(
-    title: String,
-    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    title: String = "",
+    onBack: (() -> Unit)?,
     subtitle: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    // Settings 根页这类不需要顶栏的页面置为 false；content 的 innerPadding.top 退化为状态栏高度
+    showTopBar: Boolean = true,
     floatingActionButton: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -33,13 +36,16 @@ fun HanimeScaffold(
     Scaffold(
         modifier = modifier,
         topBar = {
-            HanimeTopAppBar(
-                title = title,
-                onBack = onBack,
-                subtitle = subtitle,
-                actions = actions,
-                scrollBehavior = scrollBehavior,
-            )
+            if (showTopBar) {
+                HanimeTopAppBar(
+                    title = title,
+                    onBack = onBack,
+                    subtitle = subtitle,
+                    titleContent = titleContent,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         floatingActionButton = floatingActionButton,
         snackbarHost = snackbarHost,

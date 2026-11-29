@@ -1,16 +1,13 @@
 package com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview
 
 import android.annotation.SuppressLint
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -22,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +45,8 @@ import com.yenaly.han1meviewer.ui.component.isFirstPageLoading
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.util.toNetworkErrorMessageRes
+import androidx.compose.foundation.layout.padding
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,63 +68,54 @@ fun GetchuPreviewScreen(
     }
     LaunchedEffect(dateCode) { viewModel.getPreview(dateCode) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        TopAppBar(
-            title = {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = { monthMenuExpanded = true }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.getchu_preview_title, dateLabel),
-                                modifier = Modifier.weight(1f, fill = false),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                    DropdownMenu(
-                        expanded = monthMenuExpanded,
-                        onDismissRequest = { monthMenuExpanded = false },
-                        modifier = Modifier.heightIn(max = 360.dp),
-                    ) {
-                        monthOptions.forEach { optionDateCode ->
-                            DropdownMenuItem(
-                                text = { Text(getchuDateLabel(optionDateCode)) },
-                                onClick = {
-                                    dateCode = optionDateCode
-                                    monthMenuExpanded = false
-                                },
-                            )
-                        }
+    HanimeScaffold(
+        onBack = onBack,
+        // 标题本身是月份选择入口（带下拉菜单），走 titleContent 插槽
+        titleContent = {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { monthMenuExpanded = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.getchu_preview_title, dateLabel),
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
-            },
-            navigationIcon = {
-                FilledIconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.back))
+                DropdownMenu(
+                    expanded = monthMenuExpanded,
+                    onDismissRequest = { monthMenuExpanded = false },
+                    modifier = Modifier.heightIn(max = 360.dp),
+                ) {
+                    monthOptions.forEach { optionDateCode ->
+                        DropdownMenuItem(
+                            text = { Text(getchuDateLabel(optionDateCode)) },
+                            onClick = {
+                                dateCode = optionDateCode
+                                monthMenuExpanded = false
+                            },
+                        )
+                    }
                 }
-            },
-            actions = {
-                FilledIconButton(onClick = { dateCode = shiftGetchuMonthCode(dateCode, -1) }) {
-                    Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, null)
-                }
-                FilledIconButton(onClick = { dateCode = shiftGetchuMonthCode(dateCode, 1) }) {
-                    Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
-                }
-            },
-        )
-
+            }
+        },
+        actions = {
+            FilledIconButton(onClick = { dateCode = shiftGetchuMonthCode(dateCode, -1) }) {
+                Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, null)
+            }
+            FilledIconButton(onClick = { dateCode = shiftGetchuMonthCode(dateCode, 1) }) {
+                Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
+            }
+        },
+    ) { innerPadding ->
         PageContent(
             isLoading = state.isFirstPageLoading,
             isError = state.isFirstPageError,
@@ -135,7 +124,9 @@ fun GetchuPreviewScreen(
                 stringResource(it)
             } ?: "",
             onRetry = { viewModel.getPreview(dateCode) },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             loadingMessage = loadingHint
         ) {
             state.dataOrNull?.let { preview ->

@@ -88,6 +88,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 
 @Composable
 fun WatchHistoryTabScreen(
@@ -404,19 +405,19 @@ private fun OnlineWatchHistoryScreen(
 ) {
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val deleteFailedText = stringResource(R.string.delete_failed)
     val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
 
+    // 在线记录嵌在 Tab 页里没有自己的 Scaffold，删除反馈走全局 Toast 而不是页面级 Snackbar
     LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
         deleteStateFlow.collect { deleteState ->
             when (deleteState) {
                 PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
-                is PageState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
+                is PageState.Error -> GlobalToasts.show(deleteFailedText, level = GlobalToasts.ToastLevel.ERROR)
+                is PageState.Success -> GlobalToasts.show(deleteSuccessText, level = GlobalToasts.ToastLevel.SUCCESS)
                 PageState.Loading -> Unit
             }
         }
@@ -527,7 +528,6 @@ private fun OnlineWatchHistoryScreen(
                     loadedPageCount = loadedPageCount,
                     state = state,
                     isLoadingMore = isLoadingMore,
-                    snackbarHostState = snackbarHostState,
                     onOpenVideo = onOpenVideo,
                     onDeleteVideo = { pendingDelete = it },
                     totalPages = totalPages,
@@ -545,7 +545,6 @@ private fun OnlineWatchHistoryGrid(
     loadedPageCount: Int,
     state: PageState<*>,
     isLoadingMore: Boolean,
-    snackbarHostState: androidx.compose.material3.SnackbarHostState,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
     totalPages: Int,
@@ -554,56 +553,50 @@ private fun OnlineWatchHistoryGrid(
     val videoColumns = rememberVideoGridColumns()
     val scope = rememberCoroutineScope()
     val searchPagination = Preferences.searchPagination
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(videoColumns),
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(SpacingNormal),
-            horizontalArrangement = Arrangement.spacedBy(SpacingNormal),
-            verticalArrangement = Arrangement.spacedBy(SpacingNormal),
-        ) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(videoColumns),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(SpacingNormal),
+        horizontalArrangement = Arrangement.spacedBy(SpacingNormal),
+        verticalArrangement = Arrangement.spacedBy(SpacingNormal),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                text = stringResource(R.string.watch_history_total_count, items.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
+        items(items, key = { it.videoCode }) { item ->
+            VideoCardItem(
+                videoItem = item,
+                onClickVideosItem = { onOpenVideo(item) },
+                onLongClickVideosItem = { _, _ -> onDeleteVideo(item) },
+            )
+        }
+        if (items.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    text = stringResource(R.string.watch_history_total_count, items.size),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-            }
-            items(items, key = { it.videoCode }) { item ->
-                VideoCardItem(
-                    videoItem = item,
-                    onClickVideosItem = { onOpenVideo(item) },
-                    onLongClickVideosItem = { _, _ -> onDeleteVideo(item) },
-                )
-            }
-            if (items.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    if (searchPagination) {
-                        PaginationPager(
-                            currentPage = loadedPageCount.coerceAtLeast(1),
-                            totalPages = totalPages,
-                            onPageSelected = { page ->
-                                onGoToPage(page)
-                                scope.launch { gridState.scrollToItem(0) }
-                            },
-                            modifier = Modifier.padding(vertical = 4.dp),
-                        )
-                    } else {
-                        LoadMoreFooter(
-                            state = state,
-                            loadedPage = loadedPageCount,
-                            isLoadingMore = isLoadingMore,
-                        )
-                    }
+                if (searchPagination) {
+                    PaginationPager(
+                        currentPage = loadedPageCount.coerceAtLeast(1),
+                        totalPages = totalPages,
+                        onPageSelected = { page ->
+                            onGoToPage(page)
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                } else {
+                    LoadMoreFooter(
+                        state = state,
+                        loadedPage = loadedPageCount,
+                        isLoadingMore = isLoadingMore,
+                    )
                 }
             }
         }
-        androidx.compose.material3.SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 

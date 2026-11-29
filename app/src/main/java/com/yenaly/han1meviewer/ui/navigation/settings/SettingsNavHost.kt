@@ -9,15 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -27,7 +21,6 @@ import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -38,8 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
-import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.navigation.main.navigateSettingsCategoryDestination
 import com.yenaly.han1meviewer.ui.screen.settings.SettingsCategoryItem
@@ -107,32 +99,15 @@ private fun SettingsSinglePaneScaffold(
         scrollBehavior.state.contentOffset = 0f
     }
 
-    Scaffold(
+    HanimeScaffold(
+        title = stringResource(currentScreen.titleRes),
+        onBack = onBack,
+        showTopBar = currentScreen.showToolbar,
+        actions = actions,
+        scrollBehavior = scrollBehavior,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            if (currentScreen.showToolbar) {
-                HanimeAppBarSurface(scrollBehavior = scrollBehavior) {
-                    TopAppBar(
-                        colors = hanimeTopAppBarColors(),
-                        title = { Text(stringResource(currentScreen.titleRes)) },
-                        navigationIcon = {
-                            FilledIconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.back),
-                                )
-                            }
-                        },
-                        actions = { actions() },
-                        modifier = Modifier.statusBarsPadding(),
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         Box(
             modifier = Modifier

@@ -16,14 +16,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
@@ -36,7 +35,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,14 +51,13 @@ import com.yenaly.han1meviewer.logic.exception.HanimeNotFoundException
 import com.yenaly.han1meviewer.logic.model.HanimePreview
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.pienization
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
-import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -73,84 +70,73 @@ fun PreviewContent(
 ) {
     val loadingHint = rememberRandomLoadingHint()
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
-    Column(
+    HanimeScaffold(
+        onBack = { onEvent(PreviewEvent.OnBack) },
+        scrollBehavior = scrollBehavior,
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-    ) {
-        HanimeAppBarSurface(scrollBehavior = scrollBehavior) {
-            TopAppBar(
-                colors = hanimeTopAppBarColors(),
-                scrollBehavior = scrollBehavior,
-                title = {
-                    AnimatedContent(
-                        targetState = uiState.currentDateLabel,
-                        transitionSpec = {
-                            val forward = uiState.monthAnimationDirection >= 0
-                            (slideInVertically(
-                                animationSpec = tween(320, easing = LinearOutSlowInEasing),
-                                initialOffsetY = { height -> if (forward) height / 2 else -height / 2 }
-                            ) + fadeIn(
-                                animationSpec = tween(
-                                    260,
-                                    delayMillis = 40,
-                                    easing = LinearOutSlowInEasing
-                                )
-                            )) togetherWith
-                                    (slideOutVertically(
-                                        animationSpec = tween(220, easing = FastOutLinearInEasing),
-                                        targetOffsetY = { height -> if (forward) -height / 2 else height / 2 }
-                                    ) + fadeOut(
-                                        animationSpec = tween(170, easing = FastOutLinearInEasing)
-                                    ))
-                        },
-                        label = "preview_month_title",
-                    ) { animatedDateLabel ->
-                        Text(stringResource(R.string.latest_hanime_list_monthly, animatedDateLabel))
-                    }
-                },
-                navigationIcon = {
-                    FilledIconButton(onClick = { onEvent(PreviewEvent.OnBack) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
-                            contentDescription = stringResource(R.string.back),
+        // 月份标题带切换动画，走 titleContent 插槽
+        titleContent = {
+            AnimatedContent(
+                targetState = uiState.currentDateLabel,
+                transitionSpec = {
+                    val forward = uiState.monthAnimationDirection >= 0
+                    (slideInVertically(
+                        animationSpec = tween(320, easing = LinearOutSlowInEasing),
+                        initialOffsetY = { height -> if (forward) height / 2 else -height / 2 }
+                    ) + fadeIn(
+                        animationSpec = tween(
+                            260,
+                            delayMillis = 40,
+                            easing = LinearOutSlowInEasing
                         )
-                    }
+                    )) togetherWith
+                            (slideOutVertically(
+                                animationSpec = tween(220, easing = FastOutLinearInEasing),
+                                targetOffsetY = { height -> if (forward) -height / 2 else height / 2 }
+                            ) + fadeOut(
+                                animationSpec = tween(170, easing = FastOutLinearInEasing)
+                            ))
                 },
-                actions = {
-                    FilledIconButton(onClick = { onEvent(PreviewEvent.OnOpenGetchuPreview) }) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = stringResource(R.string.getchu_preview),
-                        )
-                    }
-                    FilledIconButton(onClick = {
-                        onEvent(PreviewEvent.OnOpenComment(
-                            uiState.currentDateLabel,
-                            uiState.monthHeaderState.dateCode
-                        ))
-                    }) {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.commentCount > 0) {
-                                    Badge { Text(uiState.commentCount.toString()) }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_baseline_comment_24),
-                                contentDescription = stringResource(R.string.comment),
-                            )
+                label = "preview_month_title",
+            ) { animatedDateLabel ->
+                Text(stringResource(R.string.latest_hanime_list_monthly, animatedDateLabel))
+            }
+        },
+        actions = {
+            FilledIconButton(onClick = { onEvent(PreviewEvent.OnOpenGetchuPreview) }) {
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = stringResource(R.string.getchu_preview),
+                )
+            }
+            FilledIconButton(onClick = {
+                onEvent(PreviewEvent.OnOpenComment(
+                    uiState.currentDateLabel,
+                    uiState.monthHeaderState.dateCode
+                ))
+            }) {
+                BadgedBox(
+                    badge = {
+                        if (uiState.commentCount > 0) {
+                            Badge { Text(uiState.commentCount.toString()) }
                         }
                     }
-                },
-            )
-        }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_comment_24),
+                        contentDescription = stringResource(R.string.comment),
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

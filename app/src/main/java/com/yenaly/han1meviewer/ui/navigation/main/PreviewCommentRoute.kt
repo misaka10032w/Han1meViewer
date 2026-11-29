@@ -9,24 +9,20 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,8 +33,7 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
-import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.preview.shiftMonthCode
 import com.yenaly.han1meviewer.ui.screen.home.preview.toNormalDateLabel
@@ -272,46 +267,30 @@ fun PreviewCommentRouteScreen(
         scrollBehavior.state.contentOffset = 0f
     }
 
-    Scaffold(
+    HanimeScaffold(
+        title = stringResource(R.string.latest_hanime_comment, currentDateLabel),
+        onBack = onBack,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            HanimeAppBarSurface(scrollBehavior = scrollBehavior) {
-                TopAppBar(
-                    colors = hanimeTopAppBarColors(),
-                    scrollBehavior = scrollBehavior,
-                    title = {
-                        Text(stringResource(R.string.latest_hanime_comment, currentDateLabel))
-                    },
-                    navigationIcon = {
-                        FilledIconButton(onClick = onBack) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_baseline_arrow_back_24),
-                                contentDescription = stringResource(R.string.back),
-                            )
-                        }
-                    },
-                    actions = {
-                        FilledIconButton(onClick = { shiftCommentMonth(-1) }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.previous_month),
-                            )
-                        }
-                        FilledIconButton(
-                            onClick = { shiftCommentMonth(1) },
-                            enabled = currentDateCode < currentMonth,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = stringResource(R.string.next_month),
-                            )
-                        }
-                    },
+        scrollBehavior = scrollBehavior,
+        actions = {
+            FilledIconButton(onClick = { shiftCommentMonth(-1) }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.previous_month),
                 )
             }
-        }
+            FilledIconButton(
+                onClick = { shiftCommentMonth(1) },
+                enabled = currentDateCode < currentMonth,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.next_month),
+                )
+            }
+        },
     ) { paddingValues ->
         key(currentDateCode) {
             CommentScreen(
