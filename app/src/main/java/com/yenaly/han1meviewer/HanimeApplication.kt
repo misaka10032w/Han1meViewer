@@ -119,6 +119,7 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory {
         super.onCreate()
         if (!isMainProcess()) return
         initCrashX()
+        AppearancePreferences.init(this)
         ThemeUtils.applyDarkModeFromPreferences(this)
         ProxySelector.setDefault(HProxySelector())
         HProxySelector.rebuildNetwork()

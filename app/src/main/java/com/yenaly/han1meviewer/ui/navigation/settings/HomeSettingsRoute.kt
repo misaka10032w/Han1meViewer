@@ -52,6 +52,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.BackupManager
 import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.base.AppFontScale
+import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -92,7 +93,6 @@ private const val HOME_DISABLE_PREDICTIVE_BACK = "disable_predictive_back"
 private const val HOME_SHOW_EXIT_CONFIRM = "show_exit_confirm"
 private const val HOME_DISABLE_COMMENTS = "disable_comments"
 private const val HOME_USE_LOCK_SCREEN = "use_lock_screen"
-private const val HOME_APP_LANGUAGE = "app_language"
 private const val HOME_THEME_COLOR = "theme_color"
 private const val HOME_PURE_BLACK_DARK_MODE = "pure_black_dark_mode"
 private const val HOME_SEARCH_GRID_COLUMNS_COMPACT = "search_grid_columns_compact"
@@ -148,12 +148,6 @@ fun SettingsCategoryRouteScreen(
     var showAnalyticsDialog by remember { mutableStateOf(false) }
     var showLauncherPicker by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
-
-    // 弹窗的选中回调会先更新 activeDialog 关闭弹窗；延迟两帧再重建 Activity，
-    // 避免 Activity.recreate() 阻塞主线程导致弹窗停留。
-    fun recreateAfterDialogDismiss() {
-        coroutineScope.runAfterUiSettles { activity.recreate() }
-    }
 
     val backupExportSuccess = stringResource(R.string.backup_export_success)
     val backupExportFailed = stringResource(R.string.backup_export_failed)
@@ -269,9 +263,10 @@ fun SettingsCategoryRouteScreen(
             if (value != Preferences.useDarkMode) {
                 saveString(HOME_USE_DARK_MODE, value)
                 // 立即刷新设置项状态；follow_system 与 always_off 在浅色系统下
-                // 可能不会触发 Activity 重建，必须手动刷新才能看到选择变化
+                // 可能不会触发配置变化，必须手动刷新才能看到选择变化
                 refreshKey++
-                // AppCompatDelegate 会自行重建 Activity；先等待弹窗关闭再切换
+                // MainActivity 已声明 uiMode，AppCompat 会原地更新资源而不是重建；
+                // 先等待弹窗关闭再切换，避免切换瞬间压在弹窗动画上
                 coroutineScope.runAfterUiSettles {
                     ThemeUtils.applyDarkModeFromPreferences(context)
                 }
@@ -345,13 +340,11 @@ fun SettingsCategoryRouteScreen(
         onThemeColorChange = { key ->
             saveString(HOME_THEME_COLOR, key)
             refreshKey++
-            recreateAfterDialogDismiss()
         },
         onPureBlackDarkModeChange = { enabled ->
             if (enabled != Preferences.pureBlackDarkMode) {
                 saveBoolean(HOME_PURE_BLACK_DARK_MODE, enabled)
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onHomeCategoryPreferencesChange = { order, hiddenKeys ->
@@ -385,11 +378,18 @@ fun SettingsCategoryRouteScreen(
         },
         onOpenPlayerSettings = onNavigateToPlayerSettings,
         onOpenAppLanguageSettings = { value ->
-            val old = Preferences.preferenceSp.getString(HOME_APP_LANGUAGE, "system") ?: "system"
+            val old = Preferences.preferenceSp.getString(
+                SettingsPreferenceKeys.APP_LANGUAGE,
+                "system"
+            ) ?: "system"
             if (old != value) {
-                Preferences.preferenceSp.edit { putString(HOME_APP_LANGUAGE, value) }
+                Preferences.preferenceSp.edit {
+                    putString(SettingsPreferenceKeys.APP_LANGUAGE, value)
+                }
                 refreshKey++
-                recreateAfterDialogDismiss()
+                // MainActivity 声明了 locale|layoutDirection，AppCompat / 框架会
+                // 原地更新 Resources，不再重建 Activity。
+                AppLocale.applyAppLanguage(value)
             }
         },
         onAppFontScaleChange = { key ->
@@ -399,14 +399,12 @@ fun SettingsCategoryRouteScreen(
                     putString(SettingsPreferenceKeys.APP_FONT_SCALE, pref.key)
                 }
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onIgnoreSystemDisplaySizeChange = { enabled ->
             if (enabled != Preferences.ignoreSystemDisplaySize) {
                 saveBoolean(SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE, enabled)
                 refreshKey++
-                recreateAfterDialogDismiss()
             }
         },
         onCheckUpdate = {
@@ -625,8 +623,10 @@ private fun buildHomeSettingsUiState(
         "always_on" -> context.getString(R.string.always_on)
         else -> Preferences.useDarkMode
     }
-    val appLanguageValue =
-        Preferences.preferenceSp.getString(HOME_APP_LANGUAGE, "system") ?: "system"
+    val appLanguageValue = Preferences.preferenceSp.getString(
+        SettingsPreferenceKeys.APP_LANGUAGE,
+        "system"
+    ) ?: "system"
     val appLanguageLabel = when (appLanguageValue) {
         "system" -> context.getString(R.string.follow_system)
         "zh-rCN" -> context.getString(R.string.simplified_chinese)

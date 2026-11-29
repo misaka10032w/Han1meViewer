@@ -7,8 +7,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBarDefaults.pinnedScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +27,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.CheckInDialog
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.ContributionReportDialog
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.DailyCheckInContent
@@ -169,7 +168,7 @@ fun DailyCheckInScreen(
         }
     }
 
-    val scrollBehavior = pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPinnedAppBarScrollBehavior()
     HanimeScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         title = stringResource(R.string.has_cum),

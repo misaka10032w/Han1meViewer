@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.activity.MainActivity
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
+import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
+import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.navigation.main.navigateSettingsCategoryDestination
 import com.yenaly.han1meviewer.ui.screen.settings.SettingsCategoryItem
 import com.yenaly.han1meviewer.util.findActivityOrNull
@@ -97,23 +101,35 @@ private fun SettingsSinglePaneScaffold(
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val scrollBehavior = rememberPinnedAppBarScrollBehavior()
+    // 切换设置页会替换整个列表，但 contentOffset 不会自动归零，顶栏会一直保持染色
+    LaunchedEffect(currentScreen) {
+        scrollBehavior.state.contentOffset = 0f
+    }
+
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (currentScreen.showToolbar) {
-                TopAppBar(
-                    title = { Text(stringResource(currentScreen.titleRes)) },
-                    navigationIcon = {
-                        FilledIconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                            )
-                        }
-                    },
-                    actions = { actions() },
-                    modifier = Modifier.statusBarsPadding(),
-                )
+                HanimeAppBarSurface(scrollBehavior = scrollBehavior) {
+                    TopAppBar(
+                        colors = hanimeTopAppBarColors(),
+                        title = { Text(stringResource(currentScreen.titleRes)) },
+                        navigationIcon = {
+                            FilledIconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.back),
+                                )
+                            }
+                        },
+                        actions = { actions() },
+                        modifier = Modifier.statusBarsPadding(),
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
