@@ -12,11 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +52,7 @@ import com.yenaly.han1meviewer.util.applicationContext
 import okhttp3.Request
 import java.net.InetAddress
 import java.util.concurrent.Executors
+import com.yenaly.han1meviewer.ui.component.InfoDialog
 
 private const val NETWORK_PROXY_TYPE = "proxy_type"
 private const val NETWORK_PROXY_IP = "proxy_ip"
@@ -404,15 +401,11 @@ fun NetworkSettingsRouteScreen() {
     )
 
     if (showCustomMirrorValidationError) {
-        AlertDialog(
-            onDismissRequest = { showCustomMirrorValidationError = false },
-            title = { Text(stringResource(R.string.attention)) },
-            text = { Text(stringResource(R.string.custom_mirror_site_invalid)) },
-            confirmButton = {
-                TextButton(onClick = { showCustomMirrorValidationError = false }) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
+        InfoDialog(
+            visible = true,
+            title = stringResource(R.string.attention),
+            message = stringResource(R.string.custom_mirror_site_invalid),
+            onConfirm = { showCustomMirrorValidationError = false },
         )
     }
 
@@ -434,15 +427,11 @@ fun NetworkSettingsRouteScreen() {
 
     val validationErrors = showCustomHostsValidationError
     if (validationErrors != null) {
-        AlertDialog(
-            onDismissRequest = { showCustomHostsValidationError = null },
-            title = { Text(stringResource(R.string.attention)) },
-            text = { Text(validationErrors.joinToString("\n")) },
-            confirmButton = {
-                TextButton(onClick = { showCustomHostsValidationError = null }) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
+        InfoDialog(
+            visible = true,
+            title = stringResource(R.string.attention),
+            message = validationErrors.joinToString("\n"),
+            onConfirm = { showCustomHostsValidationError = null },
         )
     }
 
@@ -498,27 +487,24 @@ fun NetworkSettingsRouteScreen() {
     )
 
     if (showSocks5Warning) {
-        AlertDialog(
-            onDismissRequest = { showSocks5Warning = false },
-            title = { Text(stringResource(R.string.warning)) },
-            text = { Text(stringResource(R.string.mpv_socks5_warning)) },
-            confirmButton = {
-                TextButton(onClick = { showSocks5Warning = false }) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
+        InfoDialog(
+            visible = true,
+            title = stringResource(R.string.warning),
+            message = stringResource(R.string.mpv_socks5_warning),
+            onConfirm = { showSocks5Warning = false },
         )
     }
 
     if (showApplyDeepLinksDialog) {
-        AlertDialog(
-            onDismissRequest = { showApplyDeepLinksDialog = false },
-            title = { Text(stringResource(R.string.apply_deep_links)) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+        ConfirmDialog(
+            visible = true,
+            title = stringResource(R.string.apply_deep_links),
+            message = null,
+            confirmText = stringResource(R.string.go_to_settings),
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { showApplyDeepLinksDialog = false },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.apply_deep_links_summary))
                     Text(stringResource(R.string.apply_deep_links_tips))
                     Image(
@@ -528,33 +514,24 @@ fun NetworkSettingsRouteScreen() {
                     )
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showApplyDeepLinksDialog = false
-                    try {
-                        val intent = Intent().apply {
-                            action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
-                            } else {
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-                            }
-                            addCategory(Intent.CATEGORY_DEFAULT)
-                            data = "package:${context.packageName}".toUri()
-                            flags = Intent.FLAG_ACTIVITY_NO_HISTORY or
-                                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+            onConfirm = {
+                showApplyDeepLinksDialog = false
+                try {
+                    val intent = Intent().apply {
+                        action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+                        } else {
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
                         }
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        GlobalToasts.show(actionNotSupport, level = GlobalToasts.ToastLevel.WARNING)
-                        e.printStackTrace()
+                        addCategory(Intent.CATEGORY_DEFAULT)
+                        data = "package:${context.packageName}".toUri()
+                        flags = Intent.FLAG_ACTIVITY_NO_HISTORY or
+                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
                     }
-                }) {
-                    Text(stringResource(R.string.go_to_settings))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showApplyDeepLinksDialog = false }) {
-                    Text(stringResource(R.string.cancel))
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    GlobalToasts.show(actionNotSupport, level = GlobalToasts.ToastLevel.WARNING)
+                    e.printStackTrace()
                 }
             },
         )

@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +33,9 @@ import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.component.TextInputDialog
+import com.yenaly.han1meviewer.ui.component.TextInputField
+import androidx.compose.ui.text.input.KeyboardType
 
 private enum class HKeyframeDialog {
     EditEntity,
@@ -285,37 +285,24 @@ private fun EditEntityDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var title by remember(entity.title) { mutableStateOf(entity.title) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.modify_h_keyframe)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.title)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = entity.videoCode,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.video_code)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(title) }) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
+    TextInputDialog(
+        visible = true,
+        title = stringResource(R.string.modify_h_keyframe),
+        fields = listOf(
+            TextInputField(
+                label = stringResource(R.string.title),
+                initialValue = entity.title,
+            ),
+            TextInputField(
+                label = stringResource(R.string.video_code),
+                initialValue = entity.videoCode,
+                readOnly = true,
+            ),
+        ),
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(it[0]) },
     )
 }
 
@@ -325,43 +312,31 @@ private fun EditKeyframeDialog(
     onDismiss: () -> Unit,
     onConfirm: (HKeyframeEntity.Keyframe) -> Unit,
 ) {
-    var positionText by remember(keyframe.position) { mutableStateOf(keyframe.position.toString()) }
-    var prompt by remember(keyframe.prompt) { mutableStateOf(keyframe.prompt.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.modify_h_keyframe)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = positionText,
-                    onValueChange = { positionText = it.filter(Char::isDigit) },
-                    label = { Text(stringResource(R.string.position_ms)) },
-                    modifier = Modifier.fillMaxWidth(),
+    TextInputDialog(
+        visible = true,
+        title = stringResource(R.string.modify_h_keyframe),
+        fields = listOf(
+            TextInputField(
+                label = stringResource(R.string.position_ms),
+                initialValue = keyframe.position.toString(),
+                keyboardType = KeyboardType.Number,
+                inputFilter = { it.isDigit() },
+            ),
+            TextInputField(
+                label = stringResource(R.string.prompt),
+                initialValue = keyframe.prompt.orEmpty(),
+            ),
+        ),
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = onDismiss,
+        onConfirm = { values ->
+            onConfirm(
+                HKeyframeEntity.Keyframe(
+                    position = values[0].toLongOrNull() ?: keyframe.position,
+                    prompt = values[1],
                 )
-                OutlinedTextField(
-                    value = prompt,
-                    onValueChange = { prompt = it },
-                    label = { Text(stringResource(R.string.prompt)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm(
-                    HKeyframeEntity.Keyframe(
-                        position = positionText.toLongOrNull() ?: keyframe.position,
-                        prompt = prompt,
-                    )
-                )
-            }) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
+            )
         },
     )
 }
@@ -379,25 +354,17 @@ private fun ShareEntityDialog(
         }
         ">>>${toBase64}<<<"
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.share_to_others)) },
-        text = {
-            Text(
-                text = stringResource(R.string.share_to_others_tip, content),
-                modifier = Modifier.heightIn(max = 260.dp),
-            )
+    ConfirmDialog(
+        visible = true,
+        title = stringResource(R.string.share_to_others),
+        message = null,
+        confirmText = stringResource(R.string.copy_),
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = onDismiss,
+        content = {
+            Text(text = stringResource(R.string.share_to_others_tip, content))
         },
-        confirmButton = {
-            TextButton(onClick = { onCopy(content) }) {
-                Text(stringResource(R.string.copy_))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
+        onConfirm = { onCopy(content) },
     )
 }
 

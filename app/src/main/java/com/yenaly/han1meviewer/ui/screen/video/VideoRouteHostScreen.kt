@@ -34,11 +34,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -121,6 +119,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import com.yenaly.han1meviewer.util.dp as dpToPx
+import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
 
 /**
  * 播放页宿主（纯 Compose）。
@@ -751,6 +750,7 @@ fun VideoRouteHostScreen(
                                 label = activity.getString(R.string.position_ms),
                                 initialValue = keyframe.position.toString(),
                                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                inputFilter = { it.isDigit() },
                             ),
                             TextInputField(
                                 label = activity.getString(R.string.prompt),
@@ -1111,29 +1111,17 @@ fun VideoRouteHostScreen(
         )
     }
 
-    if (showDownloadPermissionDialog) {
-        AlertDialog(
-            onDismissRequest = { showDownloadPermissionDialog = false },
-            title = { Text(activity.getString(R.string.permission_permanently_denied_title)) },
-            text = { Text(activity.getString(R.string.storage_permission_settings_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDownloadPermissionDialog = false
-                    actions.goToDownloadPermissionSettings()
-                }) {
-                    Text(activity.getString(R.string.go_to_settings))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDownloadPermissionDialog = false
-                    activity.navigator.goBack()
-                }) {
-                    Text(activity.getString(R.string.cancel))
-                }
-            },
-        )
-    }
+    PermissionSettingsDialog(
+        visible = showDownloadPermissionDialog,
+        onDismiss = {
+            showDownloadPermissionDialog = false
+            activity.navigator.goBack()
+        },
+        onConfirm = {
+            showDownloadPermissionDialog = false
+            actions.goToDownloadPermissionSettings()
+        },
+    )
 
     showAddHKeyframeDialog?.let { (currentPosition, title) ->
         ConfirmDialog(

@@ -5,11 +5,8 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +55,7 @@ import com.yenaly.han1meviewer.worker.HUpdateWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlin.time.ExperimentalTime
+import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -222,19 +220,14 @@ fun MainActivityContent(
         }
 
         if (activity.showLogoutConfirm) {
-            AlertDialog(
-                onDismissRequest = { activity.dismissLogoutConfirm() },
-                title = { Text(stringResource(R.string.sure_to_logout)) },
-                confirmButton = {
-                    TextButton(onClick = { activity.confirmLogout() }) {
-                        Text(stringResource(R.string.sure))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activity.dismissLogoutConfirm() }) {
-                        Text(stringResource(R.string.no))
-                    }
-                },
+            ConfirmDialog(
+                visible = true,
+                title = stringResource(R.string.sure_to_logout),
+                message = null,
+                confirmText = stringResource(R.string.sure),
+                dismissText = stringResource(R.string.no),
+                onConfirm = { activity.confirmLogout() },
+                onDismiss = { activity.dismissLogoutConfirm() },
             )
         }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -507,26 +506,21 @@ fun SettingsCategoryRouteScreen(
         val analyticsMessage = remember(analyticsHtml) {
             AnnotatedString.fromHtml(analyticsHtml)
         }
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.about_analytics)) },
-            text = {
-                Text(text = analyticsMessage)
-            },
-            confirmButton = {
-                TextButton(onClick = { showAnalyticsDialog = false }) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    saveBoolean(HOME_USE_ANALYTICS, false)
-                    refreshKey++
-                    Firebase.analytics.setAnalyticsCollectionEnabled(false)
-                    showAnalyticsDialog = false
-                }) {
-                    Text(stringResource(R.string.deny))
-                }
+        // 点外部不能算"拒绝"
+        ConfirmDialog(
+            visible = true,
+            title = stringResource(R.string.about_analytics),
+            message = null,
+            confirmText = stringResource(R.string.ok),
+            dismissText = stringResource(R.string.deny),
+            cancelable = false,
+            content = { Text(text = analyticsMessage) },
+            onConfirm = { showAnalyticsDialog = false },
+            onDismiss = {
+                saveBoolean(HOME_USE_ANALYTICS, false)
+                refreshKey++
+                Firebase.analytics.setAnalyticsCollectionEnabled(false)
+                showAnalyticsDialog = false
             },
         )
     }

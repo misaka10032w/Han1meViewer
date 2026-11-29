@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.InfoDialog
 
 @Composable
 fun ManualInputCookiesScreen(
@@ -91,18 +88,13 @@ private fun ScanCookieContent(
 
 @Composable
 private fun CookieGuideDialog(onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cookies_import_dismiss))
-            }
-        },
-        title = { Text(stringResource(R.string.cookies_import_title)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            ) {
+    InfoDialog(
+        visible = true,
+        title = stringResource(R.string.cookies_import_title),
+        confirmText = stringResource(R.string.cookies_import_dismiss),
+        onConfirm = onDismiss,
+        content = {
+            Column {
                 Text(stringResource(R.string.import_cookies_intro))
                 Spacer(modifier = Modifier.height(8.dp))
                 Image(

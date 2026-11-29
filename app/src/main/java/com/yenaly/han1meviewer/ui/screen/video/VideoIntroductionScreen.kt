@@ -119,6 +119,9 @@ import com.yenaly.han1meviewer.util.toTraditional
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
+import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
+import com.yenaly.han1meviewer.ui.component.TextInputDialog
+import com.yenaly.han1meviewer.ui.component.TextInputField
 
 private val previewSafeDateFormat = LocalDate.Formats.ISO
 
@@ -327,15 +330,14 @@ private fun VideoIntroductionContent(
         )
     }
 
-    if (showPermissionSettingsDialog) {
-        PermissionSettingsDialog(
-            onDismiss = { showPermissionSettingsDialog = false },
-            onConfirm = {
-                showPermissionSettingsDialog = false
-                onRequestOpenDownloadPermissionSettings()
-            },
-        )
-    }
+    PermissionSettingsDialog(
+        visible = showPermissionSettingsDialog,
+        onDismiss = { showPermissionSettingsDialog = false },
+        onConfirm = {
+            showPermissionSettingsDialog = false
+            onRequestOpenDownloadPermissionSettings()
+        },
+    )
 
     if (showPlaylistSheet && video.playlist != null) {
         PlaylistBottomSheet(
@@ -861,28 +863,6 @@ private fun <T> DownloadGroupOptionRow(
     }
 }
 
-@Composable
-private fun PermissionSettingsDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings)) },
-        text = { Text(stringResource(R.string.storage_permission_settings_message)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.go_to_settings))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
-}
-
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickCheckInDialog(
@@ -890,51 +870,33 @@ private fun QuickCheckInDialog(
     onDismiss: () -> Unit,
     onConfirm: (CheckInRecordEntity) -> Unit,
 ) {
-    var feeling by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(video.title) },
-        text = {
-            OutlinedTextField(
-                value = feeling,
-                onValueChange = {
-                    if (it.length <= 200) {
-                        feeling = it
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.dialog_feeling_hint)) },
+    TextInputDialog(
+        visible = true,
+        title = video.title,
+        fields = listOf(
+            TextInputField(
+                placeholder = stringResource(R.string.dialog_feeling_hint),
                 minLines = 3,
-                supportingText = {
-                    Text("${feeling.length}/200")
-                },
+                maxChars = 200,
+            ),
+        ),
+        confirmText = stringResource(R.string.dialog_confirm),
+        dismissText = stringResource(R.string.dialog_cancel),
+        onDismiss = onDismiss,
+        onConfirm = { values ->
+            val time = java.time.LocalTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            val sep = "\u001E"
+            val record = CheckInRecordEntity(
+                date = java.time.LocalDate.now().toString(),
+                time = time,
+                type = com.yenaly.han1meviewer.logic.entity.CheckInType.MASTURBATION.storeName,
+                sideDishes = "${video.title}$sep${video.playlist?.video?.firstOrNull { it.isPlaying }?.videoCode ?: ""}".removeSuffix(
+                    sep
+                ),
+                feeling = values.firstOrNull().orEmpty(),
             )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val time = java.time.LocalTime.now()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-                    val sep = "\u001E"
-                    val record = CheckInRecordEntity(
-                        date = java.time.LocalDate.now().toString(),
-                        time = time,
-                        type = com.yenaly.han1meviewer.logic.entity.CheckInType.MASTURBATION.storeName,
-                        sideDishes = "${video.title}$sep${video.playlist?.video?.firstOrNull { it.isPlaying }?.videoCode ?: ""}".removeSuffix(
-                            sep
-                        ),
-                        feeling = feeling,
-                    )
-                    onConfirm(record)
-                }
-            ) {
-                Text(stringResource(R.string.dialog_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_cancel))
-            }
+            onConfirm(record)
         },
     )
 }
