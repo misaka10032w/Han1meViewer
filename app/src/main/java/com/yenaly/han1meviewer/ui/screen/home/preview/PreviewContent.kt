@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,7 @@ import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.pienization
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
 import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
+import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
@@ -70,10 +72,16 @@ fun PreviewContent(
     modifier: Modifier = Modifier,
 ) {
     val loadingHint = rememberRandomLoadingHint()
-    Column(modifier = modifier.fillMaxSize()) {
-        HanimeAppBarSurface {
+    val scrollBehavior = rememberPinnedAppBarScrollBehavior()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+    ) {
+        HanimeAppBarSurface(scrollBehavior = scrollBehavior) {
             TopAppBar(
                 colors = hanimeTopAppBarColors(),
+                scrollBehavior = scrollBehavior,
                 title = {
                     AnimatedContent(
                         targetState = uiState.currentDateLabel,

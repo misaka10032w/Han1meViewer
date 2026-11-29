@@ -33,9 +33,9 @@ fun HanimeAppBarSurface(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     content: @Composable () -> Unit,
 ) {
-    // 与 M3 TopAppBar 内部判定一致：有内容滚到顶栏下方即视为 overlapped
+    // 与 M3 TopAppBar 内部判定一致，阈值放宽到约 3dp：慢拖停在离顶部几个像素处也算到顶
     val overlapped by remember(scrollBehavior) {
-        derivedStateOf { (scrollBehavior?.state?.overlappedFraction ?: 0f) > 0.01f }
+        derivedStateOf { (scrollBehavior?.state?.overlappedFraction ?: 0f) > 0.05f }
     }
     val tint by animateFloatAsState(if (overlapped) 1f else 0f, label = "appBarTint")
 
