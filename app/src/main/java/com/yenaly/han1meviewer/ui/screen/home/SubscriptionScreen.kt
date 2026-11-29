@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -12,25 +11,22 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.PullRefreshOverlay
-import com.yenaly.han1meviewer.ui.component.animation.SittingCatLoadingAnimation
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
-import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionContent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionEvent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionUiState
@@ -71,23 +67,23 @@ fun SubscriptionScreen(
 
     val canLoadMore = viewModel.canLoadMore()
 
-    val maxPage = (state as? WebsiteState.Success)?.info?.maxPage ?: 1
+    val maxPage = (state as? PageState.Success)?.info?.maxPage ?: 1
 
-    val showCached = state is WebsiteState.Loading && cachedArtists.value.isNotEmpty() ||
-            state is WebsiteState.Error && cachedArtists.value.isNotEmpty()
+    val showCached = state is PageState.Loading && cachedArtists.value.isNotEmpty() ||
+            state is PageState.Error && cachedArtists.value.isNotEmpty()
 
     LaunchedEffect(state) {
         when (val s = state) {
-            is WebsiteState.Success -> {
+            is PageState.Success -> {
                 cachedArtists.value = s.info.subscriptions.toList()
                 cachedVideos.value = s.info.subscriptionsVideos.toList()
             }
-            is WebsiteState.Loading -> {
+            is PageState.Loading -> {
                 if (cachedArtists.value.isEmpty()) viewModel.loadMySubscriptions()
             }
             else -> Unit
         }
-        if (state !is WebsiteState.Loading) {
+        if (state !is PageState.Loading) {
             isRefreshing = false
         }
     }
@@ -99,7 +95,7 @@ fun SubscriptionScreen(
         canLoadMore = canLoadMore,
         currentPage = loadedPage,
         maxPage = maxPage,
-        error = (state as? WebsiteState.Error)?.throwable,
+        error = (state as? PageState.Error)?.throwable,
         showCached = showCached,
     )
 
@@ -136,44 +132,20 @@ fun SubscriptionScreen(
                 )
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            when (state) {
-                is WebsiteState.Loading -> {
-                    if (cachedArtists.value.isEmpty() || cachedVideos.value.isEmpty()) {
-                        SittingCatLoadingAnimation(modifier = Modifier.size(70.dp).align(Alignment.Center))
-                    } else {
-                        SubscriptionContent(
-                            uiState = uiState,
-                            onEvent = handleEvent,
-                            gridState = gridState,
-                        )
-                    }
-                }
-
-                is WebsiteState.Error -> {
-                    if (cachedArtists.value.isEmpty()) {
-                        EmptyContent(
-                            hint = stringResource(
-                                R.string.load_failed_with_reason,
-                                (state as WebsiteState.Error).throwable.message.orEmpty()
-                            ),
-                            picRes = R.drawable.h_chan_sad
-                        )
-                    } else {
-                        SubscriptionContent(
-                            uiState = uiState,
-                            onEvent = handleEvent,
-                            gridState = gridState,
-                        )
-                    }
-                }
-
-                is WebsiteState.Success -> {
-                    SubscriptionContent(
-                        uiState = uiState,
-                        onEvent = handleEvent,
-                        gridState = gridState,
-                    )
-                }
+            // 有缓存时保持内容可见，加载 / 错误态只在没有任何缓存时占满屏
+            val hasCache = cachedArtists.value.isNotEmpty() && cachedVideos.value.isNotEmpty()
+            PageContent(
+                isLoading = state is PageState.Loading && !hasCache,
+                isError = state is PageState.Error && !hasCache,
+                isEmpty = false,
+                errorMessage = (state as? PageState.Error)?.throwable?.message.orEmpty(),
+                onRetry = { handleEvent(SubscriptionEvent.OnRefresh) },
+            ) {
+                SubscriptionContent(
+                    uiState = uiState,
+                    onEvent = handleEvent,
+                    gridState = gridState,
+                )
             }
 
             PullRefreshOverlay(

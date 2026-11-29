@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 
 /**
  * 判断网格是否需要加载更多。
@@ -16,8 +16,8 @@ import com.yenaly.han1meviewer.logic.state.PageLoadingState
  * @param state 当前页面加载状态
  * @return 是否需要加载更多
  */
-fun LazyGridState.canLoadMore(state: PageLoadingState<*>): Boolean {
-    if (state is PageLoadingState.Loading || state is PageLoadingState.NoMoreData || state is PageLoadingState.Error) return false
+fun LazyGridState.canLoadMore(state: PageState<*>): Boolean {
+    if (state is PageState.Loading || state is PageState.NoMoreData || state is PageState.Error) return false
     val total = layoutInfo.totalItemsCount
     if (total == 0) return false
     val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false

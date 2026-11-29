@@ -7,7 +7,7 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.MySubscriptions
 import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 
 class MySubscriptionsViewModel : ViewModel() {
 
-    private val _subscriptionsState = MutableStateFlow<WebsiteState<MySubscriptions>>(WebsiteState.Loading)
-    val subscriptionsState: StateFlow<WebsiteState<MySubscriptions>> = _subscriptionsState.asStateFlow()
+    private val _subscriptionsState = MutableStateFlow<PageState<MySubscriptions>>(PageState.Loading)
+    val subscriptionsState: StateFlow<PageState<MySubscriptions>> = _subscriptionsState.asStateFlow()
 
     private var currentPage = 1
     private var hasMore = true
@@ -37,7 +37,7 @@ class MySubscriptionsViewModel : ViewModel() {
     private var hasLoaded = false
     fun reset() {
         hasLoaded = false
-        _subscriptionsState.value = WebsiteState.Loading
+        _subscriptionsState.value = PageState.Loading
     }
 
     fun loadMySubscriptions(forceReload: Boolean = false) {
@@ -54,16 +54,16 @@ class MySubscriptionsViewModel : ViewModel() {
             NetworkRepo.getMySubscriptions(page = currentPage)
                 .onStart {
                     if (currentPage == 1) {
-                        _subscriptionsState.value = WebsiteState.Loading
+                        _subscriptionsState.value = PageState.Loading
                     }
                 }
                 .catch { e ->
-                    _subscriptionsState.value = WebsiteState.Error(e)
+                    _subscriptionsState.value = PageState.Error(e)
                     _refreshCompleted.emit(Unit)
                     isLoadingMore = false
                 }
                 .collect { state ->
-                    if (state is WebsiteState.Success) {
+                    if (state is PageState.Success) {
                         _refreshCompleted.emit(Unit)
                         val info = state.info
                         if (currentPage == 1) {
@@ -84,15 +84,15 @@ class MySubscriptionsViewModel : ViewModel() {
                         } else {
                             hasMore = false
                         }
-                        _subscriptionsState.value = WebsiteState.Success(
+                        _subscriptionsState.value = PageState.Success(
                             MySubscriptions(
                                 subscriptions = cachedArtists.toList(),
                                 subscriptionsVideos = cachedVideos.toList(),
                                 maxPage = info.maxPage
                                 )
                         )
-                    } else if (state is WebsiteState.Error){
-                        _subscriptionsState.value = WebsiteState.Error(state.throwable)
+                    } else if (state is PageState.Error){
+                        _subscriptionsState.value = PageState.Error(state.throwable)
                     }
                     isLoadingMore = false
                 }
@@ -108,7 +108,7 @@ class MySubscriptionsViewModel : ViewModel() {
         cachedVideos.clear()
         cachedArtists.clear()
         isLoadingMore = false
-        _subscriptionsState.value = WebsiteState.Loading
+        _subscriptionsState.value = PageState.Loading
         loadMySubscriptions(forceReload = false)
     }
 }

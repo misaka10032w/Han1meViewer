@@ -11,7 +11,7 @@ import com.yenaly.han1meviewer.logic.model.CreatorTab
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.screen.home.creatorcenter.CreatorCenterUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,8 +31,8 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
     private val _uploadedItems = MutableStateFlow(emptyList<HanimeInfo>())
     private val _uploadingItems = MutableStateFlow(emptyList<CreatorUploadingItem>())
 
-    private val _uploadedState = MutableStateFlow<PageLoadingState<MyListItems<HanimeInfo>>>(PageLoadingState.Loading)
-    private val _uploadingState = MutableStateFlow<PageLoadingState<MyListItems<CreatorUploadingItem>>>(PageLoadingState.Loading)
+    private val _uploadedState = MutableStateFlow<PageState<MyListItems<HanimeInfo>>>(PageState.Loading)
+    private val _uploadingState = MutableStateFlow<PageState<MyListItems<CreatorUploadingItem>>>(PageState.Loading)
 
     private val _uploadedPage = MutableStateFlow(0)
     private val _uploadingPage = MutableStateFlow(0)
@@ -61,8 +61,8 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
             selectedTab = array[0] as CreatorTab,
             uploadedItems = array[1] as List<HanimeInfo>,
             uploadingItems = array[2] as List<CreatorUploadingItem>,
-            uploadedState = array[3] as PageLoadingState<*>,
-            uploadingState = array[4] as PageLoadingState<*>,
+            uploadedState = array[3] as PageState<*>,
+            uploadingState = array[4] as PageState<*>,
             uploadedSort = array[5] as CreatorSort,
             uploadingSort = array[6] as CreatorSort,
             uploadedPage = array[7] as Int,
@@ -84,12 +84,12 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
         uploadedRefreshing = true
         _uploadedPage.value = 0
         _uploadedItems.value = emptyList()
-        _uploadedState.value = PageLoadingState.Loading
+        _uploadedState.value = PageState.Loading
         loadUploadedPage(1)
     }
 
     fun loadMoreUploaded() {
-        if (_uploadedLoadingMore.value || _uploadedState.value is PageLoadingState.Loading || _uploadedState.value is PageLoadingState.NoMoreData) return
+        if (_uploadedLoadingMore.value || _uploadedState.value is PageState.Loading || _uploadedState.value is PageState.NoMoreData) return
         loadUploadedPage(_uploadedPage.value + 1)
     }
 
@@ -98,7 +98,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
         uploadedRefreshing = true
         _uploadedPage.value = 0
         _uploadedItems.value = emptyList()
-        _uploadedState.value = PageLoadingState.Loading
+        _uploadedState.value = PageState.Loading
         loadUploadedPage(page)
     }
 
@@ -107,12 +107,12 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
         uploadingRefreshing = true
         _uploadingPage.value = 0
         _uploadingItems.value = emptyList()
-        _uploadingState.value = PageLoadingState.Loading
+        _uploadingState.value = PageState.Loading
         loadUploadingPage(1)
     }
 
     fun loadMoreUploading() {
-        if (_uploadingLoadingMore.value || _uploadingState.value is PageLoadingState.Loading || _uploadingState.value is PageLoadingState.NoMoreData) return
+        if (_uploadingLoadingMore.value || _uploadingState.value is PageState.Loading || _uploadingState.value is PageState.NoMoreData) return
         loadUploadingPage(_uploadingPage.value + 1)
     }
 
@@ -121,7 +121,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
         uploadingRefreshing = true
         _uploadingPage.value = 0
         _uploadingItems.value = emptyList()
-        _uploadingState.value = PageLoadingState.Loading
+        _uploadingState.value = PageState.Loading
         loadUploadingPage(page)
     }
 
@@ -130,7 +130,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
     private fun loadUploadedPage(page: Int) {
         val userId = Preferences.savedUserId
         if (userId.isBlank()) {
-            _uploadedState.value = PageLoadingState.Error(IllegalStateException(application.getString(R.string.not_logged_in_currently)))
+            _uploadedState.value = PageState.Error(IllegalStateException(application.getString(R.string.not_logged_in_currently)))
             return
         }
         _uploadedLoadingMore.value = !uploadedRefreshing && _uploadedItems.value.isNotEmpty()
@@ -139,11 +139,11 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
                 _uploadedState.value = state
                 _uploadedItems.update { previous ->
                     when (state) {
-                        is PageLoadingState.Success -> {
+                        is PageState.Success -> {
                             val incoming = state.info.hanimeInfo
                             _uploadedTotalPages.value = state.info.maxPage
                             if (incoming.isEmpty()) {
-                                _uploadedState.value = PageLoadingState.NoMoreData
+                                _uploadedState.value = PageState.NoMoreData
                             } else {
                                 _uploadedPage.value = page
                             }
@@ -153,7 +153,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
                             (base + incoming).distinctBy(HanimeInfo::videoCode)
                         }
 
-                        is PageLoadingState.Loading -> previous
+                        is PageState.Loading -> previous
                         else -> {
                             uploadedRefreshing = false
                             _uploadedLoadingMore.value = false
@@ -168,7 +168,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
     private fun loadUploadingPage(page: Int) {
         val userId = Preferences.savedUserId
         if (userId.isBlank()) {
-            _uploadingState.value = PageLoadingState.Error(IllegalStateException(application.getString(R.string.not_logged_in_currently)))
+            _uploadingState.value = PageState.Error(IllegalStateException(application.getString(R.string.not_logged_in_currently)))
             return
         }
         _uploadingLoadingMore.value = !uploadingRefreshing && _uploadingItems.value.isNotEmpty()
@@ -177,11 +177,11 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
                 _uploadingState.value = state
                 _uploadingItems.update { previous ->
                     when (state) {
-                        is PageLoadingState.Success -> {
+                        is PageState.Success -> {
                             val incoming = state.info.hanimeInfo
                             _uploadingTotalPages.value = state.info.maxPage
                             if (incoming.isEmpty()) {
-                                _uploadingState.value = PageLoadingState.NoMoreData
+                                _uploadingState.value = PageState.NoMoreData
                             } else {
                                 _uploadingPage.value = page
                             }
@@ -191,7 +191,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
                             (base + incoming).distinctBy(CreatorUploadingItem::videoCode)
                         }
 
-                        is PageLoadingState.Loading -> previous
+                        is PageState.Loading -> previous
                         else -> {
                             uploadingRefreshing = false
                             _uploadingLoadingMore.value = false

@@ -25,9 +25,7 @@ import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.VideoComments
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.toVideoCode
 import kotlinx.datetime.LocalDate
 import org.json.JSONObject
@@ -60,7 +58,7 @@ object Parser {
             ?: throw ParseException("Can't find csrf token from login page.")
     }
 
-    fun homePageVer2(body: String): WebsiteState<HomePage> {
+    fun homePageVer2(body: String): PageState<HomePage> {
         val isAVSite = Preferences.baseUrl == HANIME_URL[3]
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value") // csrf token
@@ -73,7 +71,7 @@ object Parser {
         val userHomePageLink = parseBody.getElementById("user-modal-trigger")?.attr("href")?:""
 
         if (isAlreadyLogin && isLoginStateExpired(userHomePageLink, username)) {
-            return WebsiteState.Error(LoginStateExpiredException(getString(R.string.login_state_expired)))
+            return PageState.Error(LoginStateExpiredException(getString(R.string.login_state_expired)))
         }
 
         val userIdRegex = Regex("""/user/(\d+)""")
@@ -184,7 +182,7 @@ object Parser {
         }
 
         // emit!
-        return WebsiteState.Success(
+        return PageState.Success(
             HomePage(
                 csrfToken,
                 avatarUrl, username, banner = banner,
@@ -221,7 +219,7 @@ object Parser {
         return resultList
     }
 
-    fun hanimeSearch(body: String): PageLoadingState<HanimeSearchResult> {
+    fun hanimeSearch(body: String): PageState<HanimeSearchResult> {
         val parseBody = Jsoup.parse(body).body()
         val maxPage = parseSearchMaxPage(parseBody)
         val allContentsClass =
@@ -235,7 +233,7 @@ object Parser {
         } else if (allSimplifiedContentsClass != null) {
             return hanimeSearchSimplified(allSimplifiedContentsClass, maxPage)
         }
-        return PageLoadingState.Success(HanimeSearchResult(emptyList(), maxPage))
+        return PageState.Success(HanimeSearchResult(emptyList(), maxPage))
     }
 
     private fun hanimeNormalItemVer2(hanimeSearchItem: Element): HanimeInfo? {
@@ -312,34 +310,34 @@ object Parser {
     private fun hanimeSearchNormalVer2(
         allContentsClass: Element,
         maxPage: Int,
-    ): PageLoadingState<HanimeSearchResult> {
+    ): PageState<HanimeSearchResult> {
         val hanimeSearchList = mutableListOf<HanimeInfo>()
         val hanimeSearchItems =
             allContentsClass.select("div[class^=horizontal-card]")
         if (hanimeSearchItems.isEmpty()) {
-            return PageLoadingState.NoMoreData
+            return PageState.NoMoreData
         } else {
             hanimeSearchItems.forEach { hanimeSearchItem ->
                 hanimeNormalItemVer2(hanimeSearchItem)?.let(hanimeSearchList::add)
             }
         }
         Log.d("search_result", "$hanimeSearchList")
-        return PageLoadingState.Success(HanimeSearchResult(hanimeSearchList, maxPage))
+        return PageState.Success(HanimeSearchResult(hanimeSearchList, maxPage))
     }
 
     // 出来后是简化版视频单元的页面用这个
     private fun hanimeSearchSimplified(
         allSimplifiedContentsClass: Element,
         maxPage: Int,
-    ): PageLoadingState<HanimeSearchResult> {
+    ): PageState<HanimeSearchResult> {
         val hanimeSearchList = mutableListOf<HanimeInfo>()
         val hanimeSearchItems = allSimplifiedContentsClass.children()
         if (hanimeSearchItems.isEmpty()) {
-            return PageLoadingState.NoMoreData
+            return PageState.NoMoreData
         } else hanimeSearchItems.forEach { hanimeSearchItem ->
             hanimeSimplifiedItem(hanimeSearchItem)?.let(hanimeSearchList::add)
         }
-        return PageLoadingState.Success(HanimeSearchResult(hanimeSearchList, maxPage))
+        return PageState.Success(HanimeSearchResult(hanimeSearchList, maxPage))
     }
 
     /**
@@ -350,7 +348,7 @@ object Parser {
         return Regex.avCdnHost.replace(url) { "${it.groupValues[1]}t33.cdn2020.com" }
     }
 
-    fun hanimeVideoVer2(body: String): VideoLoadingState<HanimeVideo> {
+    fun hanimeVideoVer2(body: String): PageState<HanimeVideo> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value") // csrf token
 
@@ -623,7 +621,7 @@ object Parser {
         val commentCount = parseBody.selectFirst("#tab-comments-count")
             ?.text()?.trim()?.toIntOrNull()
 
-        return VideoLoadingState.Success(
+        return PageState.Success(
             HanimeVideo(
                 title = title, coverUrl = videoCoverUrl,
                 chineseTitle = chineseTitle.logIfParseNull(
@@ -654,7 +652,7 @@ object Parser {
         )
     }
 
-    fun hanimePreview(body: String): WebsiteState<HanimePreview> {
+    fun hanimePreview(body: String): PageState<HanimePreview> {
         val parseBody = Jsoup.parse(body).body()
 
         // latest hanime
@@ -738,7 +736,7 @@ object Parser {
         val hasNext = parseBody.getElementsByClass("hidden-md hidden-lg").firstOrNull()
             ?.select("div[style*=right]")?.firstOrNull() != null
 
-        return WebsiteState.Success(
+        return PageState.Success(
             HanimePreview(
                 headerPicUrl = headerPicUrl.logIfParseNull(
                     Parser::hanimePreview.name,
@@ -783,7 +781,7 @@ object Parser {
         )
     }
 
-    fun myListItems(body: String): PageLoadingState<MyListItems<HanimeInfo>> {
+    fun myListItems(body: String): PageState<MyListItems<HanimeInfo>> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val desc = parseBody.getElementById("playlist-show-description")?.ownText()
@@ -791,7 +789,7 @@ object Parser {
         val myListHanimeList = allHanimeClass.extractHanimeInfo("div[class^=user-tab-item-wrapper]")
         val maxPage = parseListMaxPage(parseBody)
 
-        return PageLoadingState.Success(
+        return PageState.Success(
             MyListItems(
                 myListHanimeList,
                 desc = desc,
@@ -801,7 +799,7 @@ object Parser {
         )
     }
 
-    fun myPlayListItems(body: String): PageLoadingState<MyListItems<HanimeInfo>> {
+    fun myPlayListItems(body: String): PageState<MyListItems<HanimeInfo>> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val desc = parseBody.select("p.playlist-description").first()?.text()
@@ -809,7 +807,7 @@ object Parser {
         val myListHanimeList = allHanimeClass.extractHanimeInfo("div[class^=user-tab-item-wrapper]")
         val maxPage = parseListMaxPage(parseBody)
 
-        return PageLoadingState.Success(
+        return PageState.Success(
             MyListItems(
                 myListHanimeList,
                 desc = desc,
@@ -819,24 +817,24 @@ object Parser {
         )
     }
 
-    fun onlineWatchHistoryItems(body: String): PageLoadingState<MyListItems<HanimeInfo>> {
+    fun onlineWatchHistoryItems(body: String): PageState<MyListItems<HanimeInfo>> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val allHanimeClass = parseBody.getElementsByClass("horizontal-row").firstOrNull()
         val items = allHanimeClass.extractHanimeInfo("div[class^=user-tab-item-wrapper]")
         return if (items.isEmpty()) {
-            PageLoadingState.NoMoreData
+            PageState.NoMoreData
         } else {
-            PageLoadingState.Success(
+            PageState.Success(
                 MyListItems(items, csrfToken = csrfToken, maxPage = parseListMaxPage(parseBody))
             )
         }
     }
 
-    fun userAccountPage(body: String): WebsiteState<UserAccount> {
+    fun userAccountPage(body: String): PageState<UserAccount> {
         val parseBody = Jsoup.parse(body).body()
         extractFormError(parseBody)?.let { errorMessage ->
-            return WebsiteState.Error(IllegalStateException(errorMessage))
+            return PageState.Error(IllegalStateException(errorMessage))
         }
 
         val csrfToken = parseBody.selectFirst("meta[name=csrf-token]")?.attr("content")
@@ -864,7 +862,7 @@ object Parser {
             .mapNotNull { it.value.toIntOrNull() }
             .toList()
 
-        return WebsiteState.Success(
+        return PageState.Success(
             UserAccount(
                 csrfToken = csrfToken,
                 avatarUrl = avatarUrl,
@@ -879,25 +877,25 @@ object Parser {
         )
     }
 
-    fun creatorUploadedItems(body: String): PageLoadingState<MyListItems<HanimeInfo>> {
+    fun creatorUploadedItems(body: String): PageState<MyListItems<HanimeInfo>> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val allHanimeClass = parseBody.getElementsByClass("horizontal-row").firstOrNull()
         val items = allHanimeClass.extractHanimeInfo("div[class^=user-tab-item-wrapper]")
         return if (items.isEmpty()) {
-            PageLoadingState.NoMoreData
+            PageState.NoMoreData
         } else {
-            PageLoadingState.Success(
+            PageState.Success(
                 MyListItems(items, csrfToken = csrfToken, maxPage = parseListMaxPage(parseBody))
             )
         }
     }
 
-    fun creatorUploadingItems(body: String): PageLoadingState<MyListItems<CreatorUploadingItem>> {
+    fun creatorUploadingItems(body: String): PageState<MyListItems<CreatorUploadingItem>> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val wrappers = parseBody.select("div.user-tab-item-wrapper")
-        if (wrappers.isEmpty()) return PageLoadingState.NoMoreData
+        if (wrappers.isEmpty()) return PageState.NoMoreData
 
         val items = wrappers.mapNotNull { wrapper ->
             val card = wrapper.selectFirst("div.video-item-container") ?: return@mapNotNull null
@@ -928,9 +926,9 @@ object Parser {
         }
 
         return if (items.isEmpty()) {
-            PageLoadingState.NoMoreData
+            PageState.NoMoreData
         } else {
-            PageLoadingState.Success(
+            PageState.Success(
                 MyListItems(items, csrfToken = csrfToken, maxPage = parseListMaxPage(parseBody))
             )
         }
@@ -954,7 +952,7 @@ object Parser {
     }
 
 
-    fun playlists(body: String): WebsiteState<Playlists> {
+    fun playlists(body: String): PageState<Playlists> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value")
         val lists = parseBody.getElementsByClass("user-tab-item-wrapper")
@@ -971,7 +969,7 @@ object Parser {
                 listCode = listCode, title = listTitle, total = formatedTotal, coverUrl = coverUrl
             )
         }
-        return WebsiteState.Success(
+        return PageState.Success(
             Playlists(
                 playlists = playlists,
                 csrfToken = csrfToken,
@@ -981,7 +979,7 @@ object Parser {
     }
 
     @SuppressLint("BuildListAdds")
-    fun comments(body: String): WebsiteState<VideoComments> {
+    fun comments(body: String): PageState<VideoComments> {
         val jsonObject = JSONObject(body)
         val commentBody = jsonObject.get("comments").toString()
         val parseBody = Jsoup.parse(commentBody).body()
@@ -1013,7 +1011,7 @@ object Parser {
         val nextCommentOffset = sentinel?.attr("data-next-offset")?.toIntOrNull()
         Log.d("commentList", commentList.toString())
         Log.d("commentList", "first batch: ${commentList.size}, hasMore=$hasMoreComments, nextOffset=$nextCommentOffset")
-        return WebsiteState.Success(
+        return PageState.Success(
             VideoComments(
                 commentList,
                 currentUserId,
@@ -1029,7 +1027,7 @@ object Parser {
      * 首屏之后的请求为 loadComment?type=&id=&offset=，响应为
      * {items_html: "<div class=comment-item-block>…</div>…", has_more: bool, next_offset: int}。
      */
-    fun commentsPage(body: String): WebsiteState<VideoComments> {
+    fun commentsPage(body: String): PageState<VideoComments> {
         val jsonObject = JSONObject(body)
         val itemsHtml = jsonObject.optString("items_html")
         val hasMore = jsonObject.optBoolean("has_more", false)
@@ -1039,7 +1037,7 @@ object Parser {
             .map { parseCommentBlock(it, Parser::commentsPage.name) }
             .toMutableList()
         Log.d("commentList", "page: ${commentList.size}, hasMore=$hasMore, nextOffset=$nextOffset")
-        return WebsiteState.Success(
+        return PageState.Success(
             VideoComments(
                 commentList,
                 hasMoreComments = hasMore,
@@ -1110,13 +1108,13 @@ object Parser {
         )
     }
 
-    fun commentReply(body: String): WebsiteState<VideoComments> {
+    fun commentReply(body: String): PageState<VideoComments> {
         val jsonObject = JSONObject(body)
         val replyBody = jsonObject.get("replies").toString()
         val parseBody = Jsoup.parse(replyBody).body()
         val replyStart = parseBody.selectFirst("div[id^=reply-start]")
         val replyList = mutableListOf<VideoComments.VideoComment>()
-        val allRepliesClass = replyStart?.children() ?: return WebsiteState.Success(VideoComments(replyList))
+        val allRepliesClass = replyStart?.children() ?: return PageState.Success(VideoComments(replyList))
         for (i in allRepliesClass.indices step 2) {
             val basicClass = allRepliesClass.getOrNull(i)
             val postClass = allRepliesClass.getOrNull(i + 1)
@@ -1124,7 +1122,7 @@ object Parser {
             replyList.add(parseReplyPair(basicClass, postClass))
         }
 
-        return WebsiteState.Success(VideoComments(replyList))
+        return PageState.Success(VideoComments(replyList))
     }
 
     /**
@@ -1193,18 +1191,18 @@ object Parser {
      * {single_video_comment: "<div class=comment-item-block>…</div>", comment_count: N}
      * 網頁前端將新評論本地插入列表頂部並更新 tab 計數，不重新拉取列表。
      */
-    fun postCommentResponse(body: String): WebsiteState<PostCommentResult> {
+    fun postCommentResponse(body: String): PageState<PostCommentResult> {
         return runCatching {
             val jsonObject = JSONObject(body)
             val count = jsonObject.optInt("comment_count", -1).takeIf { it >= 0 }
             val comment = Jsoup.parse(jsonObject.optString("single_video_comment")).body()
                 .selectFirst(".comment-item-block")
                 ?.let { parseCommentBlock(it, "postCommentResponse") }
-            WebsiteState.Success(PostCommentResult(comment = comment, commentCount = count))
+            PageState.Success(PostCommentResult(comment = comment, commentCount = count))
         }.getOrElse {
             // HTTP 已成功；響應結構變化時不視為發送失敗，comment 為 null 由上層退回刷新
             Log.e("Parse::postCommentResponse", "parse failed: ${it.message}")
-            WebsiteState.Success(PostCommentResult())
+            PageState.Success(PostCommentResult())
         }
     }
 
@@ -1212,7 +1210,7 @@ object Parser {
      * 2025-11 改版後 replyComment 響應：
      * {comment_id: "父評論id", single_video_comment: "<成對回覆節點>…"}
      */
-    fun postReplyResponse(body: String): WebsiteState<PostCommentResult> {
+    fun postReplyResponse(body: String): PageState<PostCommentResult> {
         return runCatching {
             val jsonObject = JSONObject(body)
             val parentId = jsonObject.optString("comment_id").takeIf { it.isNotBlank() }
@@ -1225,37 +1223,37 @@ object Parser {
             } else {
                 null
             }
-            WebsiteState.Success(PostCommentResult(comment = reply, parentCommentId = parentId))
+            PageState.Success(PostCommentResult(comment = reply, parentCommentId = parentId))
         }.getOrElse {
             Log.e("Parse::postReplyResponse", "parse failed: ${it.message}")
-            WebsiteState.Success(PostCommentResult())
+            PageState.Success(PostCommentResult())
         }
     }
 
-    fun reportCommentResponse(body: String): WebsiteState<String> {
+    fun reportCommentResponse(body: String): PageState<String> {
         // 暂时无法判断是否举报成功
-        return WebsiteState.Success("已成功檢舉該則評論，我們會儘快處理您的檢舉。")
+        return PageState.Success("已成功檢舉該則評論，我們會儘快處理您的檢舉。")
 //        return if (body.contains("已成功檢舉該則評論")) {
-//            WebsiteState.Success("已成功檢舉該則評論，我們會儘快處理您的檢舉。")
+//            PageState.Success("已成功檢舉該則評論，我們會儘快處理您的檢舉。")
 //        } else {
 //            val doc = Jsoup.parse(body)
 //            val msg = doc.select("#error").text()
 //            if (msg.contains("已成功檢舉")) {
-//                WebsiteState.Success(msg)
+//                PageState.Success(msg)
 //            } else {
-//                WebsiteState.Error(Throwable("举报失败或未检测到成功提示"))
+//                PageState.Error(Throwable("举报失败或未检测到成功提示"))
 //            }
 //        }
     }
 
-    fun getMySubscriptions(body: String): WebsiteState<MySubscriptions> {
+    fun getMySubscriptions(body: String): PageState<MySubscriptions> {
         val parseBody = Jsoup.parse(body).body()
         val maxPage = parseMaxPage(parseBody)
         Log.i("getMySubscriptions", "MaxPageList=$maxPage")
         val subscriptionsRoot = parseBody.selectFirst("div.subscriptions-nav")
-            ?: return WebsiteState.Error(IllegalStateException("找不到 subscriptions-nav"))
+            ?: return PageState.Error(IllegalStateException("找不到 subscriptions-nav"))
         val subscriptionsVideosRoot = parseBody.selectFirst("div.content-padding-new")
-            ?: return WebsiteState.Error(IllegalStateException("找不到 subscriptionsVideosRoot"))
+            ?: return PageState.Error(IllegalStateException("找不到 subscriptionsVideosRoot"))
 
         // 解析订阅作者
         val artists = subscriptionsRoot.select("div.subscriptions-artist-card").mapNotNull { card ->
@@ -1317,7 +1315,7 @@ object Parser {
                 }
             }
 
-        return WebsiteState.Success(
+        return PageState.Success(
             MySubscriptions(
                 subscriptions = artists,
                 subscriptionsVideos = videos,

@@ -3,16 +3,15 @@ package com.yenaly.han1meviewer.ui.screen.video
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.preference.PreferenceManager
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.VIDEO_COMMENT_PREFIX
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.VideoViewModel
@@ -22,7 +21,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VideoRouteContent(
     videoCode: String,
-    videoState: VideoLoadingState<*>,
+    videoState: PageState<*>,
     videoViewModel: VideoViewModel,
     commentViewModel: CommentViewModel,
     fromDownload: Boolean,
@@ -86,7 +85,7 @@ fun VideoRouteContent(
             }
         }
         commentViewModel.videoCommentStateFlow.collect { state ->
-            if (state is WebsiteState.Success) {
+            if (state is PageState.Success) {
                 commentViewModel.currentUserId = state.info.currentUserId
                 // 影片页总数可用时不覆盖；下载播放等无总数的场景退回列表大小
                 val pageTotal = videoViewModel.hanimeVideoFlow.value?.commentCount
@@ -100,7 +99,7 @@ fun VideoRouteContent(
     // 發表評論成功後，響應帶新的評論總數，直接更新角標
     LaunchedEffect(commentViewModel.code) {
         commentViewModel.postCommentFlow.collect { state ->
-            val count = (state as? WebsiteState.Success)?.info?.commentCount
+            val count = (state as? PageState.Success)?.info?.commentCount
             if (count != null && count > 0) {
                 videoViewModel.setCommentBadgeCount(count)
             }

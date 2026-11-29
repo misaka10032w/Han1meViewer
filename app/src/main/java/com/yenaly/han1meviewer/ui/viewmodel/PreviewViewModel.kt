@@ -7,8 +7,7 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimePreview
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.TagLocalizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,13 +21,13 @@ import kotlinx.coroutines.launch
  */
 class PreviewViewModel(application: Application) : BaseViewModel(application) {
 
-    private val previewCache = linkedMapOf<String, WebsiteState<HanimePreview>>()
+    private val previewCache = linkedMapOf<String, PageState<HanimePreview>>()
     private val enrichAttempted = mutableSetOf<String>()
     private val enriching = mutableSetOf<String>()
     private var currentPreviewDate: String? = null
 
     private val _previewFlow =
-        MutableStateFlow<WebsiteState<HanimePreview>>(WebsiteState.Loading)
+        MutableStateFlow<PageState<HanimePreview>>(PageState.Loading)
     val previewFlow = _previewFlow.asStateFlow()
 
     fun getHanimePreview(date: String) {
@@ -38,26 +37,26 @@ class PreviewViewModel(application: Application) : BaseViewModel(application) {
                 _previewFlow.value = it
                 return@launch
             }
-            _previewFlow.value = WebsiteState.Loading
+            _previewFlow.value = PageState.Loading
             val preview = loadPreview(date).withLocalizedTags()
             _previewFlow.value = preview
-            if (preview is WebsiteState.Success) {
+            if (preview is PageState.Success) {
                 previewCache[date] = preview
             }
         }
     }
 
-    fun getCachedPreview(date: String): WebsiteState<HanimePreview>? = previewCache[date]
+    fun getCachedPreview(date: String): PageState<HanimePreview>? = previewCache[date]
 
     /**
      * 新番預告頁面現在直接使用「新番預告」搜索結果首頁的列表。
      * AV 站沒有這個類型，仍保留舊的預覽頁接口。
      */
-    private suspend fun loadPreview(date: String): WebsiteState<HanimePreview> {
+    private suspend fun loadPreview(date: String): PageState<HanimePreview> {
         return if (Preferences.baseUrl == HANIME_URL[3]) {
-            NetworkRepo.getHanimePreview(date).first { it !is WebsiteState.Loading }
+            NetworkRepo.getHanimePreview(date).first { it !is PageState.Loading }
         } else {
-            NetworkRepo.getHanimePreviewFromSearch().first { it !is WebsiteState.Loading }
+            NetworkRepo.getHanimePreviewFromSearch().first { it !is PageState.Loading }
         }
     }
 
@@ -66,7 +65,7 @@ class PreviewViewModel(application: Application) : BaseViewModel(application) {
      */
     fun enrichPreview(date: String, videoCode: String?) {
         if (videoCode.isNullOrBlank()) return
-        val cached = previewCache[date] as? WebsiteState.Success ?: return
+        val cached = previewCache[date] as? PageState.Success ?: return
         val index = cached.info.previewInfo.indexOfFirst { it.videoCode == videoCode }
         if (index < 0) return
         val oldInfo = cached.info.previewInfo[index]
@@ -80,10 +79,10 @@ class PreviewViewModel(application: Application) : BaseViewModel(application) {
             var enriched = false
             try {
                 val videoState = NetworkRepo.getHanimeVideo(videoCode)
-                    .first { it !is VideoLoadingState.Loading }
-                if (videoState !is VideoLoadingState.Success) return@launch
+                    .first { it !is PageState.Loading }
+                if (videoState !is PageState.Success) return@launch
 
-                val current = previewCache[date] as? WebsiteState.Success ?: return@launch
+                val current = previewCache[date] as? PageState.Success ?: return@launch
                 val currentIndex =
                     current.info.previewInfo.indexOfFirst { it.videoCode == videoCode }
                 if (currentIndex < 0) return@launch
@@ -109,11 +108,11 @@ class PreviewViewModel(application: Application) : BaseViewModel(application) {
                     },
                     previewInfo = newList,
                 )
-                val updatedState = WebsiteState.Success(updated)
+                val updatedState = PageState.Success(updated)
                 previewCache[date] = updatedState
                 enriched = true
                 if (currentPreviewDate == date &&
-                    _previewFlow.value is WebsiteState.Success
+                    _previewFlow.value is PageState.Success
                 ) {
                     _previewFlow.value = updatedState
                 }
@@ -127,9 +126,9 @@ class PreviewViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private fun WebsiteState<HanimePreview>.withLocalizedTags(): WebsiteState<HanimePreview> {
-        return if (this is WebsiteState.Success) {
-            WebsiteState.Success(info.withLocalizedTags())
+    private fun PageState<HanimePreview>.withLocalizedTags(): PageState<HanimePreview> {
+        return if (this is PageState.Success) {
+            PageState.Success(info.withLocalizedTags())
         } else {
             this
         }

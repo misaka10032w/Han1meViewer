@@ -5,7 +5,7 @@ import com.yenaly.han1meviewer.EMPTY_STRING
 import com.yenaly.han1meviewer.logic.NetworkRepo.handleException
 import com.yenaly.han1meviewer.logic.NetworkRepo.throwRequestException
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -31,7 +31,7 @@ object GetchuNetworkRepo {
         bodyToString = { it.getchuString() },
     ) { body ->
         val detailState = GetchuParser.getchuPreviewDetail(body, id)
-        if (detailState !is WebsiteState.Success) return@websiteIOFlow detailState
+        if (detailState !is PageState.Success) return@websiteIOFlow detailState
 
         val parentId = body.extractGetchuSeriesParentId() ?: return@websiteIOFlow detailState
         runCatching {
@@ -50,7 +50,7 @@ object GetchuNetworkRepo {
                 val mergedSeriesItems = (detail.seriesItems + seriesItems)
                     .distinctBy { it.id }
                     .filterNot { it.id == id }
-                WebsiteState.Success(
+                PageState.Success(
                     detail.copy(
                         seriesItems = mergedSeriesItems,
                         relatedItems = mergedSeriesItems,
@@ -63,7 +63,7 @@ object GetchuNetworkRepo {
         request: suspend () -> Response<ResponseBody>,
         permittedSuccessCode: IntArray? = null,
         bodyToString: (ResponseBody) -> String = ResponseBody::string,
-        action: suspend (String) -> WebsiteState<T>,
+        action: suspend (String) -> PageState<T>,
     ) = flow {
         val requestResult = request.invoke()
         val resultBody = requestResult.body()?.let(bodyToString)
@@ -74,7 +74,7 @@ object GetchuNetworkRepo {
             requestResult.throwRequestException()
         }
     }.catch { e ->
-        emit(WebsiteState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     private fun ResponseBody.getchuString(): String {

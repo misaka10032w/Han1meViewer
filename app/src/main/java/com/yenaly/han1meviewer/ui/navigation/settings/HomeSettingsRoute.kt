@@ -22,11 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +50,7 @@ import com.yenaly.han1meviewer.HanimeConstants
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.BackupManager
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.ui.activity.MainActivity
@@ -217,16 +217,16 @@ fun SettingsCategoryRouteScreen(
     val updateSummary = remember(versionState, context) {
         // 注意：versionState 是委托属性，只能在这里取一次快照，无法智能转换
         when (val state = versionState) {
-            is WebsiteState.Error -> {
+            is PageState.Error -> {
                 // 更新模块会把「限额耗尽 / 密钥失效 / 网络异常」等具体原因带在异常里，
                 // 优先展示具体原因，拿不到才回退到笼统的「检查更新失败，点击重试」
                 state.throwable.message?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.check_update_failed)
             }
 
-            is WebsiteState.Loading -> context.getString(R.string.checking_update)
+            is PageState.Loading -> context.getString(R.string.checking_update)
 
-            is WebsiteState.Success -> {
+            is PageState.Success -> {
                 val info = state.info
                 if (info == null) {
                     context.getString(R.string.already_latest_update)
@@ -234,6 +234,8 @@ fun SettingsCategoryRouteScreen(
                     context.getString(R.string.check_update_success, info.version)
                 }
             }
+
+            else -> context.getString(R.string.check_update_failed)
         }
     }
     val uiState = remember(refreshKey, updateSummary, cacheSummary, launcherItems, context) {
@@ -409,7 +411,7 @@ fun SettingsCategoryRouteScreen(
         },
         onCheckUpdate = {
             val currentVersion = versionState
-            if (currentVersion is WebsiteState.Success && currentVersion.info != null) {
+            if (currentVersion is PageState.Success && currentVersion.info != null) {
                 AppViewModel.showUpdateDialogIfAvailable()
             } else {
                 AppViewModel.getLatestVersion(forceShow = true)

@@ -13,8 +13,8 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.analytics.FirebaseAnalytics
@@ -25,7 +25,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.login
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.login.LoginDialog
@@ -177,9 +177,10 @@ class LoginActivity : BaseActivity() {
         lifecycleScope.launch {
             NetworkRepo.login(username, password).collect { state ->
                 when (state) {
-                    WebsiteState.Loading -> Unit
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    PageState.Loading -> Unit
 
-                    is WebsiteState.Error -> {
+                    is PageState.Error -> {
                         isLoggingIn = false
                         state.throwable.printStackTrace()
                         // 密码登录失败埋点
@@ -196,7 +197,7 @@ class LoginActivity : BaseActivity() {
                         }
                     }
 
-                    is WebsiteState.Success -> {
+                    is PageState.Success -> {
                         // 密码登录成功埋点
                         HAnalytics.logEvent(
                             FirebaseAnalytics.Event.LOGIN,

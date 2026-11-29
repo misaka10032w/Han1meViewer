@@ -43,10 +43,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,13 +66,13 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.UserAccountAction
 import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
-import com.yenaly.han1meviewer.ui.screen.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.viewmodel.UserAccountViewModel
 import com.yenaly.han1meviewer.util.browse
 import com.yenaly.han1meviewer.util.pickVisualMedia
@@ -108,11 +108,12 @@ fun AccountScreen(
 
         viewModel.actionFlow.collect { event ->
             when (event.state) {
-                is WebsiteState.Error -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> {
                     GlobalToasts.show(event.state.throwable.message ?: modifyFailed, level = GlobalToasts.ToastLevel.ERROR)
                 }
 
-                is WebsiteState.Success -> {
+                is PageState.Success -> {
                     when (event.action) {
                         UserAccountAction.ProfileUpdated,
                         UserAccountAction.AvatarUpdated -> onRefreshHome()
@@ -126,7 +127,7 @@ fun AccountScreen(
                     GlobalToasts.show(message, level = GlobalToasts.ToastLevel.SUCCESS)
                 }
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
             }
         }
     }
@@ -137,9 +138,9 @@ fun AccountScreen(
     ) { paddingValues ->
         val loadingHint = rememberRandomLoadingHint()
         PageContent(
-            isLoading = state is WebsiteState.Loading,
-            isError = state is WebsiteState.Error,
-            isEmpty = state !is WebsiteState.Success,
+            isLoading = state is PageState.Loading,
+            isError = state is PageState.Error,
+            isEmpty = state !is PageState.Success,
             onRetry = { viewModel.loadAccount(forceReload = true) },
             loadingMessage = loadingHint,
             error = {
@@ -156,7 +157,7 @@ fun AccountScreen(
                 }
             },
         ) {
-            val account = (state as? WebsiteState.Success)?.info ?: return@PageContent
+            val account = (state as? PageState.Success)?.info ?: return@PageContent
             AccountContent(
                 account = account,
                 submittingState = submittingState,

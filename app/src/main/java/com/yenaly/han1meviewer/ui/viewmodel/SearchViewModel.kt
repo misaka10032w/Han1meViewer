@@ -19,7 +19,7 @@ import com.yenaly.han1meviewer.logic.entity.SearchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
 import com.yenaly.han1meviewer.logic.model.SearchOption
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
@@ -130,7 +130,7 @@ class SearchViewModel(
     }
 
     private val _searchStateFlow =
-        MutableStateFlow<PageLoadingState<HanimeSearchResult>>(PageLoadingState.Loading)
+        MutableStateFlow<PageState<HanimeSearchResult>>(PageState.Loading)
     val searchStateFlow = _searchStateFlow.asStateFlow()
 
     private val _searchFlow = MutableStateFlow(emptyList<HanimeInfo>())
@@ -142,7 +142,7 @@ class SearchViewModel(
 
     fun clearHanimeSearchResult() {
         _searchFlow.value = emptyList()
-        _searchStateFlow.value = PageLoadingState.Loading
+        _searchStateFlow.value = PageState.Loading
         _totalPagesFlow.value = 1
     }
 
@@ -162,7 +162,7 @@ class SearchViewModel(
         gridFirstVisibleItemIndex = 0
         gridFirstVisibleItemScrollOffset = 0
         _searchFlow.value = emptyList()
-        _searchStateFlow.value = PageLoadingState.Loading
+        _searchStateFlow.value = PageState.Loading
         _totalPagesFlow.value = 1
     }
 
@@ -193,7 +193,7 @@ class SearchViewModel(
                 duration, tags, brands
             ).collect { state ->
                 _searchStateFlow.value = state
-                if (state is PageLoadingState.Success) {
+                if (state is PageState.Success) {
                     HAnalytics.logEvent(
                         FirebaseAnalytics.Event.VIEW_SEARCH_RESULTS,
                         FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),

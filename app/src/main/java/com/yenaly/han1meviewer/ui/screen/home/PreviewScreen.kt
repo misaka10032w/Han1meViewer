@@ -6,12 +6,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,7 +21,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.yenaly.han1meviewer.PREVIEW_COMMENT_PREFIX
 import com.yenaly.han1meviewer.logic.model.HanimePreview
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeHomePageVideos
 import com.yenaly.han1meviewer.ui.preview.fakeNewHanimeInfo
@@ -91,7 +91,7 @@ fun PreviewScreen(
 
     LaunchedEffect(previewState) {
         when (previewState) {
-            is WebsiteState.Success -> preloadImages(previewState.info)
+            is PageState.Success -> preloadImages(previewState.info)
             else -> Unit
         }
     }
@@ -121,14 +121,14 @@ fun PreviewScreen(
 
     val displayState = remember(currentMonth, previewState) {
         val cached = previewViewModel.getCachedPreview(currentMonth)
-        if (previewState is WebsiteState.Loading && cached is WebsiteState.Success) {
+        if (previewState is PageState.Loading && cached is PageState.Success) {
             cached
         } else {
             previewState
         }
     }
 
-    val success = displayState as? WebsiteState.Success
+    val success = displayState as? PageState.Success
     val previewInfoList = success?.info?.previewInfo.orEmpty()
     val previewPagerState = rememberPagerState(
         initialPage = selectedIndex,
@@ -136,17 +136,21 @@ fun PreviewScreen(
     val scope = rememberCoroutineScope()
 
     val canPrev = when (displayState) {
-        is WebsiteState.Loading -> false
-        is WebsiteState.Success -> displayState.info.hasPrevious
-        is WebsiteState.Error -> true
+        is PageState.Loading -> false
+        is PageState.Success -> displayState.info.hasPrevious
+        is PageState.Error -> true
+        // 無內容（Empty / NoMoreData）時仍允許回到前面的月份
+        else -> true
     }
     // 某個月加載失敗或結果為空時，仍然要允許回到後面的月份。
     val canNext = when (displayState) {
-        is WebsiteState.Loading -> false
-        is WebsiteState.Success ->
+        is PageState.Loading -> false
+        is PageState.Success ->
             displayState.info.hasNext
 
-        is WebsiteState.Error -> false
+        is PageState.Error -> false
+
+        else -> false
     }
     val monthHeaderState = remember(
         currentMonth,
@@ -291,7 +295,7 @@ private fun PreviewScreenPreview() {
                 currentDateLabel = "2024/1",
                 prevDateLabel = "2023/12",
                 nextDateLabel = "2024/2",
-                displayState = WebsiteState.Success(preview),
+                displayState = PageState.Success(preview),
                 commentCount = 12,
                 monthHeaderState = PreviewMonthHeaderState(
                     dateCode = "202401",

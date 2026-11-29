@@ -13,7 +13,7 @@ import com.yenaly.han1meviewer.logic.model.PostCommentResult
 import com.yenaly.han1meviewer.logic.model.ReportReason
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.video.CommentSortType
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
@@ -56,11 +56,11 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     )
 
     private val _videoCommentStateFlow =
-        MutableStateFlow<WebsiteState<VideoComments>>(WebsiteState.Loading)
+        MutableStateFlow<PageState<VideoComments>>(PageState.Loading)
     val videoCommentStateFlow = _videoCommentStateFlow.asStateFlow()
 
     private val _videoReplyStateFlow =
-        MutableStateFlow<WebsiteState<VideoComments>>(WebsiteState.Loading)
+        MutableStateFlow<PageState<VideoComments>>(PageState.Loading)
     val videoReplyStateFlow = _videoReplyStateFlow.asStateFlow()
 
     private val _videoCommentFlow = MutableStateFlow(emptyList<VideoComments.VideoComment>())
@@ -91,15 +91,15 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     val videoReplyFlow = _videoReplyFlow.asStateFlow()
 
     private val _postCommentFlow =
-        MutableSharedFlow<WebsiteState<PostCommentResult>>(replay = 0)
+        MutableSharedFlow<PageState<PostCommentResult>>(replay = 0)
     val postCommentFlow = _postCommentFlow.asSharedFlow()
 
     private val _postReplyFlow =
-        MutableSharedFlow<WebsiteState<PostCommentResult>>(replay = 0)
+        MutableSharedFlow<PageState<PostCommentResult>>(replay = 0)
     val postReplyFlow = _postReplyFlow.asSharedFlow()
 
     private val _commentLikeFlow =
-        MutableSharedFlow<WebsiteState<VideoCommentArgs>>(replay = 0)
+        MutableSharedFlow<PageState<VideoCommentArgs>>(replay = 0)
     val commentLikeFlow = _commentLikeFlow.asSharedFlow()
     val reportReason by unsafeLazy {
         loadAssetAs<List<ReportReason>>("report_reason.json").orEmpty()
@@ -149,17 +149,17 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         commentRequestJob?.cancel()
         loadMoreJob?.cancel()
         commentRequestJob = viewModelScope.launch {
-            _videoCommentStateFlow.value = WebsiteState.Loading
+            _videoCommentStateFlow.value = PageState.Loading
             NetworkRepo.getComments(type, code).collect { state ->
                 _videoCommentStateFlow.value = state
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     _hasMoreComments.value = state.info.hasMoreComments
                     nextCommentOffset = state.info.nextCommentOffset
                 }
                 _videoCommentFlow.update { prevList ->
                     when (state) {
-                        is WebsiteState.Success -> state.info.videoComment
-                        is WebsiteState.Loading -> emptyList()
+                        is PageState.Success -> state.info.videoComment
+                        is PageState.Loading -> emptyList()
                         else -> prevList
                     }
                 }
@@ -180,7 +180,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         loadMoreJob = viewModelScope.launch {
             try {
                 NetworkRepo.getComments(type, code, offset).collect { state ->
-                    if (state is WebsiteState.Success && lastCommentCode == code) {
+                    if (state is PageState.Success && lastCommentCode == code) {
                         _videoCommentFlow.update { prevList ->
                             val prevIds = prevList.mapNotNull { it.id }.toSet()
                             prevList + state.info.videoComment.filter {
@@ -206,7 +206,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
      * 下拉刷新走 [getComment] 保持强制重拉。
      */
     fun getCommentIfNeeded(type: String, code: String) {
-        if (code == lastCommentCode && _videoCommentStateFlow.value is WebsiteState.Success) return
+        if (code == lastCommentCode && _videoCommentStateFlow.value is PageState.Success) return
         getComment(type, code)
     }
 
@@ -217,13 +217,13 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     fun getCommentReply(commentId: String) {
         viewModelScope.launch {
             // 每次获取评论回复时，都会重新加载
-            _videoReplyStateFlow.value = WebsiteState.Loading
+            _videoReplyStateFlow.value = PageState.Loading
             NetworkRepo.getCommentReply(commentId).collect { state ->
                 _videoReplyStateFlow.value = state
                 _videoReplyFlow.update { prevList ->
                     when (state) {
-                        is WebsiteState.Success -> state.info.videoComment
-                        is WebsiteState.Loading -> emptyList()
+                        is PageState.Success -> state.info.videoComment
+                        is PageState.Loading -> emptyList()
                         else -> prevList
                     }
                 }
@@ -245,7 +245,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
                     // 網站響應直接帶新評論，本地插入到列表頂部（與網頁前端一致），
                     // 不再重新拉取——評論超過一批（100 條）時新評論不一定在第一頁，
                     // 盲目刷新反而看不到自己的評論，還會丟掉已加載的分頁。
-                    val newComment = (state as? WebsiteState.Success)?.info?.comment
+                    val newComment = (state as? PageState.Success)?.info?.comment
                     if (newComment != null) {
                         _videoCommentFlow.update { prev ->
                             val key = newComment.id
@@ -269,7 +269,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
                 .collect { state ->
                     _postReplyFlow.emit(state)
                     logCommentPostEvent(type = null, isReply = true, state = state)
-                    val result = (state as? WebsiteState.Success)?.info ?: return@collect
+                    val result = (state as? PageState.Success)?.info ?: return@collect
                     // 新回覆直接插入子評論列表末尾
                     result.comment?.let { newReply ->
                         _videoReplyFlow.update { prev -> prev + newReply }
@@ -299,23 +299,24 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     private fun logCommentPostEvent(
         type: String?,
         isReply: Boolean,
-        state: WebsiteState<PostCommentResult>,
+        state: PageState<PostCommentResult>,
     ) {
         when (state) {
-            is WebsiteState.Success -> HAnalytics.logEvent(
+            PageState.NoMoreData, PageState.Empty -> Unit
+            is PageState.Success -> HAnalytics.logEvent(
                 FirebaseConstants.EVENT_COMMENT_POST,
                 FirebaseConstants.PARAM_METHOD to (type ?: "reply"),
                 FirebaseConstants.PARAM_RESULT to "success",
             )
 
-            is WebsiteState.Error -> HAnalytics.logEvent(
+            is PageState.Error -> HAnalytics.logEvent(
                 FirebaseConstants.EVENT_COMMENT_POST,
                 FirebaseConstants.PARAM_METHOD to (type ?: "reply"),
                 FirebaseConstants.PARAM_RESULT to "failure",
                 FirebaseConstants.PARAM_REASON to state.throwable.message,
             )
 
-            WebsiteState.Loading -> Unit
+            PageState.Loading -> Unit
         }
     }
 
@@ -358,7 +359,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
                 commentPosition, comment
             ).collect { argState ->
                 _commentLikeFlow.emit(argState)
-                if (argState is WebsiteState.Success) {
+                if (argState is PageState.Success) {
                     when (commentPlace) {
                         CommentPlace.COMMENT -> _videoCommentFlow.update { prevList ->
                             prevList.map { item ->
@@ -435,7 +436,8 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
                 reportableId = reportableId
             ).collect { state ->
                 when(state){
-                    is WebsiteState.Error -> {
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Error -> {
                         _reportMessage.emit(
                             Message(
                                 R.string.report_failed,
@@ -443,10 +445,10 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
                             )
                         )
                     }
-                    WebsiteState.Loading -> {
+                    PageState.Loading -> {
 
                     }
-                    is WebsiteState.Success<*> -> {
+                    is PageState.Success<*> -> {
                         _reportMessage.emit(Message(R.string.report_success))
                     }
                 }

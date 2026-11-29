@@ -35,12 +35,12 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -53,8 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -140,11 +139,11 @@ fun PlaylistBottomSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
-        if (playlist.isEmpty() && playlistState is PageLoadingState.Loading) {
+        if (playlist.isEmpty() && playlistState is PageState.Loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else if (playlist.isEmpty() && playlistState is PageLoadingState.Error) {
+        } else if (playlist.isEmpty() && playlistState is PageState.Error) {
             Box(Modifier
                 .fillMaxSize()
                 .height(200.dp), contentAlignment = Alignment.Center) {
@@ -175,9 +174,10 @@ fun PlaylistBottomSheet(
     LaunchedEffect(Unit) {
         vm.modifyPlaylistFlow.collect { result ->
             when (result) {
-                is WebsiteState.Error -> GlobalToasts.show(modifyFailed, level = GlobalToasts.ToastLevel.ERROR)
-                WebsiteState.Loading -> {}
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> GlobalToasts.show(modifyFailed, level = GlobalToasts.ToastLevel.ERROR)
+                PageState.Loading -> {}
+                is PageState.Success -> {
                     if (result.info.isDeleted) {
                         sheetState.hide()
                         onDismiss()
@@ -196,9 +196,10 @@ fun PlaylistBottomSheet(
     LaunchedEffect(Unit) {
         vm.deleteFromPlaylistFlow.collect { result ->
             when (result) {
-                is WebsiteState.Error -> GlobalToasts.show(deleteFailed, level = GlobalToasts.ToastLevel.ERROR)
-                is WebsiteState.Loading -> {}
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> GlobalToasts.show(deleteFailed, level = GlobalToasts.ToastLevel.ERROR)
+                is PageState.Loading -> {}
+                is PageState.Success -> {
                     GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
                     vm.loadMyPlayList()
                 }
@@ -216,7 +217,7 @@ private fun PlaylistSheetContent(
     onDismiss: () -> Unit,
     playListTitle: String,
     playlistDesc: kotlinx.coroutines.flow.StateFlow<String?>,
-    playlistState: PageLoadingState<*>,
+    playlistState: PageState<*>,
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,
     vm: MyPlayListViewModelV2,
@@ -341,7 +342,7 @@ private fun PlaylistSheetContent(
                 }
 
                 item(span = { GridItemSpan(columns) }) {
-                    if (playlistState is PageLoadingState.Loading && vm.currentPage > 1 && !searchPagination) {
+                    if (playlistState is PageState.Loading && vm.currentPage > 1 && !searchPagination) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
@@ -365,7 +366,7 @@ private fun PlaylistSheetContent(
                                 },
                                 modifier = Modifier.padding(vertical = 4.dp),
                             )
-                        } else if (playlistState is PageLoadingState.NoMoreData) {
+                        } else if (playlistState is PageState.NoMoreData) {
                             Box(
                                 Modifier
                                     .fillMaxWidth()
@@ -391,8 +392,8 @@ private fun PlaylistSheetContent(
                     val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                     if (!searchPagination &&
                         lastVisibleItem >= totalItems - 3 &&
-                        playlistState !is PageLoadingState.Loading &&
-                        playlistState !is PageLoadingState.NoMoreData &&
+                        playlistState !is PageState.Loading &&
+                        playlistState !is PageState.NoMoreData &&
                         !vm.isLoadingMore
                     ) {
                         vm.currentPage++

@@ -20,9 +20,7 @@ import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.replaceBackupMediaCdnHost
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.applicationContext
@@ -90,7 +88,7 @@ object NetworkRepo {
      * 網站已把新番預告遷移到 `search?page=1&genre=新番預告`，
      * 這裡直接使用搜索結果首頁的影片列表，並轉換成原有的 [HanimePreview] 模型。
      */
-    fun getHanimePreviewFromSearch() = flow<WebsiteState<HanimePreview>> {
+    fun getHanimePreviewFromSearch() = flow<PageState<HanimePreview>> {
         val requestResult = HanimeNetwork.hanimeService.getHanimeSearchResult(
             page = 1,
             genre = NEW_ANIME_PREVIEW_GENRE,
@@ -100,15 +98,15 @@ object NetworkRepo {
             requestResult.throwRequestException()
         }
         val list = when (val state = Parser.hanimeSearch(resultBody)) {
-            is PageLoadingState.Success -> state.info.list
-            is PageLoadingState.NoMoreData -> emptyList()
-            is PageLoadingState.Error -> throw state.throwable
-            PageLoadingState.Loading -> emptyList()
+            is PageState.Success -> state.info.list
+            is PageState.NoMoreData -> emptyList()
+            is PageState.Error -> throw state.throwable
+            PageState.Loading, PageState.Empty -> emptyList()
         }
-        emit(WebsiteState.Success(Parser.hanimePreviewFromSearch(list)))
+        emit(PageState.Success(Parser.hanimePreviewFromSearch(list)))
     }.catch { e ->
         HAnalytics.logNetworkError("preview", e)
-        emit(WebsiteState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     //获取订阅或者可以说是关注列表及它们的更新
@@ -204,11 +202,11 @@ object NetworkRepo {
         permittedSuccessCode = intArrayOf(302),
     ) {
         if (it.isBlank()) {
-            WebsiteState.Success(Unit)
+            PageState.Success(Unit)
         } else {
             when (val result = Parser.userAccountPage(it)) {
-                is WebsiteState.Error -> WebsiteState.Error(result.throwable)
-                else -> WebsiteState.Success(Unit)
+                is PageState.Error -> PageState.Error(result.throwable)
+                else -> PageState.Success(Unit)
             }
         }
     }
@@ -233,11 +231,11 @@ object NetworkRepo {
         permittedSuccessCode = intArrayOf(302),
     ) {
         if (it.isBlank()) {
-            WebsiteState.Success(Unit)
+            PageState.Success(Unit)
         } else {
             when (val result = Parser.userAccountPage(it)) {
-                is WebsiteState.Error -> WebsiteState.Error(result.throwable)
-                else -> WebsiteState.Success(Unit)
+                is PageState.Error -> PageState.Error(result.throwable)
+                else -> PageState.Success(Unit)
             }
         }
     }
@@ -266,11 +264,11 @@ object NetworkRepo {
         permittedSuccessCode = intArrayOf(302),
     ) {
         if (it.isBlank()) {
-            WebsiteState.Success(Unit)
+            PageState.Success(Unit)
         } else {
             when (val result = Parser.userAccountPage(it)) {
-                is WebsiteState.Error -> WebsiteState.Error(result.throwable)
-                else -> WebsiteState.Success(Unit)
+                is PageState.Error -> PageState.Error(result.throwable)
+                else -> PageState.Success(Unit)
             }
         }
     }
@@ -291,9 +289,9 @@ object NetworkRepo {
         val jsonObject = JSONObject(it)
         val success = jsonObject.optBoolean("success", false)
         if (success) {
-            WebsiteState.Success(position)
+            PageState.Success(position)
         } else {
-            WebsiteState.Error(IllegalStateException("cannot delete it ?!"))
+            PageState.Error(IllegalStateException("cannot delete it ?!"))
         }
     }
 
@@ -313,9 +311,9 @@ object NetworkRepo {
         val jsonObject = JSONObject(deleteBody)
         val success = jsonObject.optBoolean("success", false)
         if (success) {
-            WebsiteState.Success(position)
+            PageState.Success(position)
         } else {
-            WebsiteState.Error(IllegalStateException("cannot delete it ?!"))
+            PageState.Error(IllegalStateException("cannot delete it ?!"))
         }
     }
 
@@ -340,7 +338,7 @@ object NetworkRepo {
         }
     ) {
         Log.d("add_to_fav_body", it)
-        return@websiteIOFlow WebsiteState.Success(likeStatus)
+        return@websiteIOFlow PageState.Success(likeStatus)
     }
 
     fun rateVideo(
@@ -368,7 +366,7 @@ object NetworkRepo {
         }
     ) {
         Log.d("rate_video_body", it)
-        return@websiteIOFlow WebsiteState.Success(isPositive)
+        return@websiteIOFlow PageState.Success(isPositive)
     }
 
     fun createPlaylist(
@@ -386,7 +384,7 @@ object NetworkRepo {
         permittedSuccessCode = intArrayOf(500)
     ) {
         Log.d("create_playlist_body", it)
-        return@websiteIOFlow WebsiteState.Success(Unit)
+        return@websiteIOFlow PageState.Success(Unit)
     }
 
     fun addToMyList(
@@ -403,7 +401,7 @@ object NetworkRepo {
         }
     ) {
         Log.d("add_to_playlist_body", it)
-        return@websiteIOFlow WebsiteState.Success(Unit)
+        return@websiteIOFlow PageState.Success(Unit)
     }
 
     fun modifyPlaylist(
@@ -424,7 +422,7 @@ object NetworkRepo {
         permittedSuccessCode = intArrayOf(302)
     ) {
         Log.d("modify_playlist_body", it)
-        return@websiteIOFlow WebsiteState.Success(
+        return@websiteIOFlow PageState.Success(
             ModifiedPlaylistArgs(
                 title = title, desc = description, isDeleted = delete,
             )
@@ -506,7 +504,7 @@ object NetworkRepo {
         }
     ) {
         Log.d("like_comment_body", it)
-        return@websiteIOFlow WebsiteState.Success(
+        return@websiteIOFlow PageState.Success(
             VideoCommentArgs(
                 commentPosition, isPositive, comment
             )
@@ -555,7 +553,7 @@ object NetworkRepo {
         }
     ) {
         Log.d("subscribe_artist_body", it)
-        return@websiteIOFlow WebsiteState.Success(status)
+        return@websiteIOFlow PageState.Success(status)
     }
 
     //</editor-fold>
@@ -563,22 +561,22 @@ object NetworkRepo {
     //<editor-fold desc="Base">
 
     fun getLatestVersion(forceCheck: Boolean = true) = flow {
-        emit(WebsiteState.Loading)
+        emit(PageState.Loading)
         val versionInfo = HUpdater.checkForUpdate(forceCheck)
-        emit(WebsiteState.Success(versionInfo))
+        emit(PageState.Success(versionInfo))
     }.catch { e ->
         when (e) {
             is CancellationException -> throw e
             else -> {
                 HAnalytics.logNetworkError("version_check", e)
                 e.printStackTrace()
-                emit(WebsiteState.Error(e))
+                emit(PageState.Error(e))
             }
         }
     }.flowOn(Dispatchers.IO)
 
     fun login(email: String, password: String) = flow {
-        emit(WebsiteState.Loading)
+        emit(PageState.Loading)
         // 首先获取token
         val loginPage = HanimeNetwork.hanimeService.getLoginPage()
         val token = loginPage.body()?.string()?.let(Parser::extractTokenFromLoginPage)
@@ -591,17 +589,17 @@ object NetworkRepo {
                 // Cookie 會返回 XSRF-TOKEN 和 hanime1_session，我們只需要後者
                 // 错误的，还需要 remember_web 字段！但我没找到！
                 Log.d("login_headers", req.headers().toMultimap().toString())
-                emit(WebsiteState.Success(req.headers().values("Set-Cookie")))
+                emit(PageState.Success(req.headers().values("Set-Cookie")))
             } else {
-                emit(WebsiteState.Error(IllegalStateException(getString(R.string.account_or_password_wrong))))
+                emit(PageState.Error(IllegalStateException(getString(R.string.account_or_password_wrong))))
             }
         } else {
             // 雙重保險
-            emit(WebsiteState.Error(IllegalStateException(getString(R.string.account_or_password_wrong))))
+            emit(PageState.Error(IllegalStateException(getString(R.string.account_or_password_wrong))))
         }
     }.catch { e ->
         HAnalytics.logNetworkError("login", e)
-        emit(WebsiteState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     /**
@@ -614,7 +612,7 @@ object NetworkRepo {
         source: String,
         request: suspend () -> Response<ResponseBody>,
         permittedSuccessCode: IntArray? = null,
-        action: (String) -> WebsiteState<T>,
+        action: (String) -> PageState<T>,
     ) = flow {
         val requestResult = request.invoke()
         val resultBody = requestResult.body()?.string()?.replaceBackupMediaCdnHost()
@@ -626,7 +624,7 @@ object NetworkRepo {
         }
     }.catch { e ->
         HAnalytics.logNetworkError(source, e)
-        emit(WebsiteState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     /**
@@ -635,7 +633,7 @@ object NetworkRepo {
     private fun <T> pageIOFlow(
         source: String,
         request: suspend () -> Response<ResponseBody>,
-        action: (String) -> PageLoadingState<T>,
+        action: (String) -> PageState<T>,
     ) = flow {
         val requestResult = request.invoke()
         val resultBody = requestResult.body()?.string()?.replaceBackupMediaCdnHost()
@@ -646,7 +644,7 @@ object NetworkRepo {
         }
     }.catch { e ->
         HAnalytics.logNetworkError(source, e)
-        emit(PageLoadingState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     /**
@@ -655,7 +653,7 @@ object NetworkRepo {
     private fun <T> videoIOFlow(
         source: String,
         request: suspend () -> Response<ResponseBody>,
-        action: (String) -> VideoLoadingState<T>,
+        action: (String) -> PageState<T>,
     ) = flow {
         val requestResult = request.invoke()
         val resultBody = requestResult.body()?.string()?.replaceBackupMediaCdnHost()
@@ -666,7 +664,7 @@ object NetworkRepo {
         }
     }.catch { e ->
         HAnalytics.logNetworkError(source, e)
-        emit(VideoLoadingState.Error(handleException(e)))
+        emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
     internal fun Response<ResponseBody>.throwRequestException(): Nothing {

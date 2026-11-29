@@ -17,7 +17,6 @@ import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
 import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import com.yenaly.han1meviewer.util.getSpValue
@@ -77,7 +76,8 @@ class HomePageViewModel: ViewModel() {
             }
             NetworkRepo.getHomePage().collect { networkState ->
                 when (networkState){
-                    is WebsiteState.Error -> {
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Error -> {
                         announcementsDeferred.cancel()
                         if (networkState.throwable is LoginStateExpiredException) {
                             logout()
@@ -91,7 +91,7 @@ class HomePageViewModel: ViewModel() {
                         val previousData = (_homePageFlow.value as? PageState.Success)?.info
                         _homePageFlow.value = PageState.Error(networkState.throwable, cachedInfo = previousData)
                     }
-                    is WebsiteState.Success -> {
+                    is PageState.Success -> {
                         val currentAnnouncements = announcementsDeferred.await()
                         AppViewModel.csrfToken = networkState.info.csrfToken
                         networkState.info.userId.takeIf { it.isNotEmpty() }?.let { userId ->
@@ -100,7 +100,7 @@ class HomePageViewModel: ViewModel() {
                         val homeData = HomeData(page = networkState.info, announcements = currentAnnouncements)
                         _homePageFlow.value = PageState.Success(info = homeData, isRefreshing = false)
                     }
-                    is WebsiteState.Loading -> { }
+                    is PageState.Loading -> { }
                 }
             }
         }

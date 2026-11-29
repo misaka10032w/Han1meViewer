@@ -11,7 +11,7 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.github.Latest
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.application
 import com.yenaly.han1meviewer.worker.HUpdateWorker
 import com.yenaly.han1meviewer.worker.HanimeDownloadManagerV2
@@ -37,7 +37,7 @@ object AppViewModel : BaseViewModel(application), IHCsrfToken {
      */
     override var csrfToken: String? = null
 
-    private val _versionFlow = MutableStateFlow<WebsiteState<Latest?>>(WebsiteState.Loading)
+    private val _versionFlow = MutableStateFlow<PageState<Latest?>>(PageState.Loading)
     val versionFlow = _versionFlow.asStateFlow()
 
     private val _pendingUpdateDialog = MutableSharedFlow<Latest>(extraBufferCapacity = 1)
@@ -80,7 +80,7 @@ object AppViewModel : BaseViewModel(application), IHCsrfToken {
 
     fun showUpdateDialogIfAvailable() {
         val state = _versionFlow.value
-        if (state is WebsiteState.Success) {
+        if (state is PageState.Success) {
             state.info?.let { latest ->
                 viewModelScope.launch { _pendingUpdateDialog.emit(latest) }
             }
@@ -97,7 +97,7 @@ object AppViewModel : BaseViewModel(application), IHCsrfToken {
     private suspend fun getLatestVersionSuspend(forceCheck: Boolean = true, forceShow: Boolean = false) {
         NetworkRepo.getLatestVersion(forceCheck).collect {
             _versionFlow.value = it
-            if (it is WebsiteState.Success && (forceShow || Preferences.isUpdateDialogVisible)) {
+            if (it is PageState.Success && (forceShow || Preferences.isUpdateDialogVisible)) {
                 it.info?.let { info -> _pendingUpdateDialog.emit(info) }
             }
         }

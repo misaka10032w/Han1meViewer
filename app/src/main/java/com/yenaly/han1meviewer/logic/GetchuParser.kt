@@ -5,14 +5,14 @@ import com.yenaly.han1meviewer.EMPTY_STRING
 import com.yenaly.han1meviewer.GETCHU_BASE_URL
 import com.yenaly.han1meviewer.logic.model.GetchuPreview
 import com.yenaly.han1meviewer.logic.model.GetchuPreviewDetail
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.util.regex.Pattern
 
 object GetchuParser {
-    fun getchuPreview(body: String, dateCode: String): WebsiteState<GetchuPreview> {
+    fun getchuPreview(body: String, dateCode: String): PageState<GetchuPreview> {
         val parseBody = Jsoup.parse(body, GETCHU_BASE_URL).body()
         Log.d(
             "GetchuPreviewParser",
@@ -70,10 +70,10 @@ object GetchuParser {
             "parse list result date=$dateCode groups=${groups.size} totalItems=${groups.sumOf { it.items.size }}"
         )
 
-        return WebsiteState.Success(GetchuPreview(dateCode = dateCode, groups = groups))
+        return PageState.Success(GetchuPreview(dateCode = dateCode, groups = groups))
     }
 
-    fun getchuPreviewDetail(body: String, id: String): WebsiteState<GetchuPreviewDetail> {
+    fun getchuPreviewDetail(body: String, id: String): PageState<GetchuPreviewDetail> {
         val parseBody = Jsoup.parse(body, GETCHU_BASE_URL).body()
         Log.d(
             "GetchuPreviewParser",
@@ -205,7 +205,7 @@ object GetchuParser {
                     "videos=${videoUrls.size} series=${seriesItems.size} related=${seriesItems.size}"
         )
 
-        return WebsiteState.Success(
+        return PageState.Success(
             GetchuPreviewDetail(
                 id = id,
                 title = title,

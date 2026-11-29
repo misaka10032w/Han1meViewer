@@ -12,10 +12,10 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -25,7 +25,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.CreatorTab
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.screen.home.creatorcenter.CreatorCenterEvent
@@ -54,10 +54,10 @@ fun CreatorCenterScreen(
 
     LaunchedEffect(pagerState.currentPage) {
         viewModel.selectTab(if (pagerState.currentPage == 0) CreatorTab.Uploaded else CreatorTab.Uploading)
-        if (pagerState.currentPage == 0 && uiState.uploadedItems.isEmpty() && uiState.uploadedPage == 0 && uiState.uploadedState is PageLoadingState.Loading) {
+        if (pagerState.currentPage == 0 && uiState.uploadedItems.isEmpty() && uiState.uploadedPage == 0 && uiState.uploadedState is PageState.Loading) {
             viewModel.refreshUploaded(uiState.uploadedSort)
         }
-        if (pagerState.currentPage == 1 && uiState.uploadingItems.isEmpty() && uiState.uploadingPage == 0 && uiState.uploadingState is PageLoadingState.Loading) {
+        if (pagerState.currentPage == 1 && uiState.uploadingItems.isEmpty() && uiState.uploadingPage == 0 && uiState.uploadingState is PageState.Loading) {
             viewModel.refreshUploading(uiState.uploadingSort)
         }
     }

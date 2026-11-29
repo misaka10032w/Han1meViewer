@@ -8,8 +8,7 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +19,7 @@ import kotlinx.coroutines.launch
 
 class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(application) {
 
-    private val _state = MutableStateFlow<PageLoadingState<MyListItems<HanimeInfo>>>(PageLoadingState.Loading)
+    private val _state = MutableStateFlow<PageState<MyListItems<HanimeInfo>>>(PageState.Loading)
     val state = _state.asStateFlow()
 
     private val _items = MutableStateFlow(emptyList<HanimeInfo>())
@@ -38,7 +37,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore = _isLoadingMore.asStateFlow()
 
-    private val _deleteFlow = MutableSharedFlow<WebsiteState<Boolean>>()
+    private val _deleteFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteFlow = _deleteFlow.asSharedFlow()
 
     private var isRefreshing = true
@@ -54,12 +53,12 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
         if (sortChanged) {
             _items.value = emptyList()
         }
-        _state.value = PageLoadingState.Loading
+        _state.value = PageState.Loading
         loadPage(1)
     }
 
     fun loadNextPage() {
-        if (_state.value is PageLoadingState.Loading || _state.value is PageLoadingState.NoMoreData || _isLoadingMore.value) {
+        if (_state.value is PageState.Loading || _state.value is PageState.NoMoreData || _isLoadingMore.value) {
             return
         }
         loadPage(_loadedPageCount.value + 1)
@@ -71,7 +70,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
         isManualRefreshing = true
         _isLoadingMore.value = false
         _loadedPageCount.value = 0
-        _state.value = PageLoadingState.Loading
+        _state.value = PageState.Loading
         _items.value = emptyList()
         loadPage(page)
     }
@@ -79,7 +78,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
     private fun loadPage(page: Int) {
         val userId = Preferences.savedUserId
         if (userId.isBlank()) {
-            _state.value = PageLoadingState.Error(IllegalStateException(application.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently)))
+            _state.value = PageState.Error(IllegalStateException(application.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently)))
             _isLoadingMore.value = false
             return
         }
@@ -89,11 +88,11 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
                 _state.value = pageState
                 _items.update { previousItems ->
                     when (pageState) {
-                        is PageLoadingState.Success -> {
+                        is PageState.Success -> {
                             val incoming = pageState.info.hanimeInfo
                             _totalPages.value = pageState.info.maxPage
                             if (incoming.isEmpty()) {
-                                _state.value = PageLoadingState.NoMoreData
+                                _state.value = PageState.NoMoreData
                             } else {
                                 _loadedPageCount.value = page
                             }
@@ -104,7 +103,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
                             (baseItems + incoming).distinctBy(HanimeInfo::videoCode)
                         }
 
-                        is PageLoadingState.Loading -> previousItems
+                        is PageState.Loading -> previousItems
 
                         else -> {
                             isManualRefreshing = false
@@ -129,15 +128,16 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
                 csrfToken = csrfToken,
             ).collect { state ->
                 when (state) {
-                    is WebsiteState.Success -> {
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Success -> {
                         _items.update { list ->
                             list.toMutableList().apply { removeAt(state.info) }
                         }
-                        _deleteFlow.emit(WebsiteState.Success(true))
+                        _deleteFlow.emit(PageState.Success(true))
                     }
 
-                    is WebsiteState.Error -> _deleteFlow.emit(WebsiteState.Error(state.throwable))
-                    WebsiteState.Loading -> _deleteFlow.emit(WebsiteState.Loading)
+                    is PageState.Error -> _deleteFlow.emit(PageState.Error(state.throwable))
+                    PageState.Loading -> _deleteFlow.emit(PageState.Loading)
                 }
             }
         }

@@ -55,13 +55,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +73,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -84,14 +83,15 @@ import com.yenaly.han1meviewer.logic.entity.SearchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo.Companion.NORMAL
 import com.yenaly.han1meviewer.logic.model.SearchOption
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.PaginationPager
-import com.yenaly.han1meviewer.ui.component.animation.SittingCatLoadingAnimation
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
+import com.yenaly.han1meviewer.ui.component.content.ErrorContent
+import com.yenaly.han1meviewer.ui.component.content.LoadingContent
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.preview.fakeHomePageVideos
-import com.yenaly.han1meviewer.ui.screen.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
@@ -188,7 +188,7 @@ fun SearchScreen(
     }
 
     val hasSearchResults = searchResults.isNotEmpty() ||
-            ((searchState as? PageLoadingState.Success)?.info?.list?.isNotEmpty() == true)
+            ((searchState as? PageState.Success)?.info?.list?.isNotEmpty() == true)
     val filter = remember(
         viewModel.genre,
         viewModel.sort,
@@ -268,7 +268,7 @@ fun SearchScreen(
         }
     }
     LaunchedEffect(searchState) {
-        if (searchState !is PageLoadingState.Loading) isRefreshing = false
+        if (searchState !is PageState.Loading) isRefreshing = false
     }
     LaunchedEffect(filter.isNotEmpty()) {
         if (filter.isNotEmpty()) isCriteriaVisible = true
@@ -405,7 +405,7 @@ fun SearchScreen(
             if (hasSearched) {
                 // 已触发搜索，显示结果
                 val rawResults = searchResults.ifEmpty {
-                    (searchState as? PageLoadingState.Success)?.info?.list ?: emptyList()
+                    (searchState as? PageState.Success)?.info?.list ?: emptyList()
                 }
                 // 隐藏已观看的视频
                 val showResults =
@@ -417,7 +417,11 @@ fun SearchScreen(
                         if (allResultsWatched) {
                             EmptyContent(hint = stringResource(R.string.search_all_results_watched_hidden))
                         } else {
-                            SearchStateIndicator(searchState, showResults.size)
+                            SearchStateIndicator(
+                                state = searchState,
+                                resultCount = showResults.size,
+                                onRetry = { doSearch() },
+                            )
                         }
                     }
                     if (showResults.isNotEmpty()) {
@@ -428,7 +432,7 @@ fun SearchScreen(
                             onOpenVideo,
                             onLongPressCopy,
                             { viewModel.page++; executeSearch() },
-                            !searchPagination && searchState !is PageLoadingState.NoMoreData,
+                            !searchPagination && searchState !is PageState.NoMoreData,
                             gridState,
                             pagination = if (searchPagination) SearchPagination(
                                 currentPage = currentPage,
@@ -640,7 +644,7 @@ data class SearchPagination(
 
 @Composable
 fun SearchResultsGrid(
-    videos: List<HanimeInfo>, state: PageLoadingState<*>, showPlayedIndicator: Boolean,
+    videos: List<HanimeInfo>, state: PageState<*>, showPlayedIndicator: Boolean,
     onVideoClick: (String) -> Unit,
     onVideoLongClick: (String, String) -> Unit, onLoadMore: () -> Unit,
     canLoadMore: Boolean, gridState: LazyGridState, modifier: Modifier = Modifier,
@@ -656,7 +660,7 @@ fun SearchResultsGrid(
                 }
             }
     }
-    LaunchedEffect(state) { if (state !is PageLoadingState.Loading) isLoadingMore = false }
+    LaunchedEffect(state) { if (state !is PageState.Loading) isLoadingMore = false }
     Box(modifier = modifier.fillMaxSize()) {
         val useNormalGrid = videos.firstOrNull()?.itemType == NORMAL
         val columns = rememberVideoGridColumns(
@@ -685,7 +689,7 @@ fun SearchResultsGrid(
                     onLongClickVideosItem = {_, _ ->}
                 )
             }
-            if (canLoadMore && state is PageLoadingState.Loading) {
+            if (canLoadMore && state is PageState.Loading) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(
                         Modifier
@@ -718,47 +722,35 @@ fun SearchResultsGrid(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchStateIndicator(
-    state: PageLoadingState<*>,
+    state: PageState<*>,
     resultCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
 ) {
     val loadingHint = rememberRandomLoadingHint()
     when (state) {
-        is PageLoadingState.Loading -> if (resultCount == 0) Box(
-            modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(horizontal = 32.dp)
-            ) {
-                SittingCatLoadingAnimation(modifier = Modifier.size(70.dp))
-                Text(
-                    text = loadingHint,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
+        is PageState.Loading -> if (resultCount == 0) {
+            Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LoadingContent(message = loadingHint)
             }
         }
 
-        is PageLoadingState.NoMoreData -> if (resultCount == 0) EmptyContent(
+        PageState.NoMoreData, PageState.Empty -> if (resultCount == 0) EmptyContent(
             hint = stringResource(R.string.search_no_results),
-            picRes = R.drawable.h_chan_speechless
         )
 
-        is PageLoadingState.Error -> EmptyContent(
-            hint = stringResource(
-                R.string.search_load_failed_with_reason,
-                state.throwable.message.orEmpty()
-            ),
-            picRes = R.drawable.h_chan_sad
-        )
+        is PageState.Error -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            ErrorContent(
+                message = stringResource(
+                    R.string.search_load_failed_with_reason,
+                    state.throwable.message.orEmpty()
+                ),
+                onRetry = onRetry,
+            )
+        }
 
-        is PageLoadingState.Success -> if (resultCount == 0) EmptyContent(
+        is PageState.Success -> if (resultCount == 0) EmptyContent(
             hint = stringResource(R.string.search_no_results),
-            picRes = R.drawable.h_chan_speechless
         )
     }
 }
@@ -912,7 +904,7 @@ private fun SearchResultsGridPreview() {
     MaterialTheme {
         SearchResultsGrid(
             fakeHomePageVideos,
-            PageLoadingState.Success(fakeHomePageVideos),
+            PageState.Success(fakeHomePageVideos),
             true,
             {},
             { _, _ -> },

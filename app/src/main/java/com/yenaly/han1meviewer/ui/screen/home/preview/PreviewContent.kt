@@ -51,7 +51,7 @@ import coil3.compose.AsyncImage
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.HanimeNotFoundException
 import com.yenaly.han1meviewer.logic.model.HanimePreview
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.pienization
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeAppBarSurface
 import com.yenaly.han1meviewer.ui.component.appbar.hanimeTopAppBarColors
@@ -60,7 +60,7 @@ import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
-import com.yenaly.han1meviewer.ui.screen.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -195,14 +195,17 @@ fun PreviewContent(
             }
 
             when (uiState.displayState) {
-                is WebsiteState.Loading -> item {
+                PageState.NoMoreData, PageState.Empty -> item {
+                    EmptyContent(hint = stringResource(R.string.empty_content))
+                }
+                is PageState.Loading -> item {
                     LoadingContent(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         message = loadingHint
                     )
                 }
 
-                is WebsiteState.Error -> item {
+                is PageState.Error -> item {
                     val isPreviewEmpty = uiState.displayState.throwable is HanimeNotFoundException
                     ErrorContent(
                         title = stringResource(R.string.hanime_list),
@@ -219,7 +222,7 @@ fun PreviewContent(
                     )
                 }
 
-                is WebsiteState.Success -> {
+                is PageState.Success -> {
                     item {
                         PreviewTourRow(
                             latestHanime = uiState.displayState.info.latestHanime,

@@ -43,7 +43,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,8 +91,7 @@ import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
@@ -496,7 +495,8 @@ fun VideoRouteHostScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
             viewModel.hanimeVideoStateFlow.collect { state ->
                 when (state) {
-                    is VideoLoadingState.Error -> {
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Error -> {
                         state.throwable.localizedMessage?.let {
                             GlobalToasts.show(it, level = GlobalToasts.ToastLevel.ERROR)
                         }
@@ -505,9 +505,9 @@ fun VideoRouteHostScreen(
                         }
                     }
 
-                    is VideoLoadingState.Loading -> Unit
+                    is PageState.Loading -> Unit
 
-                    is VideoLoadingState.Success -> {
+                    is PageState.Success -> {
                         videoTitle = state.info.title
                         val history = DatabaseRepo.WatchHistory.findBy(route.videoCode)
                         controller.setMedia(
@@ -535,7 +535,7 @@ fun VideoRouteHostScreen(
                         }
                     }
 
-                    is VideoLoadingState.NoContent -> {
+                    is PageState.Empty -> {
                         GlobalToasts.show(
                             activity.getString(R.string.video_might_not_exist),
                             level = GlobalToasts.ToastLevel.ERROR,
@@ -650,17 +650,18 @@ fun VideoRouteHostScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
             viewModel.modifyMyListFlow.collect { state ->
                 when (state) {
-                    is WebsiteState.Error -> GlobalToasts.show(
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Error -> GlobalToasts.show(
                         activity.getString(R.string.add_failed),
                         level = GlobalToasts.ToastLevel.ERROR,
                     )
 
-                    is WebsiteState.Success -> GlobalToasts.show(
+                    is PageState.Success -> GlobalToasts.show(
                         activity.getString(R.string.add_success),
                         level = GlobalToasts.ToastLevel.SUCCESS,
                     )
 
-                    WebsiteState.Loading -> Unit
+                    PageState.Loading -> Unit
                 }
             }
         }
@@ -704,7 +705,7 @@ fun VideoRouteHostScreen(
 
     /** 页面视频信息是否仍在加载（加载期间中键显示 loading，不触发跳浏览器兜底）。 */
     val videoInfoLoading =
-        viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value is VideoLoadingState.Loading
+        viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value is PageState.Loading
 
     /** 播放器槽位：surface + 控件整体，可被放置在折叠头部 / 分栏左栏 / 全屏覆盖层。 */
     @Composable
@@ -1169,7 +1170,7 @@ private fun VideoTabsHost(
     activity: MainActivity,
     videoCode: String,
     localUri: String?,
-    videoState: VideoLoadingState<*>,
+    videoState: PageState<*>,
     viewModel: VideoViewModel,
     commentViewModel: CommentViewModel,
     fromDownload: Boolean,

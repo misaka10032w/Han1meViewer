@@ -2,7 +2,7 @@ package com.yenaly.han1meviewer.ui.screen.home.preview
 
 import androidx.compose.runtime.saveable.listSaver
 import com.yenaly.han1meviewer.logic.model.HanimePreview
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 
 /**
  * 预览页面路由状态。
@@ -78,7 +78,7 @@ data class PreviewUiState(
     val prevDateLabel: String = "",
     val nextDateLabel: String = "",
     val monthAnimationDirection: Int = 1,
-    val displayState: WebsiteState<HanimePreview> = WebsiteState.Loading,
+    val displayState: PageState<HanimePreview> = PageState.Loading,
     val commentCount: Int = 0,
     val canPrev: Boolean = false,
     val canNext: Boolean = false,

@@ -62,16 +62,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,7 +94,7 @@ import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.ExpandableRichText
 import com.yenaly.han1meviewer.ui.component.PawSwitch
@@ -110,7 +109,7 @@ import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeVideoIntroduction
 import com.yenaly.han1meviewer.ui.screen.rememberCardResponsiveWidth
-import com.yenaly.han1meviewer.ui.screen.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.theme.VideoSimplifiedCardMinWidth
@@ -147,7 +146,7 @@ data class DownloadPromptState(
 @Composable
 fun VideoIntroductionScreen(
     video: HanimeVideo?,
-    state: VideoLoadingState<HanimeVideo>,
+    state: PageState<HanimeVideo>,
     fromDownload: Boolean,
     hideRelatedInIntro: Boolean,
     shareText: String,
@@ -194,7 +193,7 @@ fun VideoIntroductionScreen(
             .fillMaxSize()
             .widthIn(max = maxScreenWidth)
     ) {
-        val currentVideo = video ?: (state as? VideoLoadingState.Success)?.info
+        val currentVideo = video ?: (state as? PageState.Success)?.info
         val loadingHint = rememberRandomLoadingHint()
         when {
             currentVideo != null -> VideoIntroductionContent(
@@ -232,14 +231,14 @@ fun VideoIntroductionScreen(
                 recommendedGroupId = recommendedGroupId,
             )
 
-            state is VideoLoadingState.Error -> ErrorContent(
+            state is PageState.Error -> ErrorContent(
                 title = stringResource(R.string.load_failed_retry),
                 message = state.throwable.message,
                 onRetry = onRetry,
                 modifier = Modifier.align(Alignment.Center),
             )
 
-            state is VideoLoadingState.NoContent -> EmptyContent(
+            state is PageState.Empty -> EmptyContent(
                 hint = stringResource(R.string.video_might_not_exist),
             )
 
@@ -1732,7 +1731,7 @@ private fun VideoIntroductionScreenPreview() {
     ComponentPreview {
         VideoIntroductionScreen(
             video = fakeVideoIntroduction,
-            state = VideoLoadingState.Success(fakeVideoIntroduction),
+            state = PageState.Success(fakeVideoIntroduction),
             fromDownload = false,
             hideRelatedInIntro = false,
             shareText = "share text",
@@ -1773,7 +1772,7 @@ private fun VideoIntroductionScreenLoadingPreview() {
     ComponentPreview {
         VideoIntroductionScreen(
             video = null,
-            state = VideoLoadingState.Loading,
+            state = PageState.Loading,
             fromDownload = false,
             hideRelatedInIntro = false,
             shareText = "",
@@ -1814,7 +1813,7 @@ private fun VideoIntroductionScreenErrorPreview() {
     ComponentPreview {
         VideoIntroductionScreen(
             video = null,
-            state = VideoLoadingState.Error(Throwable("network error")),
+            state = PageState.Error(Throwable("network error")),
             fromDownload = false,
             hideRelatedInIntro = false,
             shareText = "",

@@ -2,7 +2,7 @@ package com.yenaly.han1meviewer.ui.screen.home.myplaylist
 
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.Playlists
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 
 /**
  * 播放列表页面 UI 状态。
@@ -73,7 +73,7 @@ data class PlaylistSheetCallbacks(
  */
 data class PlaylistSheetUiState(
     val playlistItems: List<HanimeInfo> = emptyList(),
-    val playlistState: PageLoadingState<*> = PageLoadingState.Loading,
+    val playlistState: PageState<*> = PageState.Loading,
     val playlistDesc: String? = null,
     val currentListCode: String = "",
     val currentListTitle: String = "",

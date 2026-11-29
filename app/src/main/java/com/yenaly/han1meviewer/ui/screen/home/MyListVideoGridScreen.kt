@@ -15,10 +15,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,8 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
@@ -67,8 +66,8 @@ import kotlinx.coroutines.flow.flowOf
 @Composable
 fun VideoGridScreen(
     items: List<HanimeInfo>,
-    state: PageLoadingState<*>,
-    deleteStateFlow: Flow<WebsiteState<Boolean>>,
+    state: PageState<*>,
+    deleteStateFlow: Flow<PageState<Boolean>>,
     loadedPageCount: Int,
     totalPages: Int,
     isLoadingMore: Boolean,
@@ -91,11 +90,11 @@ fun VideoGridScreen(
     val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
 
-    val refreshing = state is PageLoadingState.Loading && pendingRefresh
+    val refreshing = state is PageState.Loading && pendingRefresh
     val refreshingState = rememberPullToRefreshState()
-    val isError = state is PageLoadingState.Error && items.isEmpty()
-    val isEmpty = state is PageLoadingState.NoMoreData && items.isEmpty()
-    val shouldBootstrap = items.isEmpty() && state is PageLoadingState.Loading && loadedPageCount == 0
+    val isError = state is PageState.Error && items.isEmpty()
+    val isEmpty = state is PageState.NoMoreData && items.isEmpty()
+    val shouldBootstrap = items.isEmpty() && state is PageState.Loading && loadedPageCount == 0
 
     LaunchedEffect(shouldBootstrap) {
         if (shouldBootstrap) {
@@ -105,7 +104,7 @@ fun VideoGridScreen(
     }
 
     LaunchedEffect(state) {
-        if (state !is PageLoadingState.Loading) {
+        if (state !is PageState.Loading) {
             pendingRefresh = false
         }
     }
@@ -119,9 +118,10 @@ fun VideoGridScreen(
     LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
         deleteStateFlow.collect { deleteState ->
             when (deleteState) {
-                is WebsiteState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
-                is WebsiteState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
-                WebsiteState.Loading -> Unit
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
+                is PageState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
+                PageState.Loading -> Unit
             }
         }
     }
@@ -238,8 +238,8 @@ private fun VideoGridScreenPreview() {
     ComponentPreview {
         VideoGridScreen(
             items = fakeHomePageVideos.take(6),
-            state = PageLoadingState.Success(Unit),
-            deleteStateFlow = flowOf(WebsiteState.Success(true)),
+            state = PageState.Success(Unit),
+            deleteStateFlow = flowOf(PageState.Success(true)),
             loadedPageCount = 2,
             totalPages = 10,
             isLoadingMore = false,

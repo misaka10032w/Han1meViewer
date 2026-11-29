@@ -7,8 +7,7 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +17,8 @@ import kotlinx.coroutines.launch
 
 abstract class MyListSubViewModel(application: Application) : BaseViewModel(application) {
 
-    protected val itemsStateFlow: MutableStateFlow<PageLoadingState<MyListItems<HanimeInfo>>> =
-        MutableStateFlow(PageLoadingState.Loading)
+    protected val itemsStateFlow: MutableStateFlow<PageState<MyListItems<HanimeInfo>>> =
+        MutableStateFlow(PageState.Loading)
 
     protected val itemsFlow = MutableStateFlow(emptyList<HanimeInfo>())
 
@@ -46,11 +45,11 @@ abstract class MyListSubViewModel(application: Application) : BaseViewModel(appl
                 itemsStateFlow.value = state
                 itemsFlow.update { prevList ->
                     when (state) {
-                        is PageLoadingState.Success -> {
+                        is PageState.Success -> {
                             onSuccess(state.info)
                             mutableTotalPages.value = state.info.maxPage
                             if (state.info.hanimeInfo.isEmpty()) {
-                                itemsStateFlow.update { PageLoadingState.NoMoreData }
+                                itemsStateFlow.update { PageState.NoMoreData }
                             } else {
                                 mutableLoadedPageCount.value = page
                             }
@@ -60,7 +59,7 @@ abstract class MyListSubViewModel(application: Application) : BaseViewModel(appl
                             (baseList + state.info.hanimeInfo).distinctBy(HanimeInfo::videoCode)
                         }
 
-                        is PageLoadingState.Loading -> prevList
+                        is PageState.Loading -> prevList
                         else -> {
                             mutableIsLoadingMore.value = false
                             prevList
@@ -72,11 +71,11 @@ abstract class MyListSubViewModel(application: Application) : BaseViewModel(appl
     }
 
     protected fun <T, R> deleteItem(
-        deleteCall: suspend () -> Flow<WebsiteState<T>>,
-        emitTo: MutableSharedFlow<WebsiteState<R>>,
+        deleteCall: suspend () -> Flow<PageState<T>>,
+        emitTo: MutableSharedFlow<PageState<R>>,
         identifier: String,
-        mapState: (WebsiteState<T>) -> WebsiteState<R>,
-        isSuccess: (WebsiteState<T>) -> Boolean = { it is WebsiteState.Success },
+        mapState: (PageState<T>) -> PageState<R>,
+        isSuccess: (PageState<T>) -> Boolean = { it is PageState.Success },
     ) {
         viewModelScope.launch {
             deleteCall().collect { deleteState ->
@@ -96,6 +95,6 @@ abstract class MyListSubViewModel(application: Application) : BaseViewModel(appl
         mutableLoadedPageCount.value = 0
         mutableTotalPages.value = 1
         itemsFlow.value = emptyList()
-        itemsStateFlow.value = PageLoadingState.Loading
+        itemsStateFlow.value = PageState.Loading
     }
 }

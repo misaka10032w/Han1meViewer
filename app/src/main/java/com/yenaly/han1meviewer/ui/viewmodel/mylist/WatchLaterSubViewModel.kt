@@ -6,8 +6,7 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +17,14 @@ class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(appl
 
     var watchLaterPage = 1
 
-    val watchLaterStateFlow: StateFlow<PageLoadingState<MyListItems<HanimeInfo>>> = itemsStateFlow.asStateFlow()
+    val watchLaterStateFlow: StateFlow<PageState<MyListItems<HanimeInfo>>> = itemsStateFlow.asStateFlow()
     val watchLaterFlow: StateFlow<List<HanimeInfo>> = itemsFlow.asStateFlow()
 
     fun getMyWatchLaterItems(page: Int) {
         loadItems(MyListType.WATCH_LATER, Preferences.savedUserId, page)
     }
 
-    private val _deleteMyWatchLaterFlow = MutableSharedFlow<WebsiteState<Boolean>>()
+    private val _deleteMyWatchLaterFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteMyWatchLaterFlow = _deleteMyWatchLaterFlow.asSharedFlow()
 
     fun deleteMyWatchLater(videoCode: String) {
@@ -42,9 +41,10 @@ class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(appl
             identifier = videoCode,
             mapState = { state ->
                 when (state) {
-                    is WebsiteState.Error -> WebsiteState.Error(state.throwable)
-                    WebsiteState.Loading -> WebsiteState.Loading
-                    is WebsiteState.Success -> WebsiteState.Success(true)
+                    is PageState.Error -> PageState.Error(state.throwable)
+                    PageState.Loading -> PageState.Loading
+                    is PageState.Success -> PageState.Success(true)
+                    else -> PageState.Error(IllegalStateException("unexpected state: $state"))
                 }
             },
         )

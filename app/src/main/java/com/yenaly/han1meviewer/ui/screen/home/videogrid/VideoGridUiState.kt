@@ -1,7 +1,7 @@
 package com.yenaly.han1meviewer.ui.screen.home.videogrid
 
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 
 /**
  * 视频网格页面的 UI 状态。
@@ -16,7 +16,7 @@ import com.yenaly.han1meviewer.logic.state.PageLoadingState
  */
 data class VideoGridUiState(
     val items: List<HanimeInfo> = emptyList(),
-    val state: PageLoadingState<*> = PageLoadingState.Loading,
+    val state: PageState<*> = PageState.Loading,
     val loadedPageCount: Int = 0,
     val totalPages: Int = 1,
     val isLoadingMore: Boolean = false,

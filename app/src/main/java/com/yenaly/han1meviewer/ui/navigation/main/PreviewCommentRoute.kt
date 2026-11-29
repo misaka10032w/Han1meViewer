@@ -17,12 +17,12 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -33,7 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yenaly.han1meviewer.PREVIEW_COMMENT_PREFIX
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -124,7 +124,7 @@ fun PreviewCommentRouteScreen(
 
     LaunchedEffect(Unit) {
         commentState.collect { state ->
-            if (state is WebsiteState.Success) {
+            if (state is PageState.Success) {
                 viewModel.currentUserId = state.info.currentUserId
             }
         }
@@ -133,7 +133,8 @@ fun PreviewCommentRouteScreen(
     LaunchedEffect(currentDateCode) {
         viewModel.postCommentFlow.collect { state ->
             when (state) {
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Success -> {
                     GlobalToasts.show(
                         activity.getString(R.string.comment_post_success),
                         level = GlobalToasts.ToastLevel.SUCCESS,
@@ -144,12 +145,12 @@ fun PreviewCommentRouteScreen(
                     }
                 }
 
-                is WebsiteState.Error -> GlobalToasts.show(
+                is PageState.Error -> GlobalToasts.show(
                     state.throwable.message ?: activity.getString(R.string.send_failed),
                     level = GlobalToasts.ToastLevel.ERROR,
                 )
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
             }
         }
     }
@@ -157,7 +158,8 @@ fun PreviewCommentRouteScreen(
     LaunchedEffect(currentDateCode) {
         viewModel.postReplyFlow.collect { state ->
             when (state) {
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Success -> {
                     GlobalToasts.show(
                         activity.getString(R.string.reply_post_success),
                         level = GlobalToasts.ToastLevel.SUCCESS,
@@ -167,19 +169,19 @@ fun PreviewCommentRouteScreen(
                     }
                 }
 
-                is WebsiteState.Error -> GlobalToasts.show(
+                is PageState.Error -> GlobalToasts.show(
                     state.throwable.message ?: activity.getString(R.string.send_failed),
                     level = GlobalToasts.ToastLevel.ERROR,
                 )
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
             }
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.commentLikeFlow.collect { state ->
-            if (state is WebsiteState.Success) {
+            if (state is PageState.Success) {
                 viewModel.handleCommentLike(state.info)
             }
         }

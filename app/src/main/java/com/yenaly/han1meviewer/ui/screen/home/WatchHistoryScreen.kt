@@ -40,13 +40,13 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +65,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PageContent
@@ -94,13 +93,13 @@ import java.util.Locale
 fun WatchHistoryTabScreen(
     localHistoriesFlow: Flow<List<WatchHistoryEntity>>,
     onlineItems: StateFlow<List<HanimeInfo>>,
-    onlineState: StateFlow<PageLoadingState<*>>,
+    onlineState: StateFlow<PageState<*>>,
     onlineSort: StateFlow<OnlineWatchHistorySort>,
     onlineLoadedPageCount: StateFlow<Int>,
     onlineTotalPages: StateFlow<Int>,
     onlineIsLoadingMore: StateFlow<Boolean>,
     onlineRefreshing: () -> Boolean,
-    onlineDeleteStateFlow: SharedFlow<WebsiteState<Boolean>>,
+    onlineDeleteStateFlow: SharedFlow<PageState<Boolean>>,
     onBack: () -> Unit,
     onOpenLocalVideo: (WatchHistoryEntity) -> Unit,
     onDeleteLocalHistory: (WatchHistoryEntity) -> Unit,
@@ -130,7 +129,7 @@ fun WatchHistoryTabScreen(
     }
 
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage == 1 && currentOnlineItems.isEmpty() && currentOnlineLoadedPageCount == 0 && currentOnlineState is PageLoadingState.Loading) {
+        if (pagerState.currentPage == 1 && currentOnlineItems.isEmpty() && currentOnlineLoadedPageCount == 0 && currentOnlineState is PageState.Loading) {
             onRefreshOnline(currentOnlineSort)
         }
     }
@@ -390,13 +389,13 @@ private fun WatchHistoryScreen(
 @Composable
 private fun OnlineWatchHistoryScreen(
     items: List<HanimeInfo>,
-    state: PageLoadingState<*>,
+    state: PageState<*>,
     sort: OnlineWatchHistorySort,
     loadedPageCount: Int,
     totalPages: Int,
     isLoadingMore: Boolean,
     refreshing: Boolean,
-    deleteStateFlow: SharedFlow<WebsiteState<Boolean>>,
+    deleteStateFlow: SharedFlow<PageState<Boolean>>,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
     onRefresh: (OnlineWatchHistorySort) -> Unit,
@@ -415,9 +414,10 @@ private fun OnlineWatchHistoryScreen(
     LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
         deleteStateFlow.collect { deleteState ->
             when (deleteState) {
-                is WebsiteState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
-                is WebsiteState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
-                WebsiteState.Loading -> Unit
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
+                is PageState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
+                PageState.Loading -> Unit
             }
         }
     }
@@ -500,9 +500,9 @@ private fun OnlineWatchHistoryScreen(
             }
         ) {
             PageContent(
-                isLoading = state is PageLoadingState.Loading && items.isEmpty(),
-                isError = state is PageLoadingState.Error,
-                isEmpty = state is PageLoadingState.NoMoreData && items.isEmpty(),
+                isLoading = state is PageState.Loading && items.isEmpty(),
+                isError = state is PageState.Error,
+                isEmpty = state is PageState.NoMoreData && items.isEmpty(),
                 onRetry = { onRefresh(sort) },
                 error = {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -543,7 +543,7 @@ private fun OnlineWatchHistoryGrid(
     items: List<HanimeInfo>,
     gridState: LazyGridState,
     loadedPageCount: Int,
-    state: PageLoadingState<*>,
+    state: PageState<*>,
     isLoadingMore: Boolean,
     snackbarHostState: androidx.compose.material3.SnackbarHostState,
     onOpenVideo: (HanimeInfo) -> Unit,
@@ -609,10 +609,10 @@ private fun OnlineWatchHistoryGrid(
 
 private fun LazyGridState.canLoadMore(
     items: List<HanimeInfo>,
-    state: PageLoadingState<*>,
+    state: PageState<*>,
 ): Boolean {
     if (items.isEmpty()) return false
-    if (state is PageLoadingState.Loading || state is PageLoadingState.NoMoreData || state is PageLoadingState.Error) {
+    if (state is PageState.Loading || state is PageState.NoMoreData || state is PageState.Error) {
         return false
     }
     val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false

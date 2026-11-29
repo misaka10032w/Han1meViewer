@@ -19,12 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +42,7 @@ import com.yenaly.han1meviewer.logic.network.HDns
 import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
 import com.yenaly.han1meviewer.logic.network.ServiceCreator
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -619,7 +619,7 @@ private fun testCustomMirrorSite(context: Context, homeUrl: String, appendPath: 
             val apiBaseUrl = buildCustomMirrorApiBaseUrl(homeUrl, appendPath)
             val watchTestResult = testCustomMirrorWatchUrl(context, apiBaseUrl)
             when (val parseResult = Parser.homePageVer2(body)) {
-                is WebsiteState.Success -> if (watchTestResult == null) {
+                is PageState.Success -> if (watchTestResult == null) {
                     context.getString(
                         R.string.custom_mirror_site_test_success,
                         finalUrl,
@@ -634,13 +634,13 @@ private fun testCustomMirrorSite(context: Context, homeUrl: String, appendPath: 
                     )
                 }
 
-                is WebsiteState.Error -> context.getString(
+                is PageState.Error -> context.getString(
                     R.string.custom_mirror_site_test_parse_failed,
                     finalUrl,
                     parseResult.throwable.message ?: parseResult.throwable::class.java.simpleName,
                 )
 
-                WebsiteState.Loading -> context.getString(
+                PageState.Loading, PageState.NoMoreData, PageState.Empty -> context.getString(
                     R.string.custom_mirror_site_test_parse_failed,
                     finalUrl,
                     context.getString(R.string.loading),

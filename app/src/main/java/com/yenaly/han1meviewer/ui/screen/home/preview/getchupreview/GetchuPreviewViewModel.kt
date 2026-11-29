@@ -8,7 +8,6 @@ import com.yenaly.han1meviewer.logic.GetchuNetworkRepo.getGetchuPreviewDetail
 import com.yenaly.han1meviewer.logic.model.GetchuPreview
 import com.yenaly.han1meviewer.logic.model.GetchuPreviewDetail
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +40,7 @@ class GetchuPreviewViewModel : ViewModel() {
             }
             _previewFlow.value = PageState.Loading
             getGetchuPreview(date).collect { state ->
-                val pageState = state.toPageState()
+                val pageState = state
                 Log.d("GetchuPreviewVM", "emit list date=$date state=${pageState.logSummary()}")
                 _previewFlow.value = pageState
                 if (pageState is PageState.Success || pageState is PageState.NoMoreData) {
@@ -61,7 +60,7 @@ class GetchuPreviewViewModel : ViewModel() {
             }
             setDetailState(id, PageState.Loading)
             getGetchuPreviewDetail(id).collect { state ->
-                val pageState = state.toPageState()
+                val pageState = state
                 Log.d("GetchuPreviewVM", "emit detail id=$id state=${pageState.logSummary()}")
                 setDetailState(id, pageState)
                 if (pageState is PageState.Success || pageState is PageState.NoMoreData) {
@@ -75,20 +74,12 @@ class GetchuPreviewViewModel : ViewModel() {
         _detailStates.value += (id to state)
     }
 
-    private fun <T> WebsiteState<T>.toPageState(): PageState<T> {
-        return when (this) {
-            is WebsiteState.Loading -> PageState.Loading
-            is WebsiteState.Error -> PageState.Error(throwable)
-            is WebsiteState.Success -> PageState.Success(info)
-        }
-    }
-
     private fun PageState<*>.logSummary(): String {
         return when (this) {
             is PageState.Loading -> "Loading"
             is PageState.Empty -> "Empty"
             is PageState.Error -> "Error(${throwable::class.simpleName}: ${throwable.message})"
-            is PageState.NoMoreData<*> -> "NoMoreData"
+            PageState.NoMoreData -> "NoMoreData"
             is PageState.Success<*> -> when (val value = info) {
                 is GetchuPreview -> "Success(GetchuPreview groups=${value.groups.size} totalItems=${value.groups.sumOf { it.items.size }})"
                 is GetchuPreviewDetail -> "Success(GetchuPreviewDetail title=${value.title.take(60)} samples=${value.sampleImages.size})"

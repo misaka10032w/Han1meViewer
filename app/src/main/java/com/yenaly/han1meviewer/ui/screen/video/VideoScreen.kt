@@ -9,7 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
@@ -17,7 +17,7 @@ import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 
 @Composable
 fun VideoScreen(
-    state: VideoLoadingState<*>,
+    state: PageState<*>,
     onRetry: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -30,13 +30,13 @@ fun VideoScreen(
 
         if (LocalInspectionMode.current) {
             when (state) {
-                is VideoLoadingState.Loading -> {
+                is PageState.Loading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LoadingContent(message = "载入视频页面中…")
                     }
                 }
 
-                is VideoLoadingState.Error -> {
+                is PageState.Error -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ErrorContent(
                             title = "视频加载失败",
@@ -46,7 +46,7 @@ fun VideoScreen(
                     }
                 }
 
-                is VideoLoadingState.NoContent -> {
+                is PageState.Empty -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         EmptyContent(hint = "该影片可能不存在")
                     }
@@ -63,7 +63,7 @@ fun VideoScreen(
 private fun VideoScreenLoadingPreview() {
     ComponentPreview {
         VideoScreen(
-            state = VideoLoadingState.Loading,
+            state = PageState.Loading,
             onRetry = {},
             content = {},
         )
@@ -75,7 +75,7 @@ private fun VideoScreenLoadingPreview() {
 private fun VideoScreenErrorPreview() {
     ComponentPreview {
         VideoScreen(
-            state = VideoLoadingState.Error(Throwable("network error")),
+            state = PageState.Error<Nothing>(Throwable("network error")),
             onRetry = {},
             content = {},
         )
@@ -87,7 +87,7 @@ private fun VideoScreenErrorPreview() {
 private fun VideoScreenNoContentPreview() {
     ComponentPreview {
         VideoScreen(
-            state = VideoLoadingState.NoContent,
+            state = PageState.Empty,
             onRetry = {},
             content = {},
         )

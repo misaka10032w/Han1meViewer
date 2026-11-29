@@ -12,10 +12,10 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +29,7 @@ import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
@@ -160,7 +159,7 @@ fun RenderVideoRelatedContent(
 
     HanimeTheme {
         when {
-            video == null && videoState is VideoLoadingState.Loading -> {
+            video == null && videoState is PageState.Loading -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -224,7 +223,8 @@ fun RenderVideoCommentContent(
     LaunchedEffect(Unit) {
         viewModel.postCommentFlow.collect { state ->
             when (state) {
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Success -> {
                     GlobalToasts.show(
                         com.yenaly.han1meviewer.util.application.getString(R.string.comment_post_success),
                         level = GlobalToasts.ToastLevel.SUCCESS,
@@ -234,20 +234,21 @@ fun RenderVideoCommentContent(
                     }
                 }
 
-                is WebsiteState.Error -> GlobalToasts.show(
+                is PageState.Error -> GlobalToasts.show(
                     state.throwable.message
                         ?: com.yenaly.han1meviewer.util.application.getString(R.string.send_failed),
                     level = GlobalToasts.ToastLevel.ERROR,
                 )
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
             }
         }
     }
     LaunchedEffect(Unit) {
         viewModel.postReplyFlow.collect { state ->
             when (state) {
-                is WebsiteState.Success -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Success -> {
                     GlobalToasts.show(
                         com.yenaly.han1meviewer.util.application.getString(R.string.reply_post_success),
                         level = GlobalToasts.ToastLevel.SUCCESS,
@@ -257,13 +258,13 @@ fun RenderVideoCommentContent(
                     }
                 }
 
-                is WebsiteState.Error -> GlobalToasts.show(
+                is PageState.Error -> GlobalToasts.show(
                     state.throwable.message
                         ?: com.yenaly.han1meviewer.util.application.getString(R.string.send_failed),
                     level = GlobalToasts.ToastLevel.ERROR,
                 )
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
             }
         }
     }

@@ -37,14 +37,14 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.ReportReason
 import com.yenaly.han1meviewer.logic.model.VideoComments
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.CommentReplyBar
 import com.yenaly.han1meviewer.ui.component.CommentReportDialog
 import com.yenaly.han1meviewer.ui.component.PageContent
@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 fun CommentScreen(
     modifier: Modifier = Modifier,
     commentsFlow: StateFlow<List<VideoComments.VideoComment>>,
-    commentStateFlow: StateFlow<WebsiteState<VideoComments>>,
+    commentStateFlow: StateFlow<PageState<VideoComments>>,
     reportMessageFlow: Flow<CommentMessage>,
     currentSortType: StateFlow<CommentSortType>,
     reportReasons: List<ReportReason>,
@@ -263,17 +263,17 @@ fun CommentScreen(
                 // 重组重建，滚动折叠时列表闪烁）。
                 @Composable
                 fun BoxScope.ListBody() {
-                    val loadError = state is WebsiteState.Error && sortedComments.isEmpty()
+                    val loadError = state is PageState.Error && sortedComments.isEmpty()
                     PageContent(
                         isLoading = false,
                         isError = loadError,
                         isEmpty = sortedComments.isEmpty(),
-                        errorMessage = (state as? WebsiteState.Error)?.throwable?.message ?: "",
+                        errorMessage = (state as? PageState.Error)?.throwable?.message ?: "",
                         onRetry = onRefresh,
                         error = {
                             ErrorContent(
                                 title = stringResource(R.string.load_failed_retry),
-                                message = (state as WebsiteState.Error).throwable.message,
+                                message = (state as PageState.Error).throwable.message,
                                 onRetry = onRefresh,
                                 modifier = Modifier
                                     .align(Alignment.Center)
@@ -371,14 +371,14 @@ fun CommentScreen(
                 }
 
                 PullToRefreshBox(
-                    isRefreshing = state is WebsiteState.Loading && !isPreviewCommentPrefetched,
+                    isRefreshing = state is PageState.Loading && !isPreviewCommentPrefetched,
                     onRefresh = onRefresh,
                     state = refreshingState,
                     modifier = Modifier.fillMaxSize(),
                     indicator = {
                         PullToRefreshDefaults.LoadingIndicator(
                             state = refreshingState,
-                            isRefreshing = state is WebsiteState.Loading && !isPreviewCommentPrefetched,
+                            isRefreshing = state is PageState.Loading && !isPreviewCommentPrefetched,
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
                     }
@@ -488,7 +488,7 @@ private fun rememberCommentFabVisibility(listState: LazyListState): androidx.com
 private fun CommentScreenPreview() {
     CommentScreen(
         commentsFlow = MutableStateFlow(fakeCommentList),
-        commentStateFlow = MutableStateFlow(WebsiteState.Success(VideoComments(fakeCommentList.toMutableList()))),
+        commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
         reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = listOf(
@@ -519,7 +519,7 @@ private fun CommentScreenPreview() {
 private fun CommentScreenEmptyPreview() {
     CommentScreen(
         commentsFlow = MutableStateFlow(emptyList()),
-        commentStateFlow = MutableStateFlow(WebsiteState.Success(VideoComments(fakeCommentList.toMutableList()))),
+        commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
         reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = emptyList(),

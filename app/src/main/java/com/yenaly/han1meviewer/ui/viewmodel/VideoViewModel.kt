@@ -2,8 +2,8 @@ package com.yenaly.han1meviewer.ui.viewmodel
 
 import android.app.Application
 import android.util.Log
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
@@ -24,8 +24,7 @@ import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.VideoLoadingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.TagLocalizer
@@ -95,7 +94,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
     private val _videoList = MutableLiveData<List<HanimeInfo>>()
     val videoList: LiveData<List<HanimeInfo>> = _videoList
     private val _hanimeVideoStateFlow =
-        MutableStateFlow<VideoLoadingState<HanimeVideo>>(VideoLoadingState.Loading)
+        MutableStateFlow<PageState<HanimeVideo>>(PageState.Loading)
     val hanimeVideoStateFlow = _hanimeVideoStateFlow.asStateFlow()
 
     private val _hanimeVideoFlow = MutableStateFlow<HanimeVideo?>(null)
@@ -264,7 +263,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
     fun getHanimeVideo(videoCode: String,localUri: String? = null) {
         if (videoCode == "-1"){
             val localPlayInfo = buildLocalPlayInfo(localUri)
-            _hanimeVideoStateFlow.value = VideoLoadingState.Success(localPlayInfo)
+            _hanimeVideoStateFlow.value = PageState.Success(localPlayInfo)
             _hanimeVideoFlow.value = localPlayInfo
             return
         }
@@ -281,9 +280,9 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
             val flow = if (fromDownload) {
                 HCacheManager.loadHanimeVideoInfo(application,videoCode).map { hv ->
                     if (hv == null) {
-                        VideoLoadingState.NoContent
+                        PageState.Empty
                     } else {
-                        VideoLoadingState.Success(hv)
+                        PageState.Success(hv)
                     }
                 }
             } else {
@@ -291,27 +290,27 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
             }
             flow.collect { state ->
                 val emitState = when {
-                    localUri != null && state is VideoLoadingState.Success -> {
+                    localUri != null && state is PageState.Success -> {
                         val resolution = HanimeResolution()
                         resolution.parseResolution(
                             HanimeResolution.RES_1080P,
                             resLink = localUri,
                             type = "video/mp4"
                         )
-                        VideoLoadingState.Success(
+                        PageState.Success(
                             state.info.copy(videoUrls = resolution.toResolutionLinkMap())
                                 .withLocalizedLabels()
                         )
                     }
 
-                    state is VideoLoadingState.Success -> {
-                        VideoLoadingState.Success(state.info.withLocalizedLabels())
+                    state is PageState.Success -> {
+                        PageState.Success(state.info.withLocalizedLabels())
                     }
 
                     else -> state
                 }
                 _hanimeVideoStateFlow.value = emitState
-                if (emitState is VideoLoadingState.Success) {
+                if (emitState is PageState.Success) {
                     _hanimeVideoFlow.update { emitState.info }
                     csrfToken = emitState.info.csrfToken
                 }
@@ -323,13 +322,13 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         val cached = videoIntroUiStateMap[code]?.cachedVideo?.withLocalizedLabels() ?: return false
         updateVideoIntroUiState(code) { copy(introRestored = true) }
         _hanimeVideoFlow.value = cached
-        _hanimeVideoStateFlow.value = VideoLoadingState.Success(cached)
+        _hanimeVideoStateFlow.value = PageState.Success(cached)
         return true
     }
 
 
 
-    private val _addToFavVideoFlow = MutableSharedFlow<WebsiteState<Boolean>>()
+    private val _addToFavVideoFlow = MutableSharedFlow<PageState<Boolean>>()
     val addToFavVideoFlow = _addToFavVideoFlow.asSharedFlow()
 
     private val _loadDownloadedFlow = MutableSharedFlow<HanimeDownloadEntity?>()
@@ -357,7 +356,8 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 _addToFavVideoFlow.emit(state)
                 // 收藏/取消收藏埋点：GA4 标准 add_to_wishlist / remove_from_wishlist 事件
                 when (state) {
-                    is WebsiteState.Success -> HAnalytics.logEvent(
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    is PageState.Success -> HAnalytics.logEvent(
                         if (likeStatus) {
                             // SDK 无 REMOVE_FROM_WISHLIST 常量，使用 GA4 标准事件名
                             "remove_from_wishlist"
@@ -369,7 +369,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                         FirebaseConstants.PARAM_RESULT to "success",
                     )
 
-                    is WebsiteState.Error -> HAnalytics.logEvent(
+                    is PageState.Error -> HAnalytics.logEvent(
                         FirebaseAnalytics.Event.ADD_TO_WISHLIST,
                         FirebaseAnalytics.Param.ITEM_ID to videoCode,
                         FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
@@ -377,7 +377,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                         FirebaseConstants.PARAM_REASON to state.throwable.message,
                     )
 
-                    WebsiteState.Loading -> Unit
+                    PageState.Loading -> Unit
                 }
                 if (likeStatus) {
                     _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
@@ -401,7 +401,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 token = csrfToken,
             ).collect { state ->
                 _addToFavVideoFlow.emit(state)
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     // 点赞/点踩埋点
                     HAnalytics.logEvent(
                         "rate_video",
@@ -410,7 +410,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                         FirebaseConstants.PARAM_RESULT to "success",
                     )
                     _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
-                } else if (state is WebsiteState.Error) {
+                } else if (state is PageState.Error) {
                     HAnalytics.logEvent(
                         "rate_video",
                         FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
@@ -423,7 +423,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private val _modifyMyListFlow = MutableSharedFlow<WebsiteState<Unit>>()
+    private val _modifyMyListFlow = MutableSharedFlow<PageState<Unit>>()
     val modifyMyListFlow = _modifyMyListFlow.asSharedFlow()
 
     fun modifyMyList(
@@ -465,7 +465,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     // true代表已关注成功，false代表取消关注成功
-    private val _subscribeArtistFlow = MutableSharedFlow<WebsiteState<Boolean>>()
+    private val _subscribeArtistFlow = MutableSharedFlow<PageState<Boolean>>()
     val subscribeArtistFlow = _subscribeArtistFlow.asSharedFlow()
 
     fun subscribeArtist(
@@ -475,7 +475,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         viewModelScope.launch {
             NetworkRepo.subscribeArtist(csrfToken, userId, artistId, true).collect { state ->
                 _subscribeArtistFlow.emit(state)
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     HAnalytics.logEvent(
                         FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
                         FirebaseConstants.PARAM_METHOD to artistId,
@@ -485,7 +485,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                     _hanimeVideoFlow.update {
                         it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = true)))
                     }
-                } else if (state is WebsiteState.Error) {
+                } else if (state is PageState.Error) {
                     HAnalytics.logEvent(
                         FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
                         FirebaseConstants.PARAM_METHOD to artistId,
@@ -505,7 +505,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         viewModelScope.launch {
             NetworkRepo.subscribeArtist(csrfToken, userId, artistId, false).collect { state ->
                 _subscribeArtistFlow.emit(state)
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     HAnalytics.logEvent(
                         FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
                         FirebaseConstants.PARAM_METHOD to artistId,
@@ -515,7 +515,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                     _hanimeVideoFlow.update {
                         it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = false)))
                     }
-                } else if (state is WebsiteState.Error) {
+                } else if (state is PageState.Error) {
                     HAnalytics.logEvent(
                         FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
                         FirebaseConstants.PARAM_METHOD to artistId,

@@ -17,12 +17,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.CreatorTab
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.PaginationPager
@@ -63,7 +63,7 @@ fun CreatorUploadedPage(
     val isLoadingMore = uiState.uploadedLoadingMore
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    val refreshing = state is PageLoadingState.Loading && items.isEmpty()
+    val refreshing = state is PageState.Loading && items.isEmpty()
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
@@ -119,9 +119,9 @@ fun CreatorUploadedPage(
             }
         ) {
             PageContent(
-                isLoading = state is PageLoadingState.Loading && items.isEmpty(),
-                isError = state is PageLoadingState.Error,
-                isEmpty = state is PageLoadingState.NoMoreData && items.isEmpty(),
+                isLoading = state is PageState.Loading && items.isEmpty(),
+                isError = state is PageState.Error,
+                isEmpty = state is PageState.NoMoreData && items.isEmpty(),
                 onRetry = { onEvent(CreatorCenterEvent.OnRefresh(CreatorTab.Uploaded)) },
                 error = {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -208,7 +208,7 @@ fun CreatorUploadingPage(
     val isLoadingMore = uiState.uploadingLoadingMore
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    val refreshing = state is PageLoadingState.Loading && items.isEmpty()
+    val refreshing = state is PageState.Loading && items.isEmpty()
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
@@ -264,9 +264,9 @@ fun CreatorUploadingPage(
             }
         ) {
             PageContent(
-                isLoading = state is PageLoadingState.Loading && items.isEmpty(),
-                isError = state is PageLoadingState.Error,
-                isEmpty = state is PageLoadingState.NoMoreData && items.isEmpty(),
+                isLoading = state is PageState.Loading && items.isEmpty(),
+                isError = state is PageState.Error,
+                isEmpty = state is PageState.NoMoreData && items.isEmpty(),
                 onRetry = { onEvent(CreatorCenterEvent.OnRefresh(CreatorTab.Uploading)) },
                 error = {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

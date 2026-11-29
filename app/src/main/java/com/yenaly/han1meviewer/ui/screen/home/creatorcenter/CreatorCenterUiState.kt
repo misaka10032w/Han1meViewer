@@ -4,7 +4,7 @@ import com.yenaly.han1meviewer.logic.model.CreatorSort
 import com.yenaly.han1meviewer.logic.model.CreatorTab
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.state.PageLoadingState
+import com.yenaly.han1meviewer.logic.state.PageState
 
 /**
  * 创作者中心页面 UI 状态。
@@ -25,8 +25,8 @@ data class CreatorCenterUiState(
     val selectedTab: CreatorTab = CreatorTab.Uploaded,
     val uploadedItems: List<HanimeInfo> = emptyList(),
     val uploadingItems: List<CreatorUploadingItem> = emptyList(),
-    val uploadedState: PageLoadingState<*> = PageLoadingState.Loading,
-    val uploadingState: PageLoadingState<*> = PageLoadingState.Loading,
+    val uploadedState: PageState<*> = PageState.Loading,
+    val uploadingState: PageState<*> = PageState.Loading,
     val uploadedSort: CreatorSort = CreatorSort.Latest,
     val uploadingSort: CreatorSort = CreatorSort.Latest,
     val uploadedPage: Int = 0,

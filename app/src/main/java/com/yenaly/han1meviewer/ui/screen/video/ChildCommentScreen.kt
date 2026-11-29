@@ -21,11 +21,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -39,7 +39,7 @@ import com.yenaly.han1meviewer.logic.model.PostCommentResult
 import com.yenaly.han1meviewer.logic.model.ReportReason
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.CommentReplyBar
 import com.yenaly.han1meviewer.ui.component.CommentReportDialog
 import com.yenaly.han1meviewer.ui.component.PageContent
@@ -50,7 +50,7 @@ import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeCommentList
-import com.yenaly.han1meviewer.ui.screen.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.util.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.safeSortedBy
 import kotlinx.coroutines.flow.Flow
@@ -63,10 +63,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChildCommentScreen(
     commentsFlow: StateFlow<List<VideoComments.VideoComment>>,
-    commentStateFlow: StateFlow<WebsiteState<VideoComments>>,
+    commentStateFlow: StateFlow<PageState<VideoComments>>,
     reportMessageFlow: Flow<CommentMessage>,
-    postReplyStateFlow: Flow<WebsiteState<PostCommentResult>>,
-    commentLikeStateFlow: Flow<WebsiteState<VideoCommentArgs>>,
+    postReplyStateFlow: Flow<PageState<PostCommentResult>>,
+    commentLikeStateFlow: Flow<PageState<VideoCommentArgs>>,
     reportReasons: List<ReportReason>,
     isAlreadyLogin: Boolean,
     onRefresh: () -> Unit,
@@ -105,10 +105,11 @@ fun ChildCommentScreen(
     LaunchedEffect(postReplyStateFlow) {
         postReplyStateFlow.collect { replyState ->
             when (replyState) {
-                is WebsiteState.Error -> snackbarHostState.showSnackbar(sendFailedText)
-                WebsiteState.Loading -> snackbarHostState.showSnackbar(sendingReplyText)
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> snackbarHostState.showSnackbar(sendFailedText)
+                PageState.Loading -> snackbarHostState.showSnackbar(sendingReplyText)
                 // 成功提示由外層統一以 GlobalToasts 展示；這裡刷新子評論列表
-                is WebsiteState.Success -> {
+                is PageState.Success -> {
                     onRefresh()
                 }
             }
@@ -118,13 +119,14 @@ fun ChildCommentScreen(
     LaunchedEffect(commentLikeStateFlow) {
         commentLikeStateFlow.collect { likeState ->
             when (likeState) {
-                is WebsiteState.Error -> {
+                PageState.NoMoreData, PageState.Empty -> Unit
+                is PageState.Error -> {
                     snackbarHostState.showSnackbar(likeState.throwable.message ?: "unknown")
                 }
 
-                WebsiteState.Loading -> Unit
+                PageState.Loading -> Unit
 
-                is WebsiteState.Success -> onCommentLikeSuccess(likeState.info)
+                is PageState.Success -> onCommentLikeSuccess(likeState.info)
             }
         }
     }
@@ -195,14 +197,14 @@ fun ChildCommentScreen(
                 )
             }
 
-            val initialLoading = state is WebsiteState.Loading && sortedComments.isEmpty()
-            val initialError = state is WebsiteState.Error && sortedComments.isEmpty()
+            val initialLoading = state is PageState.Loading && sortedComments.isEmpty()
+            val initialError = state is PageState.Error && sortedComments.isEmpty()
             val loadingHint = rememberRandomLoadingHint()
             PageContent(
                 isLoading = initialLoading,
                 isError = initialError,
                 isEmpty = sortedComments.isEmpty(),
-                errorMessage = (state as? WebsiteState.Error)?.throwable?.message ?: "",
+                errorMessage = (state as? PageState.Error)?.throwable?.message ?: "",
                 onRetry = onRefresh,
                 loading = {
                     LoadingContent(
@@ -215,7 +217,7 @@ fun ChildCommentScreen(
                 error = {
                     ErrorContent(
                         title = stringResource(R.string.load_reply_failed),
-                        message = (state as WebsiteState.Error).throwable.message,
+                        message = (state as PageState.Error).throwable.message,
                         onRetry = onRefresh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -299,11 +301,11 @@ private fun ChildCommentScreenPreview() {
     ComponentPreview {
         ChildCommentScreen(
             commentsFlow = MutableStateFlow(fakeCommentList),
-            commentStateFlow = MutableStateFlow(WebsiteState.Success(VideoComments(fakeCommentList.toMutableList()))),
+            commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
             reportMessageFlow = flowOf(CommentMessage("")),
-            postReplyStateFlow = flowOf(WebsiteState.Success(PostCommentResult())),
+            postReplyStateFlow = flowOf(PageState.Success(PostCommentResult())),
             commentLikeStateFlow = flowOf(
-                WebsiteState.Success(
+                PageState.Success(
                     VideoCommentArgs(
                         isPositive = true,
                         commentPosition = 0,
@@ -338,10 +340,10 @@ private fun ChildCommentScreenEmptyPreview() {
     ComponentPreview {
         ChildCommentScreen(
             commentsFlow = MutableStateFlow(emptyList()),
-            commentStateFlow = MutableStateFlow(WebsiteState.Success(VideoComments(mutableListOf()))),
+            commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(mutableListOf()))),
             reportMessageFlow = flowOf(CommentMessage("")),
-            postReplyStateFlow = flowOf(WebsiteState.Loading),
-            commentLikeStateFlow = flowOf(WebsiteState.Loading),
+            postReplyStateFlow = flowOf(PageState.Loading),
+            commentLikeStateFlow = flowOf(PageState.Loading),
             reportReasons = emptyList(),
             isAlreadyLogin = true,
             onRefresh = {},

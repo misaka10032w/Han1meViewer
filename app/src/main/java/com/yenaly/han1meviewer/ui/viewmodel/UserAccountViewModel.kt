@@ -9,7 +9,7 @@ import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.UserAccountAction
 import com.yenaly.han1meviewer.logic.model.UserAccountActionEvent
 import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
-import com.yenaly.han1meviewer.logic.state.WebsiteState
+import com.yenaly.han1meviewer.logic.state.PageState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -19,7 +19,7 @@ import java.io.File
 
 class UserAccountViewModel(application: Application) : BaseViewModel(application) {
 
-    private val _accountState = MutableStateFlow<WebsiteState<UserAccount>>(WebsiteState.Loading)
+    private val _accountState = MutableStateFlow<PageState<UserAccount>>(PageState.Loading)
     val accountState = _accountState.asStateFlow()
 
     private val _actionFlow = MutableSharedFlow<UserAccountActionEvent>()
@@ -29,16 +29,16 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
     val submittingState = _submittingState.asStateFlow()
 
     fun loadAccount(forceReload: Boolean = false) {
-        if (!forceReload && _accountState.value is WebsiteState.Success) return
+        if (!forceReload && _accountState.value is PageState.Success) return
         val userId = Preferences.savedUserId
         if (userId.isBlank()) {
-            _accountState.value = WebsiteState.Error(
+            _accountState.value = PageState.Error(
                 IllegalStateException(application.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently))
             )
             return
         }
         viewModelScope.launch {
-            _accountState.value = WebsiteState.Loading
+            _accountState.value = PageState.Loading
             NetworkRepo.getUserAccountPage(userId).collect { state ->
                 _accountState.value = state
             }
@@ -46,21 +46,21 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
     }
 
     fun updateProfile(name: String) {
-        val account = (_accountState.value as? WebsiteState.Success)?.info ?: return
+        val account = (_accountState.value as? PageState.Success)?.info ?: return
         if (_submittingState.value != UserAccountSubmittingState.Idle) return
         viewModelScope.launch {
             _submittingState.value = UserAccountSubmittingState.UpdatingProfile
-            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.ProfileUpdated, WebsiteState.Loading))
+            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.ProfileUpdated, PageState.Loading))
             NetworkRepo.updateUserAccountProfile(
                 userId = account.userId,
                 csrfToken = account.csrfToken,
                 name = name,
             ).collect { state ->
                 _actionFlow.emit(UserAccountActionEvent(UserAccountAction.ProfileUpdated, state))
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     loadAccount(forceReload = true)
                 }
-                if (state !is WebsiteState.Loading) {
+                if (state !is PageState.Loading) {
                     _submittingState.value = UserAccountSubmittingState.Idle
                 }
             }
@@ -68,11 +68,11 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
     }
 
     fun updatePassword(oldPassword: String, newPassword: String, newPasswordConfirm: String) {
-        val account = (_accountState.value as? WebsiteState.Success)?.info ?: return
+        val account = (_accountState.value as? PageState.Success)?.info ?: return
         if (_submittingState.value != UserAccountSubmittingState.Idle) return
         viewModelScope.launch {
             _submittingState.value = UserAccountSubmittingState.UpdatingPassword
-            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.PasswordUpdated, WebsiteState.Loading))
+            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.PasswordUpdated, PageState.Loading))
             NetworkRepo.updateUserAccountPassword(
                 userId = account.userId,
                 csrfToken = account.csrfToken,
@@ -81,7 +81,7 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
                 newPasswordConfirm = newPasswordConfirm,
             ).collect { state ->
                 _actionFlow.emit(UserAccountActionEvent(UserAccountAction.PasswordUpdated, state))
-                if (state !is WebsiteState.Loading) {
+                if (state !is PageState.Loading) {
                     _submittingState.value = UserAccountSubmittingState.Idle
                 }
             }
@@ -89,21 +89,21 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
     }
 
     fun updateAvatar(avatarFile: File) {
-        val account = (_accountState.value as? WebsiteState.Success)?.info ?: return
+        val account = (_accountState.value as? PageState.Success)?.info ?: return
         if (_submittingState.value != UserAccountSubmittingState.Idle) return
         viewModelScope.launch {
             _submittingState.value = UserAccountSubmittingState.UpdatingAvatar
-            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.AvatarUpdated, WebsiteState.Loading))
+            _actionFlow.emit(UserAccountActionEvent(UserAccountAction.AvatarUpdated, PageState.Loading))
             NetworkRepo.updateUserAccountAvatar(
                 userId = account.userId,
                 csrfToken = account.csrfToken,
                 avatarFile = avatarFile,
             ).collect { state ->
                 _actionFlow.emit(UserAccountActionEvent(UserAccountAction.AvatarUpdated, state))
-                if (state is WebsiteState.Success) {
+                if (state is PageState.Success) {
                     loadAccount(forceReload = true)
                 }
-                if (state !is WebsiteState.Loading) {
+                if (state !is PageState.Loading) {
                     _submittingState.value = UserAccountSubmittingState.Idle
                 }
             }
