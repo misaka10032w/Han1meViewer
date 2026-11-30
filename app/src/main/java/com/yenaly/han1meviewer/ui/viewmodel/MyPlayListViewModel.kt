@@ -1,6 +1,5 @@
 package com.yenaly.han1meviewer.ui.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.EMPTY_STRING
@@ -12,9 +11,6 @@ import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.Playlists
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.canLoadMore
-import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.state.isBusy
 import com.yenaly.han1meviewer.ui.screen.home.myplaylist.PlaylistUiState
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,172 +30,68 @@ data class PlaylistSheetScrollState(
 )
 
 /**
- * 播放清单。主列表和弹层（单个清单内的视频）各是一个分页状态流，进度在各自 Success 的标记里。
+ * 播放清单。主列表和弹层（单个清单内的视频）各一个分页加载器。
  */
 class MyPlayListViewModel : ViewModel() {
 
     // ---------- 主列表：我的全部播放清单 ----------
-    private val _myPlaylistsFlow =
-        MutableStateFlow<PageState<PagedList<Playlists>>>(PageState.Loading)
-    val myPlaylistsFlow: StateFlow<PageState<PagedList<Playlists>>> = _myPlaylistsFlow.asStateFlow()
 
-    fun refreshMyPlayList() = loadPlaylists(page = 1, refresh = true)
+    private val playlistsLoader = PagedListLoader.ofItems(
+        scope = viewModelScope,
+        key = Playlists.Playlist::listCode,
+        fetch = { page -> NetworkRepo.getPlaylists(page, Preferences.savedUserId) },
+        items = { it.playlists },
+        wrap = { accumulated, incoming -> incoming.copy(playlists = accumulated) },
+        totalPages = { it.maxPage },
+    )
 
-    fun loadMoreMyPlayList() {
-        val current = _myPlaylistsFlow.value
-        if (!current.canLoadMore) return
-        val paged = current.dataOrNull ?: return
-        loadPlaylists(page = paged.page + 1, refresh = false)
-    }
+    val myPlaylistsFlow: StateFlow<PageState<PagedList<Playlists>>> = playlistsLoader.state
 
-    fun goToPlaylistListPage(page: Int) {
-        if (_myPlaylistsFlow.value.isBusy) return
-        _myPlaylistsFlow.value = PageState.Loading
-        loadPlaylists(page = page, refresh = true)
-    }
+    fun refreshMyPlayList() = playlistsLoader.refresh()
 
-    private fun loadPlaylists(page: Int, refresh: Boolean) {
-        val current = _myPlaylistsFlow.value
-        if (current.isBusy) return
-        val cached = current.dataOrNull
-        // 已有数据时的刷新是用户主动触发的，结束后要给反馈
-        val userRefresh = refresh && cached != null
-        _myPlaylistsFlow.value = when {
-            cached == null -> PageState.Loading
-            refresh -> PageState.Success(cached, isRefreshing = true)
-            else -> PageState.Success(cached, isNextPageLoading = true)
-        }
-        val userId = Preferences.savedUserId
-        viewModelScope.launch {
-            NetworkRepo.getPlaylists(page, userId).collect { state ->
-                when (state) {
-                    is PageState.Success -> {
-                        val info = state.info
-                        val base = if (refresh) emptyList() else cached?.items?.playlists.orEmpty()
-                        val merged = (base + info.playlists).distinctBy(Playlists.Playlist::listCode)
-                        publishPlaylists(
-                            items = Playlists(merged, info.csrfToken, info.maxPage),
-                            page = page,
-                            hasMore = merged.size > base.size,
-                        )
-                        if (userRefresh) toastRefreshResult(success = true)
-                    }
+    fun loadMoreMyPlayList() = playlistsLoader.loadMore()
 
-                    // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
-                    PageState.Empty, PageState.NoMoreData -> {
-                        val kept = if (refresh) Playlists(emptyList()) else cached?.items ?: Playlists(emptyList())
-                        publishPlaylists(items = kept, page = page, hasMore = false)
-                        if (userRefresh) toastRefreshResult(success = true)
-                    }
-
-                    is PageState.Error -> {
-                        _myPlaylistsFlow.value = PageState.Error(state.throwable, cached)
-                        if (userRefresh) toastRefreshResult(success = false)
-                    }
-                    // 仓库的 Loading 不透传
-                    else -> Unit
-                }
-            }
-        }
-    }
-
-    // 空页不计入已加载页数
-    private fun publishPlaylists(items: Playlists, page: Int, hasMore: Boolean) {
-        _myPlaylistsFlow.value = PageState.Success(
-            PagedList(
-                items = items,
-                page = if (hasMore) page else (page - 1).coerceAtLeast(1),
-                totalPages = items.maxPage,
-                hasMore = hasMore,
-            )
-        )
-    }
+    fun goToPlaylistListPage(page: Int) = playlistsLoader.goToPage(page)
 
     // ---------- 弹层：单个清单内的视频 ----------
 
-    private val _playlistStateFlow =
-        MutableStateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>>(PageState.Loading)
-    val playlistStateFlow = _playlistStateFlow.asStateFlow()
+    private var currentListCode: String = EMPTY_STRING
     private val _playlistDesc = MutableStateFlow<String?>(null)
     val playlistDesc = _playlistDesc.asStateFlow()
 
-    /** 弹层刷新总是清空旧内容重新加载。 */
+    private val playlistLoader = PagedListLoader.ofItems(
+        scope = viewModelScope,
+        key = HanimeInfo::videoCode,
+        fetch = { page -> NetworkRepo.getMyPlayListItems(page, currentListCode) },
+        items = { it.hanimeInfo },
+        wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+        totalPages = { it.maxPage },
+        onPageLoaded = { _, info -> _playlistDesc.value = info.desc },
+    )
+
+    val playlistStateFlow: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> = playlistLoader.state
+
+    /** 弹层刷新总是清空旧内容重新加载（仍在飞的上一个清单的请求会被打断）。 */
     fun refreshPlaylistItems(listCode: String) {
-        _playlistStateFlow.value = PageState.Loading
+        if (listCode.isBlank()) return
+        currentListCode = listCode
         _playlistDesc.value = null
-        loadPlaylistItems(listCode, page = 1, refresh = true)
+        playlistLoader.refresh(keepCache = false)
     }
 
     fun loadMorePlaylistItems(listCode: String) {
-        val current = _playlistStateFlow.value
-        if (!current.canLoadMore) return
-        val paged = current.dataOrNull ?: return
-        loadPlaylistItems(listCode, page = paged.page + 1, refresh = false)
+        if (listCode.isBlank()) return
+        currentListCode = listCode
+        playlistLoader.loadMore()
     }
 
     fun goToPlaylistPage(page: Int, listCode: String) {
-        if (_playlistStateFlow.value.isBusy) return
-        _playlistStateFlow.value = PageState.Loading
-        loadPlaylistItems(listCode, page = page, refresh = true)
-    }
-
-    private fun loadPlaylistItems(listCode: String, page: Int, refresh: Boolean) {
         if (listCode.isBlank()) return
-        val current = _playlistStateFlow.value
-        if (current.isBusy) return
-        val cached = current.dataOrNull
-        if (current !is PageState.Loading) {
-            _playlistStateFlow.value = when {
-                cached == null -> PageState.Loading
-                refresh -> PageState.Success(cached, isRefreshing = true)
-                else -> PageState.Success(cached, isNextPageLoading = true)
-            }
-        }
-        viewModelScope.launch {
-            NetworkRepo.getMyPlayListItems(page, listCode).collect { state ->
-                Log.i("getPlaylistItems", "page:$page state:$state")
-                when (state) {
-                    is PageState.Success -> {
-                        val info = state.info
-                        _playlistDesc.value = info.desc
-                        val base = if (refresh) emptyList() else cached?.items?.hanimeInfo.orEmpty()
-                        val merged = (base + info.hanimeInfo).distinctBy(HanimeInfo::videoCode)
-                        publishPlaylistItems(
-                            items = MyListItems(merged, info.desc, info.csrfToken, info.maxPage),
-                            page = page,
-                            hasMore = merged.size > base.size,
-                        )
-                    }
-
-                    // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
-                    PageState.Empty, PageState.NoMoreData -> {
-                        val kept = if (refresh) MyListItems(emptyList()) else cached?.items ?: MyListItems(emptyList())
-                        publishPlaylistItems(items = kept, page = page, hasMore = false)
-                    }
-
-                    is PageState.Error -> _playlistStateFlow.value = PageState.Error(state.throwable, cached)
-                    // 仓库的 Loading 不透传
-                    else -> Unit
-                }
-            }
-        }
+        currentListCode = listCode
+        playlistLoader.goToPage(page)
     }
 
-    // 空页不计入已加载页数
-    private fun publishPlaylistItems(items: MyListItems<HanimeInfo>, page: Int, hasMore: Boolean) {
-        _playlistStateFlow.value = PageState.Success(
-            PagedList(
-                items = items,
-                page = if (hasMore) page else (page - 1).coerceAtLeast(1),
-                totalPages = items.maxPage,
-                hasMore = hasMore,
-            )
-        )
-    }
-
-    fun clearPlaylistItems() {
-        _playlistStateFlow.value = PageState.Loading
-    }
+    fun clearPlaylistItems() = playlistLoader.clear()
 
     // ---------- 弹层状态 ----------
 
@@ -258,11 +150,11 @@ class MyPlayListViewModel : ViewModel() {
             NetworkRepo.deleteMyListItems(itemId, position, csrfToken).collect {
                 _deleteFromPlaylistFlow.emit(it)
                 if (it is PageState.Success) {
-                    _playlistStateFlow.update { state ->
-                        if (state !is PageState.Success) return@update state
-                        val items = state.info.items.hanimeInfo.toMutableList()
-                        if (position in items.indices) items.removeAt(position)
-                        state.copy(info = state.info.copy(items = state.info.items.copy(hanimeInfo = items)))
+                    playlistLoader.update { payload ->
+                        if (position !in payload.hanimeInfo.indices) payload
+                        else payload.copy(
+                            hanimeInfo = payload.hanimeInfo.toMutableList().also { list -> list.removeAt(position) }
+                        )
                     }
                 }
             }
@@ -273,7 +165,6 @@ class MyPlayListViewModel : ViewModel() {
     val modifyPlaylistFlow = _modifyPlaylistFlow.asSharedFlow()
     // 编辑 Playlist
     fun modifyPlaylist(listCode: String, title: String, desc: String, delete: Boolean) {
-        Log.i("modify_playlist", "$listCode,$title,$desc")
         viewModelScope.launch {
             NetworkRepo.modifyPlaylist(listCode, title, desc, delete, csrfToken).collect {
                 _modifyPlaylistFlow.emit(it)

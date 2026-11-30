@@ -24,13 +24,15 @@ abstract class MyListSubViewModel(
     private val listType: MyListType,
 ) : BaseViewModel(application) {
 
-    private val loader = PagedListLoader(
+    private val loader = PagedListLoader.ofItems(
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
-        onPageLoaded = ::onPageLoaded,
-    ) { page ->
-        NetworkRepo.getMyListItems(Preferences.savedUserId, listType, page)
-    }
+        fetch = { page -> NetworkRepo.getMyListItems(Preferences.savedUserId, listType, page) },
+        items = { it.hanimeInfo },
+        wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+        totalPages = { it.maxPage },
+        onPageLoaded = { _, info -> onPageLoaded(info) },
+    )
 
     val itemsState: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
 
@@ -53,7 +55,9 @@ abstract class MyListSubViewModel(
         viewModelScope.launch {
             deleteCall().collect { deleteState ->
                 emitTo.emit(mapState(deleteState))
-                if (isSuccess(deleteState)) loader.removeItem(identifier)
+                if (isSuccess(deleteState)) {
+                    loader.update { it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == identifier }) }
+                }
             }
         }
     }

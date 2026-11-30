@@ -20,19 +20,18 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
 import com.yenaly.han1meviewer.logic.model.SearchOption
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * @project Hanime1
@@ -121,17 +120,58 @@ class SearchViewModel(
         loadAssetAs<List<SearchOption>>("search_options/release_date.json").orEmpty()
     }
 
-    private val _searchStateFlow =
-        MutableStateFlow<PageState<PagedList<HanimeSearchResult>>>(PageState.Loading)
-    val searchStateFlow = _searchStateFlow.asStateFlow()
+    /** 本次请求的参数快照；fetch 与埋点从这里取，不依赖方法参数。 */
+    private data class SearchRequest(
+        val query: String?, val genre: String?, val sort: String?, val broad: Boolean,
+        val date: String?, val duration: String?, val tags: Set<String>, val brands: Set<String>,
+    ) {
+        val key: String get() = listOf(query, genre, sort, broad, date, duration, tags, brands).toString()
+    }
 
     // 上一次请求的参数指纹：参数相同视为下拉刷新（保留结果），否则视为新搜索（清空重载）
     private var lastRequestKey: String? = null
+    private var currentRequest: SearchRequest? = null
     var recyclerViewState: Parcelable? = null
 
-    fun clearHanimeSearchResult() {
-        _searchStateFlow.value = PageState.Loading
-    }
+    private val searchLoader = PagedListLoader.ofItems(
+        scope = viewModelScope,
+        key = HanimeInfo::videoCode,
+        fetch = { page ->
+            val request = currentRequest
+            if (request == null) {
+                emptyFlow()
+            } else {
+                NetworkRepo.getHanimeSearchResult(
+                    page, request.query, request.genre, request.sort, request.broad,
+                    request.date, request.duration, request.tags, request.brands,
+                ).map { state ->
+                    // 无论是否显示“已观看”角标，都查询已观看状态，这样“隐藏已观看”过滤始终可用。
+                    if (state !is PageState.Success) {
+                        state
+                    } else {
+                        val watchedCodes = DatabaseRepo.WatchHistory.getWatched(state.info.list.map { it.videoCode }).toSet()
+                        state.copy(info = state.info.copy(list = state.info.list.map { it.copy(watched = it.videoCode in watchedCodes) }))
+                    }
+                }.flowOn(Dispatchers.IO)
+            }
+        },
+        items = { it.list },
+        wrap = { accumulated, incoming -> HanimeSearchResult(accumulated, incoming.totalPages) },
+        totalPages = { it.totalPages },
+        onPageLoaded = { page, info ->
+            HAnalytics.logEvent(
+                FirebaseAnalytics.Event.VIEW_SEARCH_RESULTS,
+                FirebaseAnalytics.Param.SEARCH_TERM to (currentRequest?.query ?: ""),
+                FirebaseConstants.PARAM_PAGE to page,
+                FirebaseConstants.PARAM_RESULT_COUNT to info.list.size,
+                FirebaseConstants.PARAM_TOTAL_PAGES to info.totalPages,
+            )
+        },
+    )
+
+    val searchStateFlow: StateFlow<PageState<PagedList<HanimeSearchResult>>> = searchLoader.state
+
+    fun clearHanimeSearchResult() = searchLoader.clear()
 
     fun resetSearchUiState() {
         query = null
@@ -147,7 +187,7 @@ class SearchViewModel(
         recyclerViewState = null
         gridFirstVisibleItemIndex = 0
         gridFirstVisibleItemScrollOffset = 0
-        _searchStateFlow.value = PageState.Loading
+        searchLoader.clear()
     }
 
     fun getHanimeSearchResult(
@@ -155,93 +195,31 @@ class SearchViewModel(
         sort: String?, broad: Boolean, date: String?,
         duration: String?, tags: Set<String>, brands: Set<String>,
     ) {
-        val requestKey = listOf(query, genre, sort, broad, date, duration, tags, brands).toString()
-        val sameRequest = requestKey == lastRequestKey
-        lastRequestKey = requestKey
-        val cached = _searchStateFlow.value.dataOrNull
-        val replace = page == 1 || Preferences.searchPagination
-        // 同参数重搜 + 已有结果 = 用户下拉刷新，结束后要给反馈
-        val userRefresh = page == 1 && sameRequest && cached != null
-        _searchStateFlow.value = when {
-            cached == null || (page == 1 && !sameRequest) -> PageState.Loading
-            page == 1 -> PageState.Success(cached, isRefreshing = true)
-            else -> PageState.Success(cached, isNextPageLoading = true)
-        }
-        viewModelScope.launch {
-            // 搜索行为埋点：使用 GA4 标准 search 事件，便于后台漏斗/搜索词报告
-            val hasAdvancedFilters = genre != null || sort != null || date != null ||
-                    duration != null || tags.isNotEmpty() || brands.isNotEmpty() || broad
-            HAnalytics.logEvent(
-                FirebaseAnalytics.Event.SEARCH,
-                FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),
-                FirebaseConstants.PARAM_SEARCH_TYPE to if (hasAdvancedFilters) "advanced" else "simple",
-                FirebaseConstants.PARAM_PAGE to page,
-                FirebaseConstants.PARAM_BROAD to broad,
-                FirebaseConstants.PARAM_GENRE to genre,
-                FirebaseConstants.PARAM_SORT to sort,
-                FirebaseConstants.PARAM_DURATION to duration,
-                FirebaseConstants.PARAM_TAG_COUNT to tags.size,
-                FirebaseConstants.PARAM_BRAND_COUNT to brands.size,
-            )
-            NetworkRepo.getHanimeSearchResult(
-                page, query, genre,
-                sort, broad, date,
-                duration, tags, brands
-            ).collect { state ->
-                when (state) {
-                    is PageState.Success -> {
-                        HAnalytics.logEvent(
-                            FirebaseAnalytics.Event.VIEW_SEARCH_RESULTS,
-                            FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),
-                            FirebaseConstants.PARAM_PAGE to page,
-                            FirebaseConstants.PARAM_RESULT_COUNT to state.info.list.size,
-                            FirebaseConstants.PARAM_TOTAL_PAGES to state.info.totalPages,
-                        )
-                        // 无论是否显示“已观看”角标，都查询已观看状态，
-                        // 这样搜索结果页的“隐藏已观看”过滤始终可用。
-                        val watchedCodes = withContext(Dispatchers.IO) {
-                            DatabaseRepo.WatchHistory.getWatched(state.info.list.map { it.videoCode }).toSet()
-                        }
-                        val incoming = state.info.list.map { it.copy(watched = it.videoCode in watchedCodes) }
-                        val base = if (replace) emptyList() else cached?.items?.list.orEmpty()
-                        val merged = (base + incoming).distinctBy(HanimeInfo::videoCode)
-                        publish(
-                            items = HanimeSearchResult(merged, state.info.totalPages),
-                            page = page,
-                            totalPages = state.info.totalPages,
-                            hasMore = merged.size > base.size,
-                        )
-                        if (userRefresh) toastRefreshResult(success = true)
-                    }
-
-                    // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
-                    PageState.Empty, PageState.NoMoreData -> {
-                        val kept = if (replace) HanimeSearchResult(emptyList(), 1) else cached?.items ?: HanimeSearchResult(emptyList(), 1)
-                        publish(items = kept, page = page, totalPages = kept.totalPages, hasMore = false)
-                        if (userRefresh) toastRefreshResult(success = true)
-                    }
-
-                    is PageState.Error -> {
-                        _searchStateFlow.value = PageState.Error(state.throwable, cached)
-                        if (userRefresh) toastRefreshResult(success = false)
-                    }
-                    // 仓库的 Loading 不透传
-                    else -> Unit
-                }
-            }
-        }
-    }
-
-    // 空页不计入已加载页数
-    private fun publish(items: HanimeSearchResult, page: Int, totalPages: Int, hasMore: Boolean) {
-        _searchStateFlow.value = PageState.Success(
-            PagedList(
-                items = items,
-                page = if (hasMore) page else (page - 1).coerceAtLeast(if (items.list.isEmpty()) 0 else 1),
-                totalPages = totalPages,
-                hasMore = hasMore,
-            )
+        val request = SearchRequest(query, genre, sort, broad, date, duration, tags, brands)
+        val sameRequest = request.key == lastRequestKey
+        lastRequestKey = request.key
+        currentRequest = request
+        // 搜索行为埋点：使用 GA4 标准 search 事件，便于后台漏斗/搜索词报告
+        val hasAdvancedFilters = genre != null || sort != null || date != null ||
+                duration != null || tags.isNotEmpty() || brands.isNotEmpty() || broad
+        HAnalytics.logEvent(
+            FirebaseAnalytics.Event.SEARCH,
+            FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),
+            FirebaseConstants.PARAM_SEARCH_TYPE to if (hasAdvancedFilters) "advanced" else "simple",
+            FirebaseConstants.PARAM_PAGE to page,
+            FirebaseConstants.PARAM_BROAD to broad,
+            FirebaseConstants.PARAM_GENRE to genre,
+            FirebaseConstants.PARAM_SORT to sort,
+            FirebaseConstants.PARAM_DURATION to duration,
+            FirebaseConstants.PARAM_TAG_COUNT to tags.size,
+            FirebaseConstants.PARAM_BRAND_COUNT to brands.size,
         )
+        when {
+            page == 1 -> searchLoader.refresh(keepCache = sameRequest)
+            // 分页模式翻页：保留旧页可见，加载完成后整体替换
+            Preferences.searchPagination -> searchLoader.goToPage(page, keepVisible = true)
+            else -> searchLoader.loadMore()
+        }
     }
 
     fun insertSearchHistory(history: SearchHistoryEntity) {

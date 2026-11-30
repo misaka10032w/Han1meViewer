@@ -134,7 +134,7 @@
 | `logic.network` | Retrofit Service、OkHttp 拦截器、DNS、CookieJar、更新服务和网络入口 |
 | `logic.model` | 页面和网络解析后的领域模型，如 `HanimeVideo`、`HanimeInfo`、`HomePage`、`Playlists` 等 |
 | `logic.dao` / `logic.entity` | Room 数据库、DAO 和实体，用于历史、下载、搜索历史、关键帧、打卡等本地数据 |
-| `announcement` 链路 | 公告数据从 Firebase Realtime Database 的 `announcements` 节点读取，首页通过 `MainViewModel.loadAnnouncements()` 拉取并展示，管理端使用 `HanimeAnnouncementManagerWebUI` 维护公告内容 |
+| `announcement` 链路 | 公告数据从 Firebase Realtime Database 的 `announcements` 节点读取，首页通过 `HomePageViewModel.fetchAnnouncementsFromFirebase()` 拉取并展示，管理端使用 `HanimeAnnouncementManagerWebUI` 维护公告内容 |
 | `worker` | WorkManager 下载任务和更新任务 |
 | `util` | 主题、网络、文件、权限、Cookie、Toast、视频和通用工具方法 |
 
@@ -153,7 +153,7 @@ VideoRoute -> VideoViewModel -> NetworkRepo.getHanimeVideo -> Parser -> HanimeVi
 📥 下载数据流：
 
 ```text
-DownloadScreen -> DownloadViewModel -> HanimeDownloadManagerV2 -> WorkManager Worker -> Room -> Flow -> UI
+DownloadScreen -> DownloadViewModel -> HanimeDownloadManager -> WorkManager Worker -> Room -> Flow -> UI
 ```
 
 ## 🛠️ 技术栈
@@ -290,7 +290,7 @@ Telegram 群组：[https://t.me/Han1meViewer](https://t.me/Han1meViewer)
 
 公告系统分为两部分：
 
-- **用户侧**：应用启动后由 `MainViewModel.loadAnnouncements()` 从 Firebase Realtime Database 读取 `announcements` 节点，首页会展示有效公告，并可点开公告详情弹窗。
+- **用户侧**：应用启动后由 `HomePageViewModel.fetchAnnouncementsFromFirebase()` 从 Firebase Realtime Database 读取 `announcements` 节点，首页会展示有效公告，并可点开公告详情弹窗。
 - **维护侧**：`HanimeAnnouncementManagerWebUI` 用于维护公告数据，负责向同一个 `announcements` 节点写入、更新或下线公告。
 
 `HanimeAnnouncementManagerWebUI` 目录包含两个文件：

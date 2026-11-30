@@ -94,6 +94,8 @@ object AppViewModel : BaseViewModel(application) {
     }
 
     private suspend fun getLatestVersionSuspend(forceCheck: Boolean = true, forceShow: Boolean = false) {
+        // 仓库不发 Loading，加载态由这里持有，设置页据此显示“正在检查更新”
+        _versionFlow.value = PageState.Loading
         NetworkRepo.getLatestVersion(forceCheck).collect {
             _versionFlow.value = it
             if (it is PageState.Success && (forceShow || Preferences.isUpdateDialogVisible)) {

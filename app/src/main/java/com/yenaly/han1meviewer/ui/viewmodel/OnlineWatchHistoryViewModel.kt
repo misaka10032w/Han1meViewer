@@ -31,16 +31,20 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
     private val _deleteFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteFlow = _deleteFlow.asSharedFlow()
 
-    private val loader = PagedListLoader(
+    private val loader = PagedListLoader.ofItems(
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
-    ) { page ->
-        val userId = Preferences.savedUserId
-        if (userId.isBlank()) {
-            throw IllegalStateException(application.getString(R.string.not_logged_in_currently))
-        }
-        NetworkRepo.getOnlineWatchHistories(userId, _selectedSort.value, page)
-    }
+        fetch = { page ->
+            val userId = Preferences.savedUserId
+            if (userId.isBlank()) {
+                throw IllegalStateException(application.getString(R.string.not_logged_in_currently))
+            }
+            NetworkRepo.getOnlineWatchHistories(userId, _selectedSort.value, page)
+        },
+        items = { it.hanimeInfo },
+        wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+        totalPages = { it.maxPage },
+    )
 
     val state: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
 
@@ -68,7 +72,9 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
                 when (state) {
                     PageState.NoMoreData, PageState.Empty -> Unit
                     is PageState.Success -> {
-                        loader.removeItem(item.videoCode)
+                        loader.update {
+                            it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == item.videoCode })
+                        }
                         _deleteFlow.emit(PageState.Success(true))
                     }
 

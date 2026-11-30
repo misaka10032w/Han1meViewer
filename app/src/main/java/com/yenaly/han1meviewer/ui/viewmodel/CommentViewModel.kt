@@ -21,15 +21,14 @@ import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.applicationContext
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 
 /**
@@ -58,25 +57,45 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         val args: List<Any> = emptyList()
     )
 
-    // 评论分批加载（每批 100 条）：items 里的 hasMoreComments / nextCommentOffset 是游标，
-    // PagedList.hasMore 与之同步；刷新 / 加载下一批的进度在 Success 的标记里
-    private val _videoCommentStateFlow =
-        MutableStateFlow<PageState<PagedList<VideoComments>>>(PageState.Loading)
-    val videoCommentStateFlow = _videoCommentStateFlow.asStateFlow()
-
-    // 某条评论的回复列表，一次性加载
-    private val _videoReplyStateFlow =
-        MutableStateFlow<PageState<List<VideoComments.VideoComment>>>(PageState.Loading)
-    val videoReplyStateFlow = _videoReplyStateFlow.asStateFlow()
-
-    private var commentRequestJob: Job? = null
-    private var loadMoreJob: Job? = null
+    // 评论分批加载（每批 100 条）：载荷里的 nextCommentOffset 是游标，fetch 按页码换算；
+    // PagedList.hasMore 与 hasMoreComments 同步，刷新 / 加载下一批的进度在 Success 的标记里
     private var nextCommentOffset: Int? = null
     private var currentCommentType: String? = null
 
     /** 最近一次請求的評論目標（影片代碼或預覽月份），用於避免把上一個月份的預取評論誤用到新的月份。 */
     var lastCommentCode: String? = null
         private set
+
+    private val commentLoader = PagedListLoader.ofItems(
+        scope = viewModelScope,
+        key = { it.id },
+        fetch = { page ->
+            NetworkRepo.getComments(
+                currentCommentType.orEmpty(),
+                lastCommentCode.orEmpty(),
+                if (page == 1) null else nextCommentOffset,
+            )
+        },
+        items = { it.videoComment },
+        wrap = { accumulated, incoming ->
+            VideoComments(
+                videoComment = accumulated.toMutableList(),
+                currentUserId = incoming.currentUserId,
+                csrfToken = incoming.csrfToken,
+                hasMoreComments = incoming.hasMoreComments,
+                nextCommentOffset = incoming.nextCommentOffset,
+            )
+        },
+        totalPages = { 1 },
+        hasMore = { incoming, added -> incoming.hasMoreComments && added },
+    )
+
+    val videoCommentStateFlow: StateFlow<PageState<PagedList<VideoComments>>> = commentLoader.state
+
+    // 某条评论的回复列表，一次性加载
+    private val _videoReplyStateFlow =
+        MutableStateFlow<PageState<List<VideoComments.VideoComment>>>(PageState.Loading)
+    val videoReplyStateFlow = _videoReplyStateFlow.asStateFlow()
 
     private val _postCommentFlow =
         MutableSharedFlow<PageState<PostCommentResult>>(replay = 0)
@@ -121,103 +140,25 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun clearCommentData() {
-        commentRequestJob?.cancel()
-        commentRequestJob = null
-        loadMoreJob?.cancel()
-        loadMoreJob = null
         nextCommentOffset = null
-        _videoCommentStateFlow.value = PageState.Loading
+        commentLoader.clear()
     }
 
     /** 首次加载；同一目标已有数据时（下拉刷新）保留列表并标记 isRefreshing，结束后弹 Toast。 */
     fun getComment(type: String, code: String) {
-        val cached = _videoCommentStateFlow.value.dataOrNull?.takeIf { code == lastCommentCode }
-        val userRefresh = cached != null
-        lastCommentCode = code
+        val sameTarget = code == lastCommentCode
         currentCommentType = type
+        lastCommentCode = code
         nextCommentOffset = null
-        commentRequestJob?.cancel()
-        loadMoreJob?.cancel()
-        _videoCommentStateFlow.value = when {
-            cached == null -> PageState.Loading
-            else -> PageState.Success(cached, isRefreshing = true)
-        }
-        commentRequestJob = viewModelScope.launch {
-            NetworkRepo.getComments(type, code).collect { state ->
-                when (state) {
-                    is PageState.Success -> {
-                        nextCommentOffset = state.info.nextCommentOffset
-                        publish(state.info.videoComment, state.info, page = 1, hasMore = state.info.hasMoreComments)
-                        if (userRefresh) toastRefreshResult(success = true)
-                    }
-
-                    is PageState.Error -> {
-                        _videoCommentStateFlow.value = PageState.Error(state.throwable, cached)
-                        if (userRefresh) toastRefreshResult(success = false)
-                    }
-
-                    // 没有评论 / 仓库的 Loading 不透传
-                    else -> Unit
-                }
-            }
-        }
+        commentLoader.refresh(keepCache = sameTarget)
     }
 
     /** 加载下一批评论（网站每批 100 条），与网站一致按 data-comment-id 去重。 */
     fun loadMoreComments() {
-        val current = _videoCommentStateFlow.value
-        if (!current.canLoadMore) return
-        val type = currentCommentType ?: return
-        val code = lastCommentCode ?: return
-        val paged = current.dataOrNull ?: return
-        val offset = paged.items.nextCommentOffset ?: return
-        _videoCommentStateFlow.value = PageState.Success(paged, isNextPageLoading = true)
-        loadMoreJob = viewModelScope.launch {
-            NetworkRepo.getComments(type, code, offset).collect { state ->
-                if (lastCommentCode != code) return@collect
-                when (state) {
-                    is PageState.Success -> {
-                        val prevIds = paged.items.videoComment.mapNotNull { it.id }.toSet()
-                        val added = state.info.videoComment.filter { it.id == null || it.id !in prevIds }
-                        nextCommentOffset = state.info.nextCommentOffset
-                        publish(
-                            paged.items.videoComment + added, state.info,
-                            page = paged.page + 1,
-                            // 整页都是重复项也视为没有更多，否则会一直请求同一批
-                            hasMore = state.info.hasMoreComments && added.isNotEmpty(),
-                        )
-                    }
-
-                    // 下一批失败不打断已加载的列表，只是结束加载状态
-                    is PageState.Error -> _videoCommentStateFlow.value = PageState.Success(paged)
-                    else -> Unit
-                }
-            }
-        }
+        val offset = commentLoader.state.value.dataOrNull?.items?.nextCommentOffset ?: return
+        nextCommentOffset = offset
+        commentLoader.loadMore()
     }
-
-    /** 空页不计入已加载批数 */
-    private fun publish(
-        comments: List<VideoComments.VideoComment>,
-        info: VideoComments,
-        page: Int,
-        hasMore: Boolean,
-    ) {
-        _videoCommentStateFlow.value = PageState.Success(
-            PagedList(
-                items = VideoComments(
-                    videoComment = comments.toMutableList(),
-                    currentUserId = info.currentUserId,
-                    csrfToken = info.csrfToken,
-                    hasMoreComments = hasMore,
-                    nextCommentOffset = nextCommentOffset,
-                ),
-                page = if (hasMore) page else (page - 1).coerceAtLeast(if (comments.isEmpty()) 0 else 1),
-                hasMore = hasMore,
-            )
-        )
-    }
-
 
     /**
      * 预取/进场场景的加载：同一目标已成功加载过则跳过请求。
@@ -228,24 +169,16 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
      * 下拉刷新走 [getComment] 保持强制重拉。
      */
     fun getCommentIfNeeded(type: String, code: String) {
-        if (code == lastCommentCode && _videoCommentStateFlow.value is PageState.Success) return
+        if (code == lastCommentCode && commentLoader.state.value is PageState.Success) return
         getComment(type, code)
     }
 
     fun updateComments(comments: List<VideoComments.VideoComment>) {
-        val current = _videoCommentStateFlow.value.dataOrNull
-        _videoCommentStateFlow.value = PageState.Success(
-            PagedList(
-                items = VideoComments(
-                    comments.toMutableList(),
-                    currentUserId = currentUserId,
-                    hasMoreComments = current?.hasMore ?: false,
-                    nextCommentOffset = nextCommentOffset,
-                ),
-                page = current?.page ?: 1,
-                hasMore = current?.hasMore ?: false,
-            )
-        )
+        if (commentLoader.state.value.dataOrNull != null) {
+            commentLoader.update { it.copy(videoComment = comments.toMutableList()) }
+        } else {
+            commentLoader.set(VideoComments(comments.toMutableList(), currentUserId))
+        }
     }
 
     /** 每次获取评论回复时都会重新加载；已有回复时的重拉（下拉刷新）结束后弹 Toast。 */
@@ -490,13 +423,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     }
 
     // 就地修改评论列表，保留分页与进行中标记
-    private inline fun mutateComments(transform: (List<VideoComments.VideoComment>) -> List<VideoComments.VideoComment>) {
-        val current = _videoCommentStateFlow.value
-        if (current !is PageState.Success) return
-        _videoCommentStateFlow.value = current.copy(
-            info = current.info.copy(
-                items = current.info.items.copy(videoComment = transform(current.info.items.videoComment).toMutableList()),
-            ),
-        )
+    private fun mutateComments(transform: (List<VideoComments.VideoComment>) -> List<VideoComments.VideoComment>) {
+        commentLoader.update { it.copy(videoComment = transform(it.videoComment).toMutableList()) }
     }
 }

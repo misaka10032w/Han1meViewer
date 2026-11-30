@@ -18,6 +18,7 @@ import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
+import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
 import com.yenaly.han1meviewer.logic.state.PageState
@@ -536,8 +537,7 @@ object NetworkRepo {
 
     //<editor-fold desc="Base">
 
-    fun getLatestVersion(forceCheck: Boolean = true) = flow {
-        emit(PageState.Loading)
+    fun getLatestVersion(forceCheck: Boolean = true) = flow<PageState<Latest?>> {
         val versionInfo = HUpdater.checkForUpdate(forceCheck)
         emit(PageState.Success(versionInfo))
     }.catch { e ->
@@ -552,7 +552,6 @@ object NetworkRepo {
     }.flowOn(Dispatchers.IO)
 
     fun login(email: String, password: String) = flow {
-        emit(PageState.Loading)
         // 首先获取token
         val loginPage = HanimeNetwork.hanimeService.getLoginPage()
         val token = loginPage.body()?.string()?.let(Parser::extractTokenFromLoginPage)

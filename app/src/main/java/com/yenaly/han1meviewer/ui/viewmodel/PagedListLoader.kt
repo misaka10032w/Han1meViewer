@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.viewmodel
 
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.canLoadMore
@@ -14,134 +13,128 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 以 [MyListItems] 为页载荷的分页加载器，ViewModel 只需提供单页请求。
- * 刷新 / 加载下一页的进度在 [state] 的 Success 标记里，[keepCache] 为 false（换了排序）时清空重载。
- *
- * @param key 去重 / 删除用的 item 标识，一般是 videoCode
- * @param onPageLoaded 某页加载完成后的钩子，例如记录 csrfToken
- * @param fetch 单页请求，排序等条件由调用方闭包捕获
+ * 分页加载器：持有 [state]，刷新 / 加载下一页 / 跳页的状态转换与合并只在这里实现。
+ * 页载荷 P 如何累积由 [merge] 决定（刷新、跳页时 [merge] 收到的 cached 为 null）；列表型载荷用 [ofItems]。
  */
-class PagedListLoader<I>(
+class PagedListLoader<P : Any>(
     private val scope: CoroutineScope,
-    private val key: (I) -> Any,
-    private val onPageLoaded: (MyListItems<I>) -> Unit = {},
-    private val fetch: suspend (page: Int) -> Flow<PageState<MyListItems<I>>>,
+    private val fetch: suspend (page: Int) -> Flow<PageState<P>>,
+    private val merge: (cached: P?, incoming: P) -> Merged<P>,
+    private val onPageLoaded: (page: Int, payload: P) -> Unit = { _, _ -> },
+    private val onUserRefreshFinished: (Boolean) -> Unit = ::toastRefreshResult,
 ) {
-    val state = MutableStateFlow<PageState<PagedList<MyListItems<I>>>>(PageState.Loading)
+    /** 一次合并的结果：累积后的载荷、是否还有下一页、服务端总页数。 */
+    class Merged<P>(val payload: P, val hasMore: Boolean, val totalPages: Int)
 
-    private val cached = mutableListOf<I>()
+    private val _state = MutableStateFlow<PageState<PagedList<P>>>(PageState.Loading)
+    val state: StateFlow<PageState<PagedList<P>>> = _state.asStateFlow()
+
     private var totalPages = 1
     private var job: Job? = null
 
-    private val isBusy: Boolean get() = state.value.isBusy
+    private val isBusy: Boolean get() = _state.value.isBusy
 
+    /**
+     * [keepCache] 为 false 时丢弃现有内容重来（换了查询条件或目标），即使有请求在飞也直接打断；
+     * 为 true 时若有请求在进行中则忽略。已有数据时的刷新是用户主动触发，结束后给反馈。
+     */
     fun refresh(keepCache: Boolean = true) {
-        if (isBusy) return
-        if (!keepCache) cached.clear()
-        val snapshot = state.value.dataOrNull?.takeIf { keepCache }
-        state.value = when {
+        if (keepCache && isBusy) return
+        val snapshot = _state.value.dataOrNull?.takeIf { keepCache }
+        _state.value = when {
             snapshot == null -> PageState.Loading
             else -> PageState.Success(snapshot, isRefreshing = true)
         }
-        // 已有数据时的刷新是用户主动触发的，结束后要给反馈
-        load(page = 1, refresh = true, snapshot = snapshot, userRefresh = snapshot != null)
+        load(page = 1, replace = true, userRefresh = snapshot != null)
     }
 
     fun loadMore() {
-        val current = state.value
+        val current = _state.value
         if (!current.canLoadMore) return
         val paged = current.dataOrNull ?: return
-        load(page = paged.page + 1, refresh = false, snapshot = paged)
+        _state.value = PageState.Success(paged, isNextPageLoading = true)
+        load(page = paged.page + 1, replace = false, userRefresh = false)
     }
 
-    fun goToPage(page: Int) {
+    /** 跳到指定页并替换内容；[keepVisible] 为 true 时加载期间保留旧页而不是显示 Loading。 */
+    fun goToPage(page: Int, keepVisible: Boolean = false) {
         if (isBusy) return
-        cached.clear()
-        state.value = PageState.Loading
-        load(page = page, refresh = true, snapshot = null)
+        val snapshot = _state.value.dataOrNull?.takeIf { keepVisible }
+        _state.value = if (snapshot != null) PageState.Success(snapshot, isNextPageLoading = true) else PageState.Loading
+        load(page = page, replace = true, userRefresh = false)
     }
 
     fun clear() {
         job?.cancel()
-        cached.clear()
         totalPages = 1
-        state.value = PageState.Loading
+        _state.value = PageState.Loading
     }
 
-    fun removeItem(itemKey: Any) {
-        cached.removeAll { key(it) == itemKey }
-        val current = state.value
-        if (current is PageState.Success) {
-            state.value = current.copy(info = current.info.copy(items = toItems()))
-        }
+    /** 就地修改当前载荷，保留页码与分页标记；非 Success 时忽略。 */
+    fun update(transform: (P) -> P) {
+        val current = _state.value as? PageState.Success ?: return
+        _state.value = current.copy(info = current.info.copy(items = transform(current.info.items)))
     }
 
-    private fun load(
-        page: Int,
-        refresh: Boolean,
-        snapshot: PagedList<MyListItems<I>>?,
-        userRefresh: Boolean = false,
-    ) {
-        if (!refresh && snapshot != null) {
-            state.value = PageState.Success(snapshot, isNextPageLoading = true)
-        }
+    /** 直接设置载荷，视为第 1 页且没有下一页。 */
+    fun set(payload: P) {
+        job?.cancel()
+        totalPages = 1
+        _state.value = PageState.Success(PagedList(payload, page = 1, hasMore = false))
+    }
+
+    private fun load(page: Int, replace: Boolean, userRefresh: Boolean) {
+        job?.cancel()
         job = scope.launch {
             try {
-                collectPage(page, refresh, snapshot, userRefresh)
+                fetch(page).collect { result ->
+                    // 合并基线与错误回退都取当前状态，请求期间的本地改动（删条目等）不会被覆盖
+                    val current = _state.value.dataOrNull
+                    when (result) {
+                        is PageState.Success -> {
+                            val merged = merge(if (replace) null else current?.items, result.info)
+                            totalPages = merged.totalPages
+                            onPageLoaded(page, result.info)
+                            publish(page, merged.payload, merged.hasMore)
+                            if (userRefresh) onUserRefreshFinished(true)
+                        }
+
+                        // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
+                        PageState.Empty, PageState.NoMoreData -> {
+                            if (!replace && current != null) publish(page, current.items, hasMore = false)
+                            else _state.value = PageState.Empty
+                            if (userRefresh) onUserRefreshFinished(true)
+                        }
+
+                        is PageState.Error -> {
+                            _state.value = PageState.Error(result.throwable, current)
+                            if (userRefresh) onUserRefreshFinished(false)
+                        }
+
+                        // 仓库的 Loading 不透传
+                        else -> Unit
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 // fetch 本身抛出（如未登录）
-                state.value = PageState.Error(e, snapshot)
-                if (userRefresh) toastRefreshResult(success = false)
-            }
-        }
-    }
-
-    private suspend fun collectPage(
-        page: Int,
-        refresh: Boolean,
-        snapshot: PagedList<MyListItems<I>>?,
-        userRefresh: Boolean,
-    ) {
-        fetch(page).collect { result ->
-            when (result) {
-                is PageState.Success -> {
-                    if (refresh) cached.clear()
-                    val before = cached.size
-                    // 翻页边界可能重叠，重复 key 会让 Lazy key 冲突崩溃
-                    cached.addAll(result.info.hanimeInfo.filter { new -> cached.none { key(it) == key(new) } })
-                    totalPages = result.info.maxPage
-                    onPageLoaded(result.info)
-                    publish(page, hasMore = cached.size > before)
-                    if (userRefresh) toastRefreshResult(success = true)
-                }
-
-                // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
-                PageState.Empty, PageState.NoMoreData -> {
-                    if (refresh) cached.clear()
-                    publish(page, hasMore = false)
-                    if (userRefresh) toastRefreshResult(success = true)
-                }
-
-                is PageState.Error -> {
-                    state.value = PageState.Error(result.throwable, snapshot)
-                    if (userRefresh) toastRefreshResult(success = false)
-                }
-                // 仓库的 Loading 不透传
-                else -> Unit
+                _state.value = PageState.Error(e, _state.value.dataOrNull)
+                if (userRefresh) onUserRefreshFinished(false)
             }
         }
     }
 
     // 空页不计入已加载页数
-    private fun publish(page: Int, hasMore: Boolean) {
-        state.value = PageState.Success(
+    private fun publish(page: Int, payload: P, hasMore: Boolean) {
+        _state.value = PageState.Success(
             PagedList(
-                items = toItems(),
+                items = payload,
                 page = if (hasMore) page else (page - 1).coerceAtLeast(0),
                 totalPages = totalPages,
                 hasMore = hasMore,
@@ -149,10 +142,34 @@ class PagedListLoader<I>(
         )
     }
 
-    private fun toItems() = MyListItems(
-        hanimeInfo = cached.toList(),
-        maxPage = totalPages,
-    )
+    companion object {
+        /**
+         * 列表型载荷：按 [key] 去重累积（key 为 null 的条目始终保留），[wrap] 用累积后的列表重建载荷，
+         * 以保留 csrfToken 等字段。默认"本页有新条目即还有下一页"，评论等带游标的列表用 [hasMore] 覆盖。
+         */
+        fun <P : Any, I> ofItems(
+            scope: CoroutineScope,
+            key: (I) -> Any?,
+            fetch: suspend (page: Int) -> Flow<PageState<P>>,
+            items: (P) -> List<I>,
+            wrap: (accumulated: List<I>, incoming: P) -> P,
+            totalPages: (P) -> Int,
+            onPageLoaded: (page: Int, payload: P) -> Unit = { _, _ -> },
+            onUserRefreshFinished: (Boolean) -> Unit = ::toastRefreshResult,
+            hasMore: (incoming: P, added: Boolean) -> Boolean = { _, added -> added },
+        ): PagedListLoader<P> = PagedListLoader(
+            scope = scope,
+            fetch = fetch,
+            merge = { cached, incoming ->
+                val previous = cached?.let(items).orEmpty()
+                val seen = previous.mapNotNull(key).toHashSet()
+                val added = items(incoming).filter { item -> key(item)?.let { seen.add(it) } != false }
+                Merged(wrap(previous + added, incoming), hasMore(incoming, added.isNotEmpty()), totalPages(incoming))
+            },
+            onPageLoaded = onPageLoaded,
+            onUserRefreshFinished = onUserRefreshFinished,
+        )
+    }
 }
 
 // 刷新期间内容保持可见、指示器一闪而过，没有这条提示用户无法确认刷新是否发生

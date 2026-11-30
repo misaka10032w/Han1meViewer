@@ -26,19 +26,23 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
     private val _uploadedSort = MutableStateFlow(CreatorSort.Latest)
     private val _uploadingSort = MutableStateFlow(CreatorSort.Latest)
 
-    private val uploaded = PagedListLoader(
+    private val uploaded = PagedListLoader.ofItems(
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
-    ) { page ->
-        NetworkRepo.getUploadedVideos(requireUserId(), _uploadedSort.value, page)
-    }
+        fetch = { page -> NetworkRepo.getUploadedVideos(requireUserId(), _uploadedSort.value, page) },
+        items = { it.hanimeInfo },
+        wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+        totalPages = { it.maxPage },
+    )
 
-    private val uploading = PagedListLoader(
+    private val uploading = PagedListLoader.ofItems(
         scope = viewModelScope,
         key = CreatorUploadingItem::videoCode,
-    ) { page ->
-        NetworkRepo.getUploadingVideos(requireUserId(), _uploadingSort.value, page)
-    }
+        fetch = { page -> NetworkRepo.getUploadingVideos(requireUserId(), _uploadingSort.value, page) },
+        items = { it.hanimeInfo },
+        wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+        totalPages = { it.maxPage },
+    )
 
     val uiState: StateFlow<CreatorCenterUiState> = combine(
         _selectedTab,
