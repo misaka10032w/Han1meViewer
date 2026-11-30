@@ -15,13 +15,8 @@ fun WatchHistoryRouteScreen(
     val onlineViewModel: OnlineWatchHistoryViewModel = viewModel()
     WatchHistoryTabScreen(
         localHistoriesFlow = localViewModel.loadAllWatchHistories(),
-        onlineItems = onlineViewModel.items,
         onlineState = onlineViewModel.state,
         onlineSort = onlineViewModel.selectedSort,
-        onlineLoadedPageCount = onlineViewModel.loadedPageCount,
-        onlineTotalPages = onlineViewModel.totalPages,
-        onlineIsLoadingMore = onlineViewModel.isLoadingMore,
-        onlineRefreshing = onlineViewModel::isRefreshing,
         onlineDeleteStateFlow = onlineViewModel.deleteFlow,
         onBack = onBack,
         onOpenLocalVideo = { onNavigateToVideo(it.videoCode) },

@@ -3,123 +3,61 @@ package com.yenaly.han1meviewer.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * 在线观看记录。刷新 / 加载下一页的进度都在 [state] 的 Success 字段里。
+ */
 class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(application) {
-
-    private val _state = MutableStateFlow<PageState<MyListItems<HanimeInfo>>>(PageState.Loading)
-    val state = _state.asStateFlow()
-
-    private val _items = MutableStateFlow(emptyList<HanimeInfo>())
-    val items = _items.asStateFlow()
 
     private val _selectedSort = MutableStateFlow(OnlineWatchHistorySort.Latest)
     val selectedSort = _selectedSort.asStateFlow()
 
-    private val _loadedPageCount = MutableStateFlow(0)
-    val loadedPageCount = _loadedPageCount.asStateFlow()
-
-    private val _totalPages = MutableStateFlow(1)
-    val totalPages = _totalPages.asStateFlow()
-
-    private val _isLoadingMore = MutableStateFlow(false)
-    val isLoadingMore = _isLoadingMore.asStateFlow()
-
     private val _deleteFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteFlow = _deleteFlow.asSharedFlow()
 
-    private var isRefreshing = true
-    private var isManualRefreshing = false
+    private val loader = PagedListLoader(
+        scope = viewModelScope,
+        key = HanimeInfo::videoCode,
+    ) { page ->
+        val userId = Preferences.savedUserId
+        if (userId.isBlank()) {
+            throw IllegalStateException(application.getString(R.string.not_logged_in_currently))
+        }
+        NetworkRepo.getOnlineWatchHistories(userId, _selectedSort.value, page)
+    }
 
+    val state: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
+
+    /** 换了排序时清空重载。 */
     fun refresh(sort: OnlineWatchHistorySort = _selectedSort.value) {
         val sortChanged = _selectedSort.value != sort
         _selectedSort.value = sort
-        isRefreshing = true
-        isManualRefreshing = true
-        _isLoadingMore.value = false
-        _loadedPageCount.value = 0
-        if (sortChanged) {
-            _items.value = emptyList()
-        }
-        _state.value = PageState.Loading
-        loadPage(1)
+        loader.refresh(keepCache = !sortChanged)
     }
 
-    fun loadNextPage() {
-        if (_state.value is PageState.Loading || _state.value is PageState.NoMoreData || _isLoadingMore.value) {
-            return
-        }
-        loadPage(_loadedPageCount.value + 1)
-    }
+    fun loadNextPage() = loader.loadMore()
 
-    fun goToPage(page: Int) {
-        if (_isLoadingMore.value) return
-        isRefreshing = true
-        isManualRefreshing = true
-        _isLoadingMore.value = false
-        _loadedPageCount.value = 0
-        _state.value = PageState.Loading
-        _items.value = emptyList()
-        loadPage(page)
-    }
-
-    private fun loadPage(page: Int) {
-        val userId = Preferences.savedUserId
-        if (userId.isBlank()) {
-            _state.value = PageState.Error(IllegalStateException(application.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently)))
-            _isLoadingMore.value = false
-            return
-        }
-        _isLoadingMore.value = !isRefreshing && _items.value.isNotEmpty()
-        viewModelScope.launch {
-            NetworkRepo.getOnlineWatchHistories(userId, _selectedSort.value, page).collect { pageState ->
-                _state.value = pageState
-                _items.update { previousItems ->
-                    when (pageState) {
-                        is PageState.Success -> {
-                            val incoming = pageState.info.hanimeInfo
-                            _totalPages.value = pageState.info.maxPage
-                            if (incoming.isEmpty()) {
-                                _state.value = PageState.NoMoreData
-                            } else {
-                                _loadedPageCount.value = page
-                            }
-                            val baseItems = if (isRefreshing) emptyList() else previousItems
-                            isRefreshing = false
-                            isManualRefreshing = false
-                            _isLoadingMore.value = false
-                            (baseItems + incoming).distinctBy(HanimeInfo::videoCode)
-                        }
-
-                        is PageState.Loading -> previousItems
-
-                        else -> {
-                            isManualRefreshing = false
-                            _isLoadingMore.value = false
-                            previousItems
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fun isRefreshing(): Boolean = isManualRefreshing
+    fun goToPage(page: Int) = loader.goToPage(page)
 
     fun deleteItem(item: HanimeInfo) {
-        val position = _items.value.indexOfFirst { it.videoCode == item.videoCode }
+        val position = loader.state.value.dataOrNull?.items?.hanimeInfo
+            ?.indexOfFirst { it.videoCode == item.videoCode } ?: -1
         if (position < 0) return
         viewModelScope.launch {
             NetworkRepo.deleteOnlineWatchHistory(
@@ -130,9 +68,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
                 when (state) {
                     PageState.NoMoreData, PageState.Empty -> Unit
                     is PageState.Success -> {
-                        _items.update { list ->
-                            list.toMutableList().apply { removeAt(state.info) }
-                        }
+                        loader.removeItem(item.videoCode)
                         _deleteFlow.emit(PageState.Success(true))
                     }
 

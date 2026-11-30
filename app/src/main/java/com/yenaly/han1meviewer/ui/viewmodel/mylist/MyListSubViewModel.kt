@@ -1,74 +1,47 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
 
 import android.app.Application
-import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-abstract class MyListSubViewModel(application: Application) : BaseViewModel(application) {
+/**
+ * 「我的」视频列表子页（收藏 / 稍后观看）的公共基类，子类只提供 [MyListType] 和删除逻辑。
+ */
+abstract class MyListSubViewModel(
+    application: Application,
+    private val listType: MyListType,
+) : BaseViewModel(application) {
 
-    protected val itemsStateFlow: MutableStateFlow<PageState<MyListItems<HanimeInfo>>> =
-        MutableStateFlow(PageState.Loading)
-
-    protected val itemsFlow = MutableStateFlow(emptyList<HanimeInfo>())
-
-    protected val mutableLoadedPageCount = MutableStateFlow(0)
-    val loadedPageCount = mutableLoadedPageCount.asStateFlow()
-
-    protected val mutableTotalPages = MutableStateFlow(1)
-    val totalPages = mutableTotalPages.asStateFlow()
-
-    protected val mutableIsLoadingMore = MutableStateFlow(false)
-    val isLoadingMore = mutableIsLoadingMore.asStateFlow()
-
-    protected var isRefreshing = true
-
-    protected fun loadItems(
-        listType: MyListType,
-        userId: String,
-        page: Int,
-        onSuccess: (MyListItems<HanimeInfo>) -> Unit = {},
-    ) {
-        mutableIsLoadingMore.value = !isRefreshing && itemsFlow.value.isNotEmpty()
-        viewModelScope.launch {
-            NetworkRepo.getMyListItems(userId, listType, page).collect { state ->
-                itemsStateFlow.value = state
-                itemsFlow.update { prevList ->
-                    when (state) {
-                        is PageState.Success -> {
-                            onSuccess(state.info)
-                            mutableTotalPages.value = state.info.maxPage
-                            if (state.info.hanimeInfo.isEmpty()) {
-                                itemsStateFlow.update { PageState.NoMoreData }
-                            } else {
-                                mutableLoadedPageCount.value = page
-                            }
-                            val baseList = if (isRefreshing) emptyList() else prevList
-                            isRefreshing = false
-                            mutableIsLoadingMore.value = false
-                            (baseList + state.info.hanimeInfo).distinctBy(HanimeInfo::videoCode)
-                        }
-
-                        is PageState.Loading -> prevList
-                        else -> {
-                            mutableIsLoadingMore.value = false
-                            prevList
-                        }
-                    }
-                }
-            }
-        }
+    private val loader = PagedListLoader(
+        scope = viewModelScope,
+        key = HanimeInfo::videoCode,
+        onPageLoaded = ::onPageLoaded,
+    ) { page ->
+        NetworkRepo.getMyListItems(Preferences.savedUserId, listType, page)
     }
+
+    val itemsState: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
+
+    /** 某页加载完成后的钩子，例如记录 csrfToken。 */
+    protected open fun onPageLoaded(info: MyListItems<HanimeInfo>) {}
+
+    fun refresh() = loader.refresh()
+    fun loadMore() = loader.loadMore()
+    fun goToPage(page: Int) = loader.goToPage(page)
+
+    open fun clearMyListItems() = loader.clear()
 
     protected fun <T, R> deleteItem(
         deleteCall: suspend () -> Flow<PageState<T>>,
@@ -80,21 +53,8 @@ abstract class MyListSubViewModel(application: Application) : BaseViewModel(appl
         viewModelScope.launch {
             deleteCall().collect { deleteState ->
                 emitTo.emit(mapState(deleteState))
-                itemsFlow.update { list ->
-                    if (isSuccess(deleteState)) {
-                        list.filter { it.videoCode != identifier }
-                    } else list
-                }
+                if (isSuccess(deleteState)) loader.removeItem(identifier)
             }
         }
-    }
-
-    open fun clearMyListItems() {
-        isRefreshing = true
-        mutableIsLoadingMore.value = false
-        mutableLoadedPageCount.value = 0
-        mutableTotalPages.value = 1
-        itemsFlow.value = emptyList()
-        itemsStateFlow.value = PageState.Loading
     }
 }

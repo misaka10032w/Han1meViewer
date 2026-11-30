@@ -7,21 +7,19 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 
-class FavSubViewModel(application: Application) : MyListSubViewModel(application) {
+class FavSubViewModel(application: Application) : MyListSubViewModel(application, MyListType.FAV_VIDEO) {
 
-    var favVideoPage = 1
     private var csrfToken: String? = null
 
-    val favVideoStateFlow: StateFlow<PageState<MyListItems<HanimeInfo>>> = itemsStateFlow.asStateFlow()
-    val favVideoFlow: StateFlow<List<HanimeInfo>> = itemsFlow.asStateFlow()
+    val favVideoStateFlow: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> = itemsState
 
-    fun getMyFavVideoItems(userId: String, page: Int) {
-        loadItems(MyListType.FAV_VIDEO, userId, page) { csrfToken = it.csrfToken }
+    override fun onPageLoaded(info: MyListItems<HanimeInfo>) {
+        csrfToken = info.csrfToken
     }
 
     private val _deleteMyFavVideoFlow = MutableSharedFlow<PageState<Boolean>>()
@@ -41,10 +39,5 @@ class FavSubViewModel(application: Application) : MyListSubViewModel(application
             identifier = videoCode,
             mapState = { it },
         )
-    }
-
-    override fun clearMyListItems() {
-        super.clearMyListItems()
-        favVideoPage = 1
     }
 }

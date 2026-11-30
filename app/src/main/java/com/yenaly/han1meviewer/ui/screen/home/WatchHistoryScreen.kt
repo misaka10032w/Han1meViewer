@@ -1,6 +1,5 @@
 package com.yenaly.han1meviewer.ui.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -89,17 +89,19 @@ import java.util.Locale
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.SelectableTag
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
+import com.yenaly.han1meviewer.logic.model.MyListItems
+import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
+import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
+import androidx.compose.ui.unit.Dp
 
 @Composable
 fun WatchHistoryTabScreen(
     localHistoriesFlow: Flow<List<WatchHistoryEntity>>,
-    onlineItems: StateFlow<List<HanimeInfo>>,
-    onlineState: StateFlow<PageState<*>>,
+    onlineState: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>>,
     onlineSort: StateFlow<OnlineWatchHistorySort>,
-    onlineLoadedPageCount: StateFlow<Int>,
-    onlineTotalPages: StateFlow<Int>,
-    onlineIsLoadingMore: StateFlow<Boolean>,
-    onlineRefreshing: () -> Boolean,
     onlineDeleteStateFlow: SharedFlow<PageState<Boolean>>,
     onBack: () -> Unit,
     onOpenLocalVideo: (WatchHistoryEntity) -> Unit,
@@ -114,12 +116,9 @@ fun WatchHistoryTabScreen(
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 2 })
     val localHistories by localHistoriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val currentOnlineItems by onlineItems.collectAsState()
     val currentOnlineState by onlineState.collectAsState()
     val currentOnlineSort by onlineSort.collectAsState()
-    val currentOnlineLoadedPageCount by onlineLoadedPageCount.collectAsState()
-    val currentOnlineTotalPages by onlineTotalPages.collectAsState()
-    val currentOnlineIsLoadingMore by onlineIsLoadingMore.collectAsState()
+    val currentOnlineItems = currentOnlineState.dataOrNull?.items?.hanimeInfo.orEmpty()
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteAllLocalDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -130,7 +129,7 @@ fun WatchHistoryTabScreen(
     }
 
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage == 1 && currentOnlineItems.isEmpty() && currentOnlineLoadedPageCount == 0 && currentOnlineState is PageState.Loading) {
+        if (pagerState.currentPage == 1 && currentOnlineState is PageState.Loading && currentOnlineState.dataOrNull == null) {
             onRefreshOnline(currentOnlineSort)
         }
     }
@@ -216,13 +215,8 @@ fun WatchHistoryTabScreen(
                     )
 
                     else -> OnlineWatchHistoryScreen(
-                        items = currentOnlineItems,
                         state = currentOnlineState,
                         sort = currentOnlineSort,
-                        loadedPageCount = currentOnlineLoadedPageCount,
-                        totalPages = currentOnlineTotalPages,
-                        isLoadingMore = currentOnlineIsLoadingMore,
-                        refreshing = onlineRefreshing(),
                         deleteStateFlow = onlineDeleteStateFlow,
                         onOpenVideo = onOpenOnlineVideo,
                         onDeleteVideo = onDeleteOnlineVideo,
@@ -389,13 +383,8 @@ private fun WatchHistoryScreen(
 )
 @Composable
 private fun OnlineWatchHistoryScreen(
-    items: List<HanimeInfo>,
-    state: PageState<*>,
+    state: PageState<PagedList<MyListItems<HanimeInfo>>>,
     sort: OnlineWatchHistorySort,
-    loadedPageCount: Int,
-    totalPages: Int,
-    isLoadingMore: Boolean,
-    refreshing: Boolean,
     deleteStateFlow: SharedFlow<PageState<Boolean>>,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
@@ -405,11 +394,13 @@ private fun OnlineWatchHistoryScreen(
 ) {
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
+    RefreshResultEffect(state)
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val deleteFailedText = stringResource(R.string.delete_failed)
     val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
+    val items = state.dataOrNull?.items?.hanimeInfo.orEmpty()
 
     // 在线记录嵌在 Tab 页里没有自己的 Scaffold，删除反馈走全局 Toast 而不是页面级 Snackbar
     LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
@@ -423,11 +414,7 @@ private fun OnlineWatchHistoryScreen(
         }
     }
 
-    LaunchedEffect(gridState.canLoadMore(items, state), isLoadingMore, searchPagination) {
-        if (!searchPagination && gridState.canLoadMore(items, state) && !isLoadingMore) {
-            onLoadMore()
-        }
-    }
+    gridState.LoadMoreEffect(state, enabled = !searchPagination, onLoadMore = onLoadMore)
 
     LaunchedEffect(gridState) {
         var previousIndex = 0
@@ -461,90 +448,89 @@ private fun OnlineWatchHistoryScreen(
         onDismiss = { pendingDelete = null },
     )
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = sortBarVisible) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+    CollapsingHeaderBox(
+        headerVisible = sortBarVisible,
+        modifier = Modifier.fillMaxSize(),
+        header = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SelectableTag(
+                        text = stringResource(R.string.sort_by_newest),
+                        selected = sort == OnlineWatchHistorySort.Latest,
+                        onClick = { onRefresh(OnlineWatchHistorySort.Latest) },
+                    )
+                    SelectableTag(
+                        text = stringResource(R.string.popular),
+                        selected = sort == OnlineWatchHistorySort.Popular,
+                        onClick = { onRefresh(OnlineWatchHistorySort.Popular) },
+                    )
+                    SelectableTag(
+                        text = stringResource(R.string.sort_by_oldest),
+                        selected = sort == OnlineWatchHistorySort.Oldest,
+                        onClick = { onRefresh(OnlineWatchHistorySort.Oldest) },
+                    )
+                }
+        },
+    ) { contentPaddingTop ->
+            HanimePullToRefreshBox(
+                isRefreshing = state.isPullRefreshing,
+                state = refreshState,
+                onRefresh = { onRefresh(sort) },
+                modifier = Modifier.fillMaxSize(),
+                indicatorTopPadding = contentPaddingTop,
             ) {
-                SelectableTag(
-                    text = stringResource(R.string.sort_by_newest),
-                    selected = sort == OnlineWatchHistorySort.Latest,
-                    onClick = { onRefresh(OnlineWatchHistorySort.Latest) },
-                )
-                SelectableTag(
-                    text = stringResource(R.string.popular),
-                    selected = sort == OnlineWatchHistorySort.Popular,
-                    onClick = { onRefresh(OnlineWatchHistorySort.Popular) },
-                )
-                SelectableTag(
-                    text = stringResource(R.string.sort_by_oldest),
-                    selected = sort == OnlineWatchHistorySort.Oldest,
-                    onClick = { onRefresh(OnlineWatchHistorySort.Oldest) },
-                )
-            }
-        }
-
-        HanimePullToRefreshBox(
-            isRefreshing = refreshing,
-            state = refreshState,
-            onRefresh = { onRefresh(sort) },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            PageContent(
-                isLoading = state is PageState.Loading && items.isEmpty(),
-                isError = state is PageState.Error,
-                isEmpty = state is PageState.NoMoreData && items.isEmpty(),
-                onRetry = { onRefresh(sort) },
-                error = {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ErrorContent(
-                            title = stringResource(R.string.load_failed_retry),
-                            onRetry = { onRefresh(sort) },
-                        )
-                    }
-                },
-                empty = {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyContent(
-                            hint = stringResource(R.string.watch_history_empty_title),
-                            subHint = stringResource(R.string.watch_history_empty_description),
-                        )
-                    }
-                },
-            ) {
-                OnlineWatchHistoryGrid(
-                    items = items,
-                    gridState = gridState,
-                    loadedPageCount = loadedPageCount,
+                PageContent(
                     state = state,
-                    isLoadingMore = isLoadingMore,
-                    onRetry = onLoadMore,
-                    onOpenVideo = onOpenVideo,
-                    onDeleteVideo = { pendingDelete = it },
-                    totalPages = totalPages,
-                    onGoToPage = onGoToPage,
-                )
+                    onRetry = { onRefresh(sort) },
+                    isEmpty = { it.items.hanimeInfo.isEmpty() },
+                    error = {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            ErrorContent(
+                                title = stringResource(R.string.load_failed_retry),
+                                onRetry = { onRefresh(sort) },
+                            )
+                        }
+                    },
+                    empty = {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            EmptyContent(
+                                hint = stringResource(R.string.watch_history_empty_title),
+                                subHint = stringResource(R.string.watch_history_empty_description),
+                            )
+                        }
+                    },
+                ) {
+                    OnlineWatchHistoryGrid(
+                        state = state,
+                        gridState = gridState,
+                        onRetry = onLoadMore,
+                        onOpenVideo = onOpenVideo,
+                        onDeleteVideo = { pendingDelete = it },
+                        onGoToPage = onGoToPage,
+                        contentPaddingTop = contentPaddingTop,
+                    )
+                }
             }
-        }
     }
 }
 
 @Composable
 private fun OnlineWatchHistoryGrid(
-    items: List<HanimeInfo>,
+    state: PageState<PagedList<MyListItems<HanimeInfo>>>,
     gridState: LazyGridState,
-    loadedPageCount: Int,
-    state: PageState<*>,
-    isLoadingMore: Boolean,
     onRetry: () -> Unit,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
-    totalPages: Int,
     onGoToPage: (Int) -> Unit,
+    // 顶部排序条让位，见 CollapsingHeaderBox
+    contentPaddingTop: Dp = 0.dp,
 ) {
+    val paged = state.dataOrNull ?: return
+    val items = paged.items.hanimeInfo
     val videoColumns = rememberVideoGridColumns()
     val scope = rememberCoroutineScope()
     val searchPagination = Preferences.searchPagination
@@ -552,7 +538,10 @@ private fun OnlineWatchHistoryGrid(
         columns = GridCells.Fixed(videoColumns),
         state = gridState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(SpacingNormal),
+        contentPadding = PaddingValues(
+            start = SpacingNormal, end = SpacingNormal,
+            top = SpacingNormal + contentPaddingTop, bottom = SpacingNormal,
+        ),
         horizontalArrangement = Arrangement.spacedBy(SpacingNormal),
         verticalArrangement = Arrangement.spacedBy(SpacingNormal),
     ) {
@@ -575,8 +564,8 @@ private fun OnlineWatchHistoryGrid(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 if (searchPagination) {
                     PaginationPager(
-                        currentPage = loadedPageCount.coerceAtLeast(1),
-                        totalPages = totalPages,
+                        currentPage = paged.page.coerceAtLeast(1),
+                        totalPages = paged.totalPages,
                         onPageSelected = { page ->
                             onGoToPage(page)
                             scope.launch { gridState.scrollToItem(0) }
@@ -586,26 +575,12 @@ private fun OnlineWatchHistoryGrid(
                 } else {
                     LoadMoreFooter(
                         state = state,
-                        loadedPage = loadedPageCount,
-                        isLoadingMore = isLoadingMore,
                         onRetry = onRetry,
                     )
                 }
             }
         }
     }
-}
-
-private fun LazyGridState.canLoadMore(
-    items: List<HanimeInfo>,
-    state: PageState<*>,
-): Boolean {
-    if (items.isEmpty()) return false
-    if (state is PageState.Loading || state is PageState.NoMoreData || state is PageState.Error) {
-        return false
-    }
-    val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false
-    return lastVisible >= layoutInfo.totalItemsCount - 4
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -4,37 +4,25 @@ import com.yenaly.han1meviewer.logic.model.CreatorSort
 import com.yenaly.han1meviewer.logic.model.CreatorTab
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
 
 /**
- * 创作者中心页面 UI 状态。
+ * 创作者中心页面 UI 状态。两个 tab 的数据、页码、刷新 / 加载更多进度都在各自的分页状态里。
  *
  * @param selectedTab 当前选中的 Tab
- * @param uploadedItems 已上传视频列表
- * @param uploadingItems 审核中视频列表
- * @param uploadedState 已上传 Tab 加载状态
- * @param uploadingState 审核中 Tab 加载状态
+ * @param uploadedState 已上传 Tab 的分页状态
+ * @param uploadingState 审核中 Tab 的分页状态
  * @param uploadedSort 已上传排序方式
  * @param uploadingSort 审核中排序方式
- * @param uploadedPage 已上传已加载页数
- * @param uploadingPage 审核中已加载页数
- * @param uploadedLoadingMore 是否正在加载更多已上传
- * @param uploadingLoadingMore 是否正在加载更多审核中
  */
 data class CreatorCenterUiState(
     val selectedTab: CreatorTab = CreatorTab.Uploaded,
-    val uploadedItems: List<HanimeInfo> = emptyList(),
-    val uploadingItems: List<CreatorUploadingItem> = emptyList(),
-    val uploadedState: PageState<*> = PageState.Loading,
-    val uploadingState: PageState<*> = PageState.Loading,
+    val uploadedState: PageState<PagedList<MyListItems<HanimeInfo>>> = PageState.Loading,
+    val uploadingState: PageState<PagedList<MyListItems<CreatorUploadingItem>>> = PageState.Loading,
     val uploadedSort: CreatorSort = CreatorSort.Latest,
     val uploadingSort: CreatorSort = CreatorSort.Latest,
-    val uploadedPage: Int = 0,
-    val uploadingPage: Int = 0,
-    val uploadedTotalPages: Int = 1,
-    val uploadingTotalPages: Int = 1,
-    val uploadedLoadingMore: Boolean = false,
-    val uploadingLoadingMore: Boolean = false,
 )
 
 /**

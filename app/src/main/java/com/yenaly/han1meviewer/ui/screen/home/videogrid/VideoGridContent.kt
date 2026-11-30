@@ -14,6 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.MyListItems
+import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PaginationPager
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
@@ -25,24 +29,27 @@ import kotlinx.coroutines.launch
 /**
  * 视频网格 Content 层。纯 UI，不持有 ViewModel。
  *
- * 接收 [VideoGridUiState] 和单个回调集合，负责网格渲染和 LoadMoreFooter。
+ * 直接消费分页页状态，负责网格渲染和 LoadMoreFooter。
  *
- * @param uiState 页面 UI 状态
+ * @param state 分页页状态
  * @param gridState LazyGrid 滚动状态
  * @param onOpenVideo 打开视频详情回调
  * @param onDeleteItem 删除视频项回调
  * @param onGoToPage 跳转到指定页回调
+ * @param onLoadMore 加载下一页回调（页脚重试也走这里）
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoGridContent(
-    uiState: VideoGridUiState,
+    state: PageState<PagedList<MyListItems<HanimeInfo>>>,
     gridState: LazyGridState,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteItem: (HanimeInfo) -> Unit,
     onGoToPage: (Int) -> Unit,
+    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val paged = state.dataOrNull ?: return
     val videoColumns = rememberVideoGridColumns()
     val scope = rememberCoroutineScope()
     val searchPagination = Preferences.searchPagination
@@ -54,7 +61,7 @@ fun VideoGridContent(
         horizontalArrangement = Arrangement.spacedBy(SpacingNormal),
         verticalArrangement = Arrangement.spacedBy(SpacingNormal)
     ) {
-        items(uiState.items, key = { it.videoCode }) { item ->
+        items(paged.items.hanimeInfo, key = { it.videoCode }) { item ->
             VideoCardItem(
                 videoItem = item,
                 isHorizontalCard = true,
@@ -62,12 +69,12 @@ fun VideoGridContent(
                 onLongClickVideosItem = { _, _ -> onDeleteItem(item) },
             )
         }
-        if (uiState.items.isNotEmpty()) {
+        if (paged.items.hanimeInfo.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 if (searchPagination) {
                     PaginationPager(
-                        currentPage = uiState.loadedPageCount.coerceAtLeast(1),
-                        totalPages = uiState.totalPages,
+                        currentPage = paged.page.coerceAtLeast(1),
+                        totalPages = paged.totalPages,
                         onPageSelected = { page ->
                             onGoToPage(page)
                             scope.launch { gridState.scrollToItem(0) }
@@ -76,9 +83,8 @@ fun VideoGridContent(
                     )
                 } else {
                     LoadMoreFooter(
-                        state = uiState.state,
-                        loadedPage = uiState.loadedPageCount,
-                        isLoadingMore = uiState.isLoadingMore
+                        state = state,
+                        onRetry = onLoadMore,
                     )
                 }
             }

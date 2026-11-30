@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +69,11 @@ import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
 import kotlinx.coroutines.launch
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isLoadingNextPage
+import com.yenaly.han1meviewer.logic.model.MyListItems
+import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 
 /**
  * 播放列表详情底部弹窗。
@@ -92,7 +98,7 @@ fun PlaylistBottomSheet(
     context: Context,
 ) {
     val playlistState by vm.playlistStateFlow.collectAsState()
-    val playlist by vm.playlistFlow.collectAsState()
+    val playlist = playlistState.dataOrNull?.items?.hanimeInfo.orEmpty()
     val unknownError = stringResource(R.string.unknown_error)
     val modifyFailed = stringResource(R.string.modify_failed)
     val deleteSuccess = stringResource(R.string.delete_success)
@@ -122,7 +128,7 @@ fun PlaylistBottomSheet(
     LaunchedEffect(currentCode) {
         if (currentCode.isNotEmpty()) {
             if (playlist.isEmpty()) {
-                vm.getPlaylistItems(1, currentCode, true)
+                vm.refreshPlaylistItems(currentCode)
             }
         } else {
             GlobalToasts.show(unknownError, level = GlobalToasts.ToastLevel.ERROR)
@@ -182,12 +188,12 @@ fun PlaylistBottomSheet(
                         sheetState.hide()
                         onDismiss()
                         GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                        vm.loadMyPlayList()
+                        vm.refreshMyPlayList()
                         return@collect
                     }
                     GlobalToasts.show(modifySuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    vm.getPlaylistItems(1, currentCode, true)
-                    vm.loadMyPlayList()
+                    vm.refreshPlaylistItems(currentCode)
+                    vm.refreshMyPlayList()
                 }
             }
         }
@@ -201,7 +207,7 @@ fun PlaylistBottomSheet(
                 is PageState.Loading -> {}
                 is PageState.Success -> {
                     GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    vm.loadMyPlayList()
+                    vm.refreshMyPlayList()
                 }
             }
         }
@@ -217,7 +223,7 @@ private fun PlaylistSheetContent(
     onDismiss: () -> Unit,
     playListTitle: String,
     playlistDesc: kotlinx.coroutines.flow.StateFlow<String?>,
-    playlistState: PageState<*>,
+    playlistState: PageState<PagedList<MyListItems<HanimeInfo>>>,
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,
     vm: MyPlayListViewModelV2,
@@ -227,7 +233,6 @@ private fun PlaylistSheetContent(
     var showDeleteItemConfirm by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
     var showEditPlaylistDialog by remember { mutableStateOf(false) }
     val desc by playlistDesc.collectAsState()
-    val totalPages by vm.playlistTotalPages.collectAsState()
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
 
@@ -341,65 +346,37 @@ private fun PlaylistSheetContent(
                     }
                 }
 
-                item(span = { GridItemSpan(columns) }) {
-                    if (playlistState is PageState.Loading && vm.currentPage > 1 && !searchPagination) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
+                val paged = playlistState.dataOrNull
+                if (paged != null && paged.hasMore || playlistState.isLoadingNextPage) {
+                    item(span = { GridItemSpan(columns) }) {
+                        if (!searchPagination) {
+                            LoadMoreFooter(
+                                state = playlistState,
+                                onRetry = { vm.loadMorePlaylistItems(listCode) },
+                            )
                         }
                     }
                 }
 
                 if (playlist.isNotEmpty()) {
-                    item(span = { GridItemSpan(columns) }) {
-                        if (searchPagination) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (searchPagination && paged != null) {
                             PaginationPager(
-                                currentPage = vm.currentPage.coerceAtLeast(1),
-                                totalPages = totalPages,
+                                currentPage = paged.page.coerceAtLeast(1),
+                                totalPages = paged.totalPages,
                                 onPageSelected = { page ->
                                     vm.goToPlaylistPage(page, listCode)
                                     scope.launch { gridState.scrollToItem(0) }
                                 },
                                 modifier = Modifier.padding(vertical = 4.dp),
                             )
-                        } else if (playlistState is PageState.NoMoreData) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    stringResource(
-                                        R.string.load_complete_with_pages,
-                                        vm.currentPage - 1
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            LaunchedEffect(gridState, playlistState, searchPagination) {
-                snapshotFlow { gridState.layoutInfo }.collect { layoutInfo ->
-                    val totalItems = layoutInfo.totalItemsCount
-                    val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    if (!searchPagination &&
-                        lastVisibleItem >= totalItems - 3 &&
-                        playlistState !is PageState.Loading &&
-                        playlistState !is PageState.NoMoreData &&
-                        !vm.isLoadingMore
-                    ) {
-                        vm.currentPage++
-                        vm.getPlaylistItems(vm.currentPage, listCode)
-                    }
-                }
+            gridState.LoadMoreEffect(playlistState, enabled = !searchPagination) {
+                vm.loadMorePlaylistItems(listCode)
             }
 
             showDeleteItemConfirm?.let { (itemId, title, index) ->

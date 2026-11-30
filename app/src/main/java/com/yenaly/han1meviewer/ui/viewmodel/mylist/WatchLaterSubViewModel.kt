@@ -1,28 +1,20 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
 
 import android.app.Application
-import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 
-class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(application) {
+class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(application, MyListType.WATCH_LATER) {
 
-    var watchLaterPage = 1
-
-    val watchLaterStateFlow: StateFlow<PageState<MyListItems<HanimeInfo>>> = itemsStateFlow.asStateFlow()
-    val watchLaterFlow: StateFlow<List<HanimeInfo>> = itemsFlow.asStateFlow()
-
-    fun getMyWatchLaterItems(page: Int) {
-        loadItems(MyListType.WATCH_LATER, Preferences.savedUserId, page)
-    }
+    val watchLaterStateFlow: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> = itemsState
 
     private val _deleteMyWatchLaterFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteMyWatchLaterFlow = _deleteMyWatchLaterFlow.asSharedFlow()
@@ -48,10 +40,5 @@ class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(appl
                 }
             },
         )
-    }
-
-    override fun clearMyListItems() {
-        super.clearMyListItems()
-        watchLaterPage = 1
     }
 }

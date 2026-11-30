@@ -3,10 +3,10 @@ package com.yenaly.han1meviewer.ui.navigation.main
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.screen.home.VideoGridScreen
 import com.yenaly.han1meviewer.ui.viewmodel.MyListViewModel
+import androidx.compose.runtime.getValue
 
 @Composable
 fun FavVideoRouteScreen(
@@ -15,43 +15,20 @@ fun FavVideoRouteScreen(
 ) {
     val viewModel: MyListViewModel = viewModel()
     val fav = viewModel.fav
-    val items = fav.favVideoFlow.collectAsStateWithLifecycle().value
-    val state = fav.favVideoStateFlow.collectAsStateWithLifecycle().value
-    val loadedPageCount = fav.loadedPageCount.collectAsStateWithLifecycle().value
-    val totalPages = fav.totalPages.collectAsStateWithLifecycle().value
-    val isLoadingMore = fav.isLoadingMore.collectAsStateWithLifecycle().value
+    val state by fav.favVideoStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(
-        items = items,
         state = state,
         deleteStateFlow = fav.deleteMyFavVideoFlow,
-        loadedPageCount = loadedPageCount,
-        totalPages = totalPages,
-        isLoadingMore = isLoadingMore,
         titleRes = R.string.fav_video,
         helpMessageRes = R.string.long_press_to_cancel_fav,
         deleteTitleRes = R.string.delete_fav,
         onBack = onBack,
         onOpenVideo = { onNavigateToVideo(it.videoCode) },
-        onDeleteItem = { item ->
-            fav.deleteMyFavVideo(item.videoCode)
-        },
-        onRefresh = {
-            fav.favVideoPage = 1
-            fav.clearMyListItems()
-            fav.getMyFavVideoItems(Preferences.savedUserId, 1)
-            fav.favVideoPage = 2
-        },
-        onLoadMore = {
-            val page = fav.favVideoPage
-            fav.getMyFavVideoItems(Preferences.savedUserId, page)
-            fav.favVideoPage = page + 1
-        },
-        onGoToPage = { page ->
-            fav.clearMyListItems()
-            fav.getMyFavVideoItems(Preferences.savedUserId, page)
-            fav.favVideoPage = page + 1
-        },
+        onDeleteItem = { item -> fav.deleteMyFavVideo(item.videoCode) },
+        onRefresh = fav::refresh,
+        onLoadMore = fav::loadMore,
+        onGoToPage = fav::goToPage,
     )
 }
 
@@ -62,42 +39,19 @@ fun WatchLaterRouteScreen(
 ) {
     val viewModel: MyListViewModel = viewModel()
     val wl = viewModel.watchLater
-    val items = wl.watchLaterFlow.collectAsStateWithLifecycle().value
-    val state = wl.watchLaterStateFlow.collectAsStateWithLifecycle().value
-    val loadedPageCount = wl.loadedPageCount.collectAsStateWithLifecycle().value
-    val totalPages = wl.totalPages.collectAsStateWithLifecycle().value
-    val isLoadingMore = wl.isLoadingMore.collectAsStateWithLifecycle().value
+    val state by wl.watchLaterStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(
-        items = items,
         state = state,
         deleteStateFlow = wl.deleteMyWatchLaterFlow,
-        loadedPageCount = loadedPageCount,
-        totalPages = totalPages,
-        isLoadingMore = isLoadingMore,
         titleRes = R.string.watch_later,
         helpMessageRes = R.string.long_press_to_cancel_watch_later,
         deleteTitleRes = R.string.delete_watch_later,
         onBack = onBack,
         onOpenVideo = { onNavigateToVideo(it.videoCode) },
-        onDeleteItem = { item ->
-            wl.deleteMyWatchLater(item.videoCode)
-        },
-        onRefresh = {
-            wl.watchLaterPage = 1
-            wl.clearMyListItems()
-            wl.getMyWatchLaterItems(1)
-            wl.watchLaterPage = 2
-        },
-        onLoadMore = {
-            val page = wl.watchLaterPage
-            wl.getMyWatchLaterItems(page)
-            wl.watchLaterPage = page + 1
-        },
-        onGoToPage = { page ->
-            wl.clearMyListItems()
-            wl.getMyWatchLaterItems(page)
-            wl.watchLaterPage = page + 1
-        },
+        onDeleteItem = { item -> wl.deleteMyWatchLater(item.videoCode) },
+        onRefresh = wl::refresh,
+        onLoadMore = wl::loadMore,
+        onGoToPage = wl::goToPage,
     )
 }

@@ -9,32 +9,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.model.SubscriptionItem
-import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.PageContent
+import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionContent
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionEvent
-import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionUiState
 import com.yenaly.han1meviewer.ui.viewmodel.MySubscriptionsViewModel
-import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 
 /**
  * 订阅页面 Screen 层。
  *
- * 持有 [MySubscriptionsViewModel]，管理缓存、下拉刷新、加载更多等状态编排。
- * 渲染委托给 [SubscriptionContent]。
+ * 只负责从 [MySubscriptionsViewModel] 取分页状态、转发事件；渲染委托给 [SubscriptionContent]。
  *
  * @param navigateBack 返回回调
  * @param viewModel 订阅 ViewModel
@@ -54,49 +50,14 @@ fun SubscriptionScreen(
     onLongClickVideosItem: (String, String) -> Unit,
 ) {
     val state by viewModel.subscriptionsState.collectAsStateWithLifecycle()
-    val loadedPage by viewModel.loadedPage.collectAsStateWithLifecycle()
-    val cachedArtists = rememberSaveable { mutableStateOf<List<SubscriptionItem>>(emptyList()) }
-    val cachedVideos = rememberSaveable { mutableStateOf<List<SubscriptionVideosItem>>(emptyList()) }
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
     val gridState = rememberLazyGridState()
-
     val refreshState = rememberPullToRefreshState()
-    var isRefreshing by rememberSaveable { mutableStateOf(false) }
+    RefreshResultEffect(state)
 
-    val canLoadMore = viewModel.canLoadMore()
-
-    val maxPage = (state as? PageState.Success)?.info?.maxPage ?: 1
-
-    val showCached = state is PageState.Loading && cachedArtists.value.isNotEmpty() ||
-            state is PageState.Error && cachedArtists.value.isNotEmpty()
-
-    LaunchedEffect(state) {
-        when (val s = state) {
-            is PageState.Success -> {
-                cachedArtists.value = s.info.subscriptions.toList()
-                cachedVideos.value = s.info.subscriptionsVideos.toList()
-            }
-            is PageState.Loading -> {
-                if (cachedArtists.value.isEmpty()) viewModel.loadMySubscriptions()
-            }
-            else -> Unit
-        }
-        if (state !is PageState.Loading) {
-            isRefreshing = false
-        }
+    LaunchedEffect(Unit) {
+        if (state is PageState.Loading && state.dataOrNull == null) viewModel.refresh()
     }
-
-    val uiState = SubscriptionUiState(
-        artists = cachedArtists.value,
-        videos = cachedVideos.value,
-        isRefreshing = isRefreshing,
-        canLoadMore = canLoadMore,
-        isLoadingMore = viewModel.isLoadingMore,
-        currentPage = loadedPage,
-        maxPage = maxPage,
-        error = (state as? PageState.Error)?.throwable,
-        showCached = showCached,
-    )
 
     val handleEvent: (SubscriptionEvent) -> Unit = { event ->
         when (event) {
@@ -105,11 +66,8 @@ fun SubscriptionScreen(
             is SubscriptionEvent.OnLongClickArtist -> onLongClickArtist(event.artistName)
             is SubscriptionEvent.OnClickVideo -> onClickVideosItem(event.videoCode)
             is SubscriptionEvent.OnLongClickVideo -> onLongClickVideosItem(event.videoCode, event.title)
-            SubscriptionEvent.OnRefresh -> {
-                isRefreshing = true
-                viewModel.loadMySubscriptions(forceReload = true)
-            }
-            SubscriptionEvent.OnLoadMore -> viewModel.loadMySubscriptions()
+            SubscriptionEvent.OnRefresh -> viewModel.refresh()
+            SubscriptionEvent.OnLoadMore -> viewModel.loadMore()
             is SubscriptionEvent.OnGoToPage -> viewModel.goToPage(event.page)
         }
     }
@@ -126,20 +84,15 @@ fun SubscriptionScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
             state = refreshState,
-            isRefreshing = isRefreshing,
+            isRefreshing = state.isPullRefreshing,
             onRefresh = { handleEvent(SubscriptionEvent.OnRefresh) },
         ) {
-            // 有缓存时保持内容可见，加载 / 错误态只在没有任何缓存时占满屏
-            val hasCache = cachedArtists.value.isNotEmpty() && cachedVideos.value.isNotEmpty()
             PageContent(
-                isLoading = state is PageState.Loading && !hasCache,
-                isError = state is PageState.Error && !hasCache,
-                isEmpty = false,
-                errorMessage = (state as? PageState.Error)?.throwable?.message.orEmpty(),
+                state = state,
                 onRetry = { handleEvent(SubscriptionEvent.OnRefresh) },
             ) {
                 SubscriptionContent(
-                    uiState = uiState,
+                    state = state,
                     onEvent = handleEvent,
                     gridState = gridState,
                 )

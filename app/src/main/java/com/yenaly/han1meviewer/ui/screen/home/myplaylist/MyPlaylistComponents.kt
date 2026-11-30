@@ -36,7 +36,7 @@ import com.yenaly.han1meviewer.ui.screen.RetryableImage
  * 以卡片形式展示播放列表封面、标题和视频数量，支持点击交互。
  *
  * @param playlist 播放列表数据
- * @param modifier 修饰符
+ * @param modifier 修饰符；宽度跟随网格单元格，高度由调用方指定
  * @param onClick 点击回调，为 null 时不可点击
  */
 @Composable
@@ -47,7 +47,6 @@ fun PlaylistItem(
 ) {
     Card(
         modifier = modifier
-            .width(180.dp)
             .clickable(enabled = onClick != null) { onClick?.invoke() },
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -100,7 +99,7 @@ private fun PlaylistItemPreview() {
     ComponentPreview {
         PlaylistItem(
             playlist = fakePlaylists.first(),
-            modifier = Modifier.height(140.dp),
+            modifier = Modifier.width(180.dp).height(140.dp),
         )
     }
 }

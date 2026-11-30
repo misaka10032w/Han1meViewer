@@ -15,7 +15,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -35,6 +34,9 @@ import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
+import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 
 /**
  * 播放列表页面 Screen 层。
@@ -58,8 +60,8 @@ fun PlaylistScreen(
     val state by viewModel.myPlaylistsFlow.collectAsState()
     val uiState by viewModel.mainUiState.collectAsState()
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
-    var isRefreshing by remember { mutableStateOf(false) }
     val refreshState = rememberPullToRefreshState()
+    RefreshResultEffect(state)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var temporarilyHideSheetForNavigation by rememberSaveable { mutableStateOf(false) }
@@ -68,11 +70,7 @@ fun PlaylistScreen(
     val addSuccess = stringResource(R.string.add_success)
 
     LaunchedEffect(Unit) {
-        viewModel.refreshCompleted.collect { isRefreshing = false }
-    }
-
-    LaunchedEffect(Unit) {
-        if (uiState.playlists.isEmpty()) viewModel.loadMyPlayList()
+        if (state is PageState.Loading && state.dataOrNull == null) viewModel.refreshMyPlayList()
     }
 
     DisposableEffect(lifecycleOwner, uiState.showSheet) {
@@ -93,7 +91,7 @@ fun PlaylistScreen(
                 is PageState.Loading -> Unit
                 is PageState.Success -> {
                     GlobalToasts.show(addSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    viewModel.loadMyPlayList()
+                    viewModel.refreshMyPlayList()
                 }
             }
         }
@@ -102,11 +100,8 @@ fun PlaylistScreen(
     val handleEvent: (PlaylistEvent) -> Unit = { event ->
         when (event) {
             PlaylistEvent.OnBack -> navigateBack()
-            PlaylistEvent.OnRefresh -> {
-                isRefreshing = true
-                viewModel.loadMyPlayList(forceReload = true)
-            }
-            PlaylistEvent.OnLoadMore -> viewModel.loadMyPlayList(viewModel.playlistPage + 1)
+            PlaylistEvent.OnRefresh -> viewModel.refreshMyPlayList()
+            PlaylistEvent.OnLoadMore -> viewModel.loadMoreMyPlayList()
             is PlaylistEvent.OnGoToPage -> viewModel.goToPlaylistListPage(event.page)
             is PlaylistEvent.OnPlaylistClick -> {
                 viewModel.setShowSheet(true)
@@ -115,8 +110,7 @@ fun PlaylistScreen(
             PlaylistEvent.OnDismissSheet -> {
                 temporarilyHideSheetForNavigation = false
                 viewModel.setShowSheet(false)
-                viewModel.currentPage = 1
-                viewModel.clearCurrentList()
+                viewModel.clearPlaylistItems()
             }
             is PlaylistEvent.OnCreatePlaylist -> viewModel.createPlaylist(event.title, event.desc)
         }
@@ -142,11 +136,11 @@ fun PlaylistScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
             state = refreshState,
-            isRefreshing = isRefreshing,
+            isRefreshing = state.isPullRefreshing,
             onRefresh = { handleEvent(PlaylistEvent.OnRefresh) },
         ) {
             // 加载 / 错误 / 空态由 PlaylistContent 内部的 PageContent 统一处理
-            PlaylistContent(uiState = uiState, onEvent = handleEvent, rawState = state)
+            PlaylistContent(state = state, onEvent = handleEvent)
 
             if (uiState.showSheet && !temporarilyHideSheetForNavigation) {
                 PlaylistBottomSheet(

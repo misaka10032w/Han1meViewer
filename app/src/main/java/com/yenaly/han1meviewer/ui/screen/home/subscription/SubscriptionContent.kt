@@ -29,14 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -49,40 +45,44 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.model.MySubscriptions
 import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.component.ArtistItem
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PaginationPager
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
+import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.preview.fakeArtists
 import com.yenaly.han1meviewer.ui.preview.fakeVideos
 import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.ArtistIconSize
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
  * 订阅页面 Content 层。纯 UI，不持有 ViewModel。
  *
- * 接收 [SubscriptionUiState] + [SubscriptionEvent] 回调，
- * 负责顶部作者横向列表、视频网格、加载更多触发等 UI 渲染。
+ * 直接消费分页页状态：数据、页码、刷新 / 加载更多进行中都在 [state] 里。
  *
- * @param uiState 页面 UI 状态
+ * @param state 分页页状态
  * @param onEvent 用户事件回调
  * @param gridState LazyGrid 滚动状态（UI 框架层）
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SubscriptionContent(
-    uiState: SubscriptionUiState,
+    state: PageState<PagedList<MySubscriptions>>,
     onEvent: (SubscriptionEvent) -> Unit,
     gridState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
+    val paged = state.dataOrNull ?: return
+    val artists = paged.items.subscriptions
+    val videos = paged.items.subscriptionsVideos
     val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val screenWidthPx = windowInfo.containerSize.width
@@ -93,27 +93,9 @@ fun SubscriptionContent(
         3,
         ((screenWidthDp + SpacingNormal) / (ArtistIconSize + SpacingNormal)).toInt()
     )
-    var currentPage by remember { mutableIntStateOf(1) }
-    val pageSize = 60
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
-
-    LaunchedEffect(gridState, uiState.videos.size, searchPagination) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo }
-            .map { it.lastOrNull()?.index }
-            .distinctUntilChanged()
-            .collect { lastVisibleIndex ->
-                if (!searchPagination &&
-                    lastVisibleIndex != null &&
-                    lastVisibleIndex >= uiState.videos.size - 4 &&
-                    uiState.videos.size >= currentPage * pageSize &&
-                    uiState.canLoadMore
-                ) {
-                    currentPage += 1
-                    onEvent(SubscriptionEvent.OnLoadMore)
-                }
-            }
-    }
+    gridState.LoadMoreEffect(state, enabled = !searchPagination) { onEvent(SubscriptionEvent.OnLoadMore) }
 
     Box(
         modifier = modifier.fillMaxSize()
@@ -128,7 +110,7 @@ fun SubscriptionContent(
         ) {
             item(span = { GridItemSpan(videoColumns) }) {
                 AnimatedContent(
-                    targetState = uiState.artists,
+                    targetState = artists,
                     label = "artist-animation",
                     transitionSpec = {
                         fadeIn(tween(300)) togetherWith fadeOut(tween(200))
@@ -159,7 +141,7 @@ fun SubscriptionContent(
             }
 
             items(
-                items = uiState.videos,
+                items = videos,
                 key = { it.videoCode }
             ) { video ->
                 Box(
@@ -176,12 +158,12 @@ fun SubscriptionContent(
                     )
                 }
             }
-            if (uiState.videos.isNotEmpty()) {
+            if (videos.isNotEmpty()) {
                 item(span = { GridItemSpan(videoColumns) }) {
                     if (searchPagination) {
                         PaginationPager(
-                            currentPage = uiState.currentPage,
-                            totalPages = uiState.maxPage,
+                            currentPage = paged.page.coerceAtLeast(1),
+                            totalPages = paged.totalPages,
                             onPageSelected = { page ->
                                 onEvent(SubscriptionEvent.OnGoToPage(page))
                                 scope.launch { gridState.scrollToItem(0) }
@@ -190,9 +172,7 @@ fun SubscriptionContent(
                         )
                     } else {
                         LoadMoreFooter(
-                            state = if (uiState.canLoadMore) PageState.Success(Unit) else PageState.NoMoreData,
-                            isLoadingMore = uiState.isLoadingMore,
-                            loadedPage = currentPage,
+                            state = state,
                             onRetry = { onEvent(SubscriptionEvent.OnLoadMore) },
                         )
                     }
@@ -306,9 +286,8 @@ private fun ArtistListSection(
 private fun PreviewSubscriptionContent() {
     MaterialTheme {
         SubscriptionContent(
-            uiState = SubscriptionUiState(
-                artists = fakeArtists,
-                videos = fakeVideos,
+            state = PageState.Success(
+                PagedList(MySubscriptions(fakeArtists, fakeVideos, maxPage = 1), page = 1, hasMore = false)
             ),
             onEvent = {},
             gridState = LazyGridState(),

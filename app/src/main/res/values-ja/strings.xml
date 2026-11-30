@@ -715,6 +715,8 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="install">インストール</string>
     <string name="empty_content">ここには何もありません</string>
     <string name="load_failed_retry">読み込み失敗、再試行してください</string>
+    <string name="refresh_success">更新に成功しました</string>
+    <string name="refresh_failed">更新に失敗しました</string>
     <string name="video_count">%d本の動画</string>
     <string name="load_complete_with_pages">読み込み完了、全%dページ</string>
     <string name="mpv_advanced_settings">MPV 再生エンジン設定</string>

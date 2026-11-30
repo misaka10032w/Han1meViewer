@@ -59,6 +59,8 @@ fun PageContent(
 /**
  * [PageState] 版本：手里有数据（含 [PageState.Error.cachedInfo]）就直接把数据交给 [content]；
  * 首次加载、无缓存的错误、[PageState.Empty] / [PageState.NoMoreData] 走默认三态。
+ *
+ * @param isEmpty 数据为空的判定（如分页列表一条都没有），命中时显示空态
  */
 @Composable
 fun <T> PageContent(
@@ -67,6 +69,7 @@ fun <T> PageContent(
     loadingMessage: String = rememberRandomLoadingHint(),
     emptyHint: String = "",
     onRetry: () -> Unit = {},
+    isEmpty: (T) -> Boolean = { false },
     loading: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             LoadingContent(message = loadingMessage)
@@ -87,6 +90,7 @@ fun <T> PageContent(
     val data = state.dataOrNull
     Box(modifier = modifier) {
         when {
+            data != null && isEmpty(data) -> empty()
             data != null -> content(data)
             state is PageState.Loading -> loading()
             state is PageState.Error -> error(state.throwable)

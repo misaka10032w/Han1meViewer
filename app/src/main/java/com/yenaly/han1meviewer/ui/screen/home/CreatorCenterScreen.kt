@@ -26,6 +26,7 @@ import com.yenaly.han1meviewer.logic.model.CreatorTab
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.screen.home.creatorcenter.CreatorCenterEvent
@@ -54,10 +55,10 @@ fun CreatorCenterScreen(
 
     LaunchedEffect(pagerState.currentPage) {
         viewModel.selectTab(if (pagerState.currentPage == 0) CreatorTab.Uploaded else CreatorTab.Uploading)
-        if (pagerState.currentPage == 0 && uiState.uploadedItems.isEmpty() && uiState.uploadedPage == 0 && uiState.uploadedState is PageState.Loading) {
+        if (pagerState.currentPage == 0 && uiState.uploadedState is PageState.Loading && uiState.uploadedState.dataOrNull == null) {
             viewModel.refreshUploaded(uiState.uploadedSort)
         }
-        if (pagerState.currentPage == 1 && uiState.uploadingItems.isEmpty() && uiState.uploadingPage == 0 && uiState.uploadingState is PageState.Loading) {
+        if (pagerState.currentPage == 1 && uiState.uploadingState is PageState.Loading && uiState.uploadingState.dataOrNull == null) {
             viewModel.refreshUploading(uiState.uploadingSort)
         }
     }
