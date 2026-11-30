@@ -13,6 +13,7 @@ import androidx.preference.PreferenceManager
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
 import com.yenaly.han1meviewer.util.findActivityOrNull
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * 应用语言相关工具。
@@ -73,7 +74,7 @@ object AppLocale {
     }
 
     /**
-     * 以系统 Configuration 为底、套用当前的语言 / 字体缩放 / 显示大小设置。
+     * 保留窗口 Configuration，以系统字体和密度为基准套用当前的外观设置。
      * 供 LocalContext（主内容 stringResource）和 [applyRuntimeConfiguration]（独立窗口）共用。
      */
     fun wrapForRuntime(context: Context): Context {
@@ -82,23 +83,44 @@ object AppLocale {
         val fontScalePref = AppFontScale.fromKey(
             prefs.getString(SettingsPreferenceKeys.APP_FONT_SCALE, AppFontScale.DEFAULT.key)
         )
-        val systemConfig = Resources.getSystem().configuration
-        val config = Configuration(systemConfig)
-        // 保留 AppCompat 的夜间模式，避免独立窗口拿到系统明暗而不是应用内选择
-        config.uiMode = context.resources.configuration.uiMode
+        val systemResources = Resources.getSystem()
+        val systemConfig = systemResources.configuration
+        // 保留当前窗口的方向、尺寸、screenLayout 和 AppCompat 夜间模式，
+        // 不要用整台设备的 Configuration 覆盖分屏或小窗的配置。
+        val config = Configuration(context.resources.configuration)
+        restoreSystemDensity(config, systemResources.displayMetrics.densityDpi)
         config.setLocale(localeFor(language) ?: systemLocale())
         config.fontScale = AppFontScale.resolve(systemConfig.fontScale, fontScalePref)
 
         AppDisplayDensity.applyTo(
             config = config,
-            metrics = Resources.getSystem().displayMetrics,
+            metrics = systemResources.displayMetrics,
             displayWidthPx = displayRealWidthPx(),
             enabled = prefs.getBoolean(
                 SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE,
                 AppDisplayDensity.DEFAULT_ENABLED,
             ),
         )
-        return context.applicationContext.createConfigurationContext(config)
+        return context.createConfigurationContext(config)
+    }
+
+    /** 将已应用兼容密度的窗口 dp 尺寸还原到系统密度，避免重复缩放。 */
+    private fun restoreSystemDensity(config: Configuration, systemDensityDpi: Int) {
+        val currentDensityDpi = config.densityDpi
+        if (systemDensityDpi <= 0 || currentDensityDpi == systemDensityDpi) return
+        if (currentDensityDpi > 0) {
+            val scale = currentDensityDpi.toFloat() / systemDensityDpi
+            if (config.screenWidthDp != Configuration.SCREEN_WIDTH_DP_UNDEFINED) {
+                config.screenWidthDp = (config.screenWidthDp * scale).roundToInt()
+            }
+            if (config.screenHeightDp != Configuration.SCREEN_HEIGHT_DP_UNDEFINED) {
+                config.screenHeightDp = (config.screenHeightDp * scale).roundToInt()
+            }
+            if (config.smallestScreenWidthDp != Configuration.SMALLEST_SCREEN_WIDTH_DP_UNDEFINED) {
+                config.smallestScreenWidthDp = (config.smallestScreenWidthDp * scale).roundToInt()
+            }
+        }
+        config.densityDpi = systemDensityDpi
     }
 
     /**
