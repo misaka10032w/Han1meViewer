@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer
 import android.content.Context
 import android.os.Environment
-import android.util.Log
 import java.io.File
 
 object HFileManager {
@@ -80,26 +79,4 @@ object HFileManager {
 
     fun createVideoCoverName(title: String, suffix: String): String =
         "${title.replaceAllIllegalChars()}.$suffix"
-
-    /**
-     * 创建目录并在其中写入 .nomedia 文件，防止被媒体扫描器扫描到让你尴尬
-     */
-    @Deprecated("下载工具已经创建了nomedia，没必要重复创建")
-    private fun File.makeFolderNoMedia() {
-        if (!exists() && !mkdirs()) {
-            Log.w("HFileManager", "⚠️ 目录创建失败: $absolutePath")
-            return
-        }
-
-        if (!isDirectory) {
-            Log.w("HFileManager", "⚠️ 已存在但不是文件夹: $absolutePath")
-            return
-        }
-
-        val noMedia = File(this, ".nomedia")
-        if (!noMedia.exists()) {
-            runCatching { noMedia.createNewFile() }
-                .onFailure { Log.w("HFileManager", "⚠️ 创建 .nomedia 失败: ${it.message}") }
-        }
-    }
 }

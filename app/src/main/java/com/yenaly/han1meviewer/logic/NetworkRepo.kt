@@ -70,7 +70,7 @@ object NetworkRepo {
         action = Parser::hanimeSearch
     )
 
-    fun getHanimeVideo(videoCode: String) = videoIOFlow(
+    fun getHanimeVideo(videoCode: String) = pageIOFlow(
         source = "video",
         request = { HanimeNetwork.hanimeService.getHanimeVideo(videoCode) },
         action = Parser::hanimeVideoVer2
@@ -200,16 +200,8 @@ object NetworkRepo {
             )
         },
         permittedSuccessCode = intArrayOf(302),
-    ) {
-        if (it.isBlank()) {
-            PageState.Success(Unit)
-        } else {
-            when (val result = Parser.userAccountPage(it)) {
-                is PageState.Error -> PageState.Error(result.throwable)
-                else -> PageState.Success(Unit)
-            }
-        }
-    }
+        action = ::accountActionResult,
+    )
 
     fun updateUserAccountPassword(
         userId: String,
@@ -229,16 +221,8 @@ object NetworkRepo {
             )
         },
         permittedSuccessCode = intArrayOf(302),
-    ) {
-        if (it.isBlank()) {
-            PageState.Success(Unit)
-        } else {
-            when (val result = Parser.userAccountPage(it)) {
-                is PageState.Error -> PageState.Error(result.throwable)
-                else -> PageState.Success(Unit)
-            }
-        }
-    }
+        action = ::accountActionResult,
+    )
 
     fun updateUserAccountAvatar(
         userId: String,
@@ -262,16 +246,8 @@ object NetworkRepo {
             )
         },
         permittedSuccessCode = intArrayOf(302),
-    ) {
-        if (it.isBlank()) {
-            PageState.Success(Unit)
-        } else {
-            when (val result = Parser.userAccountPage(it)) {
-                is PageState.Error -> PageState.Error(result.throwable)
-                else -> PageState.Success(Unit)
-            }
-        }
-    }
+        action = ::accountActionResult,
+    )
 
     fun deleteOnlineWatchHistory(
         videoCode: String,
@@ -647,25 +623,16 @@ object NetworkRepo {
         emit(PageState.Error(handleException(e)))
     }.flowOn(Dispatchers.IO)
 
-    /**
-     * 用于影片界面
-     */
-    private fun <T> videoIOFlow(
-        source: String,
-        request: suspend () -> Response<ResponseBody>,
-        action: (String) -> PageState<T>,
-    ) = flow {
-        val requestResult = request.invoke()
-        val resultBody = requestResult.body()?.string()?.replaceBackupMediaCdnHost()
-        if (requestResult.isSuccessful && resultBody != null) {
-            emit(action.invoke(resultBody))
+    /** 账号修改接口：302 跳转即成功；若带回了页面，按解析结果判断有无错误。 */
+    private fun accountActionResult(body: String): PageState<Unit> =
+        if (body.isBlank()) {
+            PageState.Success(Unit)
         } else {
-            requestResult.throwRequestException()
+            when (val result = Parser.userAccountPage(body)) {
+                is PageState.Error -> PageState.Error(result.throwable)
+                else -> PageState.Success(Unit)
+            }
         }
-    }.catch { e ->
-        HAnalytics.logNetworkError(source, e)
-        emit(PageState.Error(handleException(e)))
-    }.flowOn(Dispatchers.IO)
 
     internal fun Response<ResponseBody>.throwRequestException(): Nothing {
         val body = errorBody()?.string()

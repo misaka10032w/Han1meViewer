@@ -379,11 +379,8 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
 
                     PageState.Loading -> Unit
                 }
-                if (likeStatus) {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
-                } else {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
-                }
+                // 收藏 / 取消收藏都是同一个 toggle
+                _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
             }
         }
     }
@@ -445,13 +442,6 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun insertWatchHistory(history: WatchHistoryEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            DatabaseRepo.WatchHistory.insert(history)
-            Log.d("insert_watch_hty", "$history DONE!")
-        }
-    }
-
-    fun insertWatchHistoryWithCover(history: WatchHistoryEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.WatchHistory.insert(history)
         }
@@ -560,6 +550,22 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 _modifyHKeyframeFlow.emit(true to application.getString(R.string.add_success))
                 _forceRefresh.emit(Unit)
             }
+        }
+    }
+
+    fun modifyHKeyframe(
+        videoCode: String,
+        oldKeyframe: HKeyframeEntity.Keyframe,
+        keyframe: HKeyframeEntity.Keyframe,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            DatabaseRepo.HKeyframe.modifyKeyframe(videoCode, oldKeyframe, keyframe)
+        }
+    }
+
+    fun removeHKeyframe(videoCode: String, hKeyframe: HKeyframeEntity.Keyframe) {
+        viewModelScope.launch(Dispatchers.IO) {
+            DatabaseRepo.HKeyframe.removeKeyframe(videoCode, hKeyframe)
         }
     }
 }

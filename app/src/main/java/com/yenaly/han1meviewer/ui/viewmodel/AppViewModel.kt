@@ -14,7 +14,7 @@ import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.application
 import com.yenaly.han1meviewer.worker.HUpdateWorker
-import com.yenaly.han1meviewer.worker.HanimeDownloadManagerV2
+import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 import com.yenaly.han1meviewer.worker.HanimeDownloadWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,12 +30,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * @author Yenaly Liew
  * @time 2024/03/29 029 18:00
  */
-object AppViewModel : BaseViewModel(application), IHCsrfToken {
+object AppViewModel : BaseViewModel(application) {
 
     /**
      * csrfToken 全局唯一，只需要在首页拉起或点击视频页时更新一下就可以了
      */
-    override var csrfToken: String? = null
+    var csrfToken: String? = null
 
     private val _versionFlow = MutableStateFlow<PageState<Latest?>>(PageState.Loading)
     val versionFlow = _versionFlow.asStateFlow()
@@ -50,8 +50,7 @@ object AppViewModel : BaseViewModel(application), IHCsrfToken {
         WorkManager.getInstance(application).pruneWork()
 
         viewModelScope.launch(Dispatchers.IO) {
-            // HanimeDownloadManager.init()
-            HanimeDownloadManagerV2.init()
+            HanimeDownloadManager.init()
         }
 
         viewModelScope.launch(Dispatchers.Main) {

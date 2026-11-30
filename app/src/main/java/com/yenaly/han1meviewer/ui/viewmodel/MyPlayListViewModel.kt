@@ -36,7 +36,7 @@ data class PlaylistSheetScrollState(
 /**
  * 播放清单。主列表和弹层（单个清单内的视频）各是一个分页状态流，进度在各自 Success 的标记里。
  */
-class MyPlayListViewModelV2 : ViewModel() {
+class MyPlayListViewModel : ViewModel() {
 
     // ---------- 主列表：我的全部播放清单 ----------
     private val _myPlaylistsFlow =

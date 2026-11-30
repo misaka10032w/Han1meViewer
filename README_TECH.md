@@ -39,7 +39,7 @@ app/src/main/java/com/yenaly/han1meviewer/
 │   ├── model/             业务模型和解析后的页面模型
 │   ├── dao/               Room DAO 和 Database
 │   ├── entity/            Room 实体和本地实体
-│   ├── state/             WebsiteState、PageLoadingState、VideoLoadingState
+│   ├── state/             PageState、PagedList、DownloadState
 │   ├── NetworkRepo.kt     网络仓库入口
 │   ├── DatabaseRepo.kt    本地仓库入口
 │   └── Parser.kt          HTML/JSON 解析入口
@@ -94,12 +94,11 @@ ViewModel 是页面状态和业务动作的入口。
 
 典型文件：
 
-- `ui/viewmodel/MainViewModel.kt`
 - `ui/viewmodel/SearchViewModel.kt`
 - `ui/viewmodel/VideoViewModel.kt`
 - `ui/viewmodel/CommentViewModel.kt`
 - `ui/viewmodel/DownloadViewModel.kt`
-- `ui/viewmodel/MyPlayListViewModelV2.kt`
+- `ui/viewmodel/MyPlayListViewModel.kt`
 - `ui/viewmodel/OnlineWatchHistoryViewModel.kt`
 - `ui/viewmodel/CreatorCenterViewModel.kt`
 - `ui/viewmodel/UserAccountViewModel.kt`
@@ -111,7 +110,7 @@ ViewModel 是页面状态和业务动作的入口。
 网络数据流：
 
 ```text
-ViewModel -> NetworkRepo -> HanimeNetwork Service -> Parser -> WebsiteState/PageLoadingState/VideoLoadingState -> ViewModel
+ViewModel -> NetworkRepo -> HanimeNetwork Service -> Parser -> PageState -> ViewModel
 ```
 
 本地数据流：
@@ -136,18 +135,15 @@ ViewModel/Worker -> DatabaseRepo -> Room DAO -> Flow / suspend result -> ViewMod
 
 ## 4. 状态模型
 
-项目使用三个主要状态包装类型：
+页面状态统一为 `PageState<T>`（`logic/state/PageState.kt`），分页列表的载荷为 `PagedList<T>`（`logic/state/PagedList.kt`）：
 
-- `WebsiteState<T>`：普通页面或操作状态，包含 Loading、Success、Error。
-- `PageLoadingState<T>`：分页列表状态，包含 Loading、Success、NoMoreData、Error。
-- `VideoLoadingState<T>`：视频详情状态，处理视频不存在、解析失败、加载中和成功状态。
+- `Loading`：首次加载，手里没有数据。
+- `Success`：有数据；分页场景下 `isNextPageLoading` / `isRefreshing` 描述后续动作，`hasMore` 表示是否还有下一页。
+- `NoMoreData`：分页已到底。
+- `Empty`：加载成功但没有内容。
+- `Error`：加载失败；`cachedInfo` 非空表示仍可展示旧数据。
 
-使用建议：
-
-- 首页、订阅、账号、修改操作等非分页数据使用 `WebsiteState`。
-- 搜索、收藏、稍后观看、播放列表、在线历史、创作中心列表使用 `PageLoadingState`。
-- 视频详情使用 `VideoLoadingState`。
-- UI 层不要根据异常类型硬编码网络逻辑，异常映射应尽量在 `NetworkRepo` 或 Parser 侧完成。
+UI 统一经 `ui/component/PageContent` 消费，分页页脚用 `LoadMoreFooter`。UI 层不要根据异常类型硬编码网络逻辑，异常映射应尽量在 `NetworkRepo` 或 Parser 侧完成。
 
 ## 5. 导航架构
 
@@ -158,7 +154,7 @@ ViewModel/Worker -> DatabaseRepo -> Room DAO -> Flow / suspend result -> ViewMod
 - `ui/navigation/main/MainRoutes.kt`
 - `ui/navigation/main/MainNavHost.kt`
 - `ui/navigation/main/MainNavigationActions.kt`
-- `ui/navigation/NavControllerExt.kt`
+- `ui/navigation/Nav3Navigator.kt`
 - `ui/navigation/settings/SettingsRoutes.kt`
 - `ui/navigation/settings/SettingsNavHost.kt`
 
@@ -408,7 +404,7 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 - `ui/screen/home/download/DownloadingScreen.kt`
 - `ui/screen/home/download/DownloadedScreen.kt`
 - `ui/viewmodel/DownloadViewModel.kt`
-- `worker/HanimeDownloadManagerV2.kt`
+- `worker/HanimeDownloadManager.kt`
 - `worker/HanimeDownloadWorker.kt`
 - `logic/entity/download/HanimeDownloadEntity.kt`
 - `logic/entity/download/DownloadGroupEntity.kt`
@@ -418,7 +414,7 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 下载数据流：
 
 ```text
-DownloadScreen -> DownloadViewModel -> HanimeDownloadManagerV2 -> WorkManager -> HanimeDownloadWorker -> DownloadDatabase -> Flow -> UI
+DownloadScreen -> DownloadViewModel -> HanimeDownloadManager -> WorkManager -> HanimeDownloadWorker -> DownloadDatabase -> Flow -> UI
 ```
 
 设计要点：
@@ -549,7 +545,7 @@ Room 主要用于：
 
 关键文件：
 
-- `ui/viewmodel/MainViewModel.kt`
+- `ui/screen/home/homepage/HomePageViewModel.kt`
 - `ui/component/AnnouncementDialog.kt`
 - `ui/screen/home/HomePageScreen.kt`
 - `logic/model/Announcement.kt`
@@ -558,7 +554,7 @@ Room 主要用于：
 
 应用侧链路：
 
-- `MainViewModel.loadAnnouncements()` 从 Firebase Realtime Database 的 `announcements` 节点读取公告。
+- `HomePageViewModel.fetchAnnouncementsFromFirebase()` 从 Firebase Realtime Database 的 `announcements` 节点读取公告。
 - 只有 `isActive = true` 的公告会参与展示。
 - 首页通过公告卡片展示公告列表。
 - 点击公告后进入 `AnnouncementDialog`，可查看标题、正文、时间、图片和按钮文案。
@@ -618,7 +614,6 @@ Room 主要用于：
 - `Preferences.kt`
 - `SearchGridColumnsConfig.kt`
 - `HorizontalCardCountConfig.kt`
-- `VideoCoverSize.kt`
 
 约定：
 
@@ -741,7 +736,7 @@ entities
 新增首页模块：
 
 - `HomePageScreen.kt`
-- `MainViewModel.kt`
+- `HomePageViewModel.kt`
 - `Parser.homePageVer2`
 - `HomePage` 相关 model
 
@@ -772,7 +767,7 @@ entities
 新增下载相关能力：
 
 - `DownloadViewModel.kt`
-- `HanimeDownloadManagerV2.kt`
+- `HanimeDownloadManager.kt`
 - `HanimeDownloadWorker.kt`
 - `DownloadDatabase` / DAO / Entity
 - 下载设置页和权限/SAF 工具

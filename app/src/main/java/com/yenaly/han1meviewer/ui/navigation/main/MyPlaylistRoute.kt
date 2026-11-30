@@ -7,7 +7,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.home.myplaylist.PlaylistScreen
-import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
+import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModel
 import com.yenaly.han1meviewer.util.copyTextToClipboard
 
 @Composable
@@ -15,7 +15,7 @@ fun MyPlaylistRouteScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: MyPlayListViewModelV2 = viewModel()
+    val viewModel: MyPlayListViewModel = viewModel()
     val copied = stringResource(R.string.copy_to_clipboard)
     PlaylistScreen(
         viewModel = viewModel,

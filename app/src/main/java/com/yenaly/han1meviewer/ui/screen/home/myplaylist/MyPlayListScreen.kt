@@ -32,7 +32,7 @@ import com.yenaly.han1meviewer.ui.component.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.TextInputField
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
-import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
+import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModel
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
@@ -40,7 +40,7 @@ import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 /**
  * 播放列表页面 Screen 层。
  *
- * 持有 [MyPlayListViewModelV2]，管理缓存、下拉刷新、底部弹窗等状态编排。
+ * 持有 [MyPlayListViewModel]，管理缓存、下拉刷新、底部弹窗等状态编排。
  * 渲染委托给 [PlaylistContent] 和 [PlaylistBottomSheet]。
  *
  * @param viewModel 播放列表 ViewModel
@@ -51,7 +51,7 @@ import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaylistScreen(
-    viewModel: MyPlayListViewModelV2,
+    viewModel: MyPlayListViewModel,
     navigateBack: () -> Unit,
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,

@@ -19,7 +19,7 @@ import com.yenaly.han1meviewer.util.SafFileManager
 import com.yenaly.han1meviewer.util.applicationContext
 import com.yenaly.han1meviewer.util.getSpValue
 import com.yenaly.han1meviewer.util.putSpValue
-import com.yenaly.han1meviewer.worker.HanimeDownloadManagerV2
+import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration.Companion.days
 import kotlin.time.ExperimentalTime
@@ -150,7 +150,7 @@ object Preferences {
         )?.toFloat() ?: PlayerDefaults.DEF_LONG_PRESS_SPEED_TIMES
 
     val videoLanguage: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.VIDEO_LANGUAGE, "zhs") ?: "zht"
+        get() = preferenceSp.getString(SettingsPreferenceKeys.VIDEO_LANGUAGE, "zhs") ?: "zhs"
 
     val videoQuality: String
         get() = preferenceSp.getString(SettingsPreferenceKeys.DEFAULT_VIDEO_QUALITY, "1080P") ?: "1080P"
@@ -338,8 +338,7 @@ object Preferences {
     val downloadCountLimit: Int
         get() = preferenceSp.getInt(
             SettingsPreferenceKeys.DOWNLOAD_COUNT_LIMIT,
-            // HanimeDownloadManager.MAX_CONCURRENT_DOWNLOAD_DEF
-            HanimeDownloadManagerV2.MAX_CONCURRENT_DOWNLOAD_DEF
+            HanimeDownloadManager.MAX_CONCURRENT_DOWNLOAD_DEF
         )
 
     val collapseDownloadedGroup: Boolean

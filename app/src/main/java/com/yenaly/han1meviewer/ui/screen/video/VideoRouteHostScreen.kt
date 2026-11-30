@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ShareCompat
 import androidx.core.view.WindowCompat
@@ -516,7 +517,7 @@ fun VideoRouteHostScreen(
                             posterUrl = state.info.coverUrl,
                         )
                         if (!viewModel.fromDownload) {
-                            viewModel.insertWatchHistoryWithCover(
+                            viewModel.insertWatchHistory(
                                 WatchHistoryEntity(
                                     state.info.coverUrl,
                                     state.info.title,
@@ -749,7 +750,7 @@ fun VideoRouteHostScreen(
                             TextInputField(
                                 label = activity.getString(R.string.position_ms),
                                 initialValue = keyframe.position.toString(),
-                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                keyboardType = KeyboardType.Number,
                                 inputFilter = { it.isDigit() },
                             ),
                             TextInputField(
@@ -763,7 +764,7 @@ fun VideoRouteHostScreen(
                             val pos = values.getOrElse(0) { keyframe.position.toString() }
                                 .toLongOrNull() ?: keyframe.position
                             val prompt = values.getOrElse(1) { keyframe.prompt.orEmpty() }
-                            activity.viewModel.modifyHKeyframe(
+                            viewModel.modifyHKeyframe(
                                 route.videoCode,
                                 keyframe,
                                 HKeyframeEntity.Keyframe(position = pos, prompt = prompt),
@@ -785,7 +786,7 @@ fun VideoRouteHostScreen(
                         confirmText = activity.getString(R.string.confirm),
                         dismissText = activity.getString(R.string.cancel),
                         onConfirm = {
-                            activity.viewModel.removeHKeyframe(route.videoCode, keyframe)
+                            viewModel.removeHKeyframe(route.videoCode, keyframe)
                             GlobalToasts.show(
                                 activity.getString(R.string.delete_success),
                                 level = GlobalToasts.ToastLevel.SUCCESS,

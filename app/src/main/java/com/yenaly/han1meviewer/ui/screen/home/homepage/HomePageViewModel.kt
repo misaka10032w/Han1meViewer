@@ -12,7 +12,6 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.SAVED_USER_ID
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.model.Announcement
@@ -175,33 +174,4 @@ class HomePageViewModel: ViewModel() {
         DatabaseRepo.WatchHistory.loadAll()
             .catch { e -> e.printStackTrace() }
             .flowOn(Dispatchers.IO)
-    private val _modifyHKeyframeFlow = MutableSharedFlow<Boolean>()
-    fun removeHKeyframe(videoCode: String, hKeyframe: HKeyframeEntity.Keyframe) {
-        viewModelScope.launch(Dispatchers.IO) {
-            DatabaseRepo.HKeyframe.removeKeyframe(videoCode, hKeyframe)
-            Log.d("HKeyframe", "removeHKeyframe:$hKeyframe DONE!")
-            _modifyHKeyframeFlow.emit(true)
-        }
-    }
-    fun modifyHKeyframe(
-        videoCode: String,
-        oldKeyframe: HKeyframeEntity.Keyframe, keyframe: HKeyframeEntity.Keyframe,
-    ) {
-        viewModelScope.launch {
-            DatabaseRepo.HKeyframe.modifyKeyframe(videoCode, oldKeyframe, keyframe)
-            Log.d("HKeyframe", "modifyHKeyframe:$keyframe DONE!")
-            _modifyHKeyframeFlow.emit(true)
-        }
-    }
-    fun deleteHKeyframes(entity: HKeyframeEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            DatabaseRepo.HKeyframe.delete(entity)
-        }
-    }
-
-    fun updateHKeyframes(entity: HKeyframeEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            DatabaseRepo.HKeyframe.update(entity)
-        }
-    }
 }

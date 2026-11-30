@@ -67,7 +67,7 @@ import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.screen.RetryableImage
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
-import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
+import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModel
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
@@ -94,7 +94,7 @@ fun PlaylistBottomSheet(
     playListTitle: String,
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,
-    vm: MyPlayListViewModelV2,
+    vm: MyPlayListViewModel,
     context: Context,
 ) {
     val playlistState by vm.playlistStateFlow.collectAsState()
@@ -226,7 +226,7 @@ private fun PlaylistSheetContent(
     playlistState: PageState<PagedList<MyListItems<HanimeInfo>>>,
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,
-    vm: MyPlayListViewModelV2,
+    vm: MyPlayListViewModel,
     context: Context,
 ) {
     var showDeletePlaylistConfirm by remember { mutableStateOf(false) }

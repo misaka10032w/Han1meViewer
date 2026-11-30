@@ -26,7 +26,7 @@ import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.browse
 import com.yenaly.han1meviewer.util.copyToClipboard
 import com.yenaly.han1meviewer.util.requestPostNotificationPermission
-import com.yenaly.han1meviewer.worker.HanimeDownloadManagerV2
+import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 import com.yenaly.han1meviewer.worker.HanimeDownloadWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -225,7 +225,7 @@ class VideoRouteActions(
                 level = GlobalToasts.ToastLevel.SUCCESS,
             )
         }
-        HanimeDownloadManagerV2.addTask(
+        HanimeDownloadManager.addTask(
             HanimeDownloadWorker.Args(
                 quality = quality,
                 downloadUrl = videoData.videoUrls[quality]?.link,
