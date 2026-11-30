@@ -11,6 +11,7 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.github.Latest
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.application
 import com.yenaly.han1meviewer.worker.HUpdateWorker
@@ -54,7 +55,7 @@ object AppViewModel : BaseViewModel(application) {
         }
 
         viewModelScope.launch(Dispatchers.Main) {
-            Preferences.loginStateFlow.collect { isLogin ->
+            AppDataStore.session.isLoggedIn.collect { isLogin ->
                 Log.d("LoginState", "isLogin: $isLogin")
                 Firebase.crashlytics.setCustomKeys {
                     key(FirebaseConstants.LOGIN_STATE, isLogin)

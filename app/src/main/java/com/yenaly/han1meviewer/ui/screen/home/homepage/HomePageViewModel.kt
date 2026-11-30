@@ -2,24 +2,21 @@ package com.yenaly.han1meviewer.ui.screen.home.homepage
 
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.database.FirebaseDatabase
 import com.yenaly.han1meviewer.FIREBASE_REALTIME_DATABASE
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.SAVED_USER_ID
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
-import com.yenaly.han1meviewer.util.getSpValue
-import com.yenaly.han1meviewer.util.putSpValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -98,7 +95,7 @@ class HomePageViewModel: ViewModel() {
                         val currentAnnouncements = announcementsDeferred.await()
                         AppViewModel.csrfToken = networkState.info.csrfToken
                         networkState.info.userId.takeIf { it.isNotEmpty() }?.let { userId ->
-                            Preferences.preferenceSp.edit { putString(SAVED_USER_ID, userId) }
+                            AppDataStore.session.set { it.copy(userId = userId) }
                         }
                         val homeData = HomeData(page = networkState.info, announcements = currentAnnouncements)
                         _homePageFlow.value = PageState.Success(info = homeData, isRefreshing = false)
@@ -111,7 +108,7 @@ class HomePageViewModel: ViewModel() {
     }
     private suspend fun fetchAnnouncementsFromFirebase(): List<Announcement> =
         suspendCancellableCoroutine { continuation ->
-            val lastDismissTime = getSpValue("last_dismiss_time", 0L, "setting_pref")
+            val lastDismissTime = Preferences.announcementDismissTime
             val shouldShowAnno = System.currentTimeMillis() - lastDismissTime > 24 * 60 * 60 * 1000L
             if (!shouldShowAnno) {
                 continuation.resume(emptyList())
@@ -149,7 +146,9 @@ class HomePageViewModel: ViewModel() {
     }
 
     fun dismissAnnouncements(){
-        putSpValue("last_dismiss_time", System.currentTimeMillis(), "setting_pref")
+        AppDataStore.settings.set {
+            it.copy(misc = it.misc.copy(announcementDismissTime = System.currentTimeMillis()))
+        }
         val current = _homePageFlow.value
         if (current is PageState.Success) {
             _homePageFlow.value = current.copy(info = current.info.copy(announcements = emptyList()))

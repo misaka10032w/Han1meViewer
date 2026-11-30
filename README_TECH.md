@@ -609,17 +609,19 @@ Room 主要用于：
 - `ui/screen/settings/NetworkSettingsScreen.kt`
 - `ui/screen/settings/HKeyframeSettingsScreen.kt`
 
-偏好配置入口：
+偏好存储（Serialization DataStore）：
 
-- `Preferences.kt`
-- `SearchGridColumnsConfig.kt`
-- `HorizontalCardCountConfig.kt`
+- `logic/prefs/AppSettings.kt`：类型化设置模型，按设置页分组；新增字段必须给默认值，改名用 `@SerialName` 保留旧名。
+- `logic/prefs/SessionState.kt`：登录态（cookie / userId），登出时整体清空。
+- `logic/prefs/AppDataStore.kt`：DataStore 实例与 store。`update` 挂起直到写入完成；`set` 同步更新内存快照、异步落盘（同 SharedPreferences.apply）。首个快照由 `HInitializer`（androidx.startup，早于 Application.onCreate）在 IO 协程预加载，`BaseActivity.attachBaseContext` 调 `ensureLoaded()` 保证组合前已写入内存（预加载完成时立即返回），供 `AppLocale.wrap()` 与网络拦截器同步读取。
+- `logic/prefs/LegacySettingsMigration.kt`：旧 SharedPreferences 键名与一次性迁移；旧版备份文件的键值表导入复用同一张映射。
+- `Preferences.kt`：只读门面，所有 getter 读同步快照。
 
 约定：
 
-- 新设置项应集中放在 `Preferences` 或明确的配置类里。
-- UI 设置页只负责展示和修改偏好，不直接散落业务逻辑。
-- 与播放器、网络、下载有关的设置要同步检查对应模块读取点。
+- 读设置走 `Preferences.xxx`（同步快照）或 `AppDataStore.settings.state`（可观察）；写设置一律 `AppDataStore.settings.update / set`，不要给 `Preferences` 加可写属性。
+- 业务代码禁止 `runBlocking`；字符串键只允许出现在 `LegacySettingsMigration.kt`。
+- UI 设置页只负责展示和修改偏好，不直接散落业务逻辑；与播放器、网络、下载有关的设置要同步检查对应模块读取点。
 
 ## 15. 共享关键 H 帧
 

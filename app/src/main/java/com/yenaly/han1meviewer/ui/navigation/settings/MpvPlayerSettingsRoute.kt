@@ -3,36 +3,25 @@ package com.yenaly.han1meviewer.ui.navigation.settings
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.screen.settings.MpvChoiceDialog
 import com.yenaly.han1meviewer.ui.screen.settings.MpvPlayerSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.MpvPlayerSettingsUiState
 
-private const val MPV_PROFILE = "mpv_profile"
-private const val MPV_INTERPOLATION = "mpv_interpolation"
-private const val MPV_DEBAND = "mpv_deband"
-private const val MPV_FRAMEDROP = "mpv_framedrop"
-private const val MPV_HWDEC = "mpv_hwdecx"
-private const val MPV_CACHE_SECS = "mpv_cache_secs"
-private const val MPV_TLS_VERIFY = "mpv_tls_verify"
-private const val MPV_NETWORK_TIMEOUT = "mpv_network_timeout"
-private const val ENABLE_GPU_NEXT_RENDERER = "mpv_gpu_next_render"
-private const val CUSTOM_PARAMS = "mpv_custom_parameters"
-
 @Composable
 fun MpvPlayerSettingsRouteScreen() {
     val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     var activeDialog by remember { mutableStateOf<MpvChoiceDialog?>(null) }
-    val uiState = remember(refreshKey, context) { buildMpvPlayerSettingsUiState(context) }
+    val uiState = remember(settings, context) { buildMpvPlayerSettingsUiState(context) }
 
     MpvPlayerSettingsScreen(
         state = uiState,
@@ -53,45 +42,35 @@ fun MpvPlayerSettingsRouteScreen() {
         onOpenHwdecDialog = { activeDialog = MpvChoiceDialog.Hwdec },
         onOpenCustomParamsDialog = { activeDialog = MpvChoiceDialog.CustomParams },
         onDismissDialog = { activeDialog = null },
-        onProfileChange = {
-            saveString(MPV_PROFILE, it)
-            refreshKey++
+        onProfileChange = { profile ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(profile = profile)) }
         },
-        onEnableGpuNextRendererChange = {
-            saveBoolean(ENABLE_GPU_NEXT_RENDERER, it)
-            refreshKey++
+        onEnableGpuNextRendererChange = { enabled ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(gpuNextRenderer = enabled)) }
         },
-        onInterpolationChange = {
-            saveBoolean(MPV_INTERPOLATION, it)
-            refreshKey++
+        onInterpolationChange = { enabled ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(interpolation = enabled)) }
         },
-        onDebandChange = {
-            saveBoolean(MPV_DEBAND, it)
-            refreshKey++
+        onDebandChange = { enabled ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(deband = enabled)) }
         },
-        onFramedropChange = {
-            saveBoolean(MPV_FRAMEDROP, it)
-            refreshKey++
+        onFramedropChange = { enabled ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(framedrop = enabled)) }
         },
-        onHwdecChange = {
-            saveString(MPV_HWDEC, it)
-            refreshKey++
+        onHwdecChange = { hwdec ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(hwdec = hwdec)) }
         },
-        onCacheSecsChange = {
-            Preferences.preferenceSp.edit { putInt(MPV_CACHE_SECS, it) }
-            refreshKey++
+        onCacheSecsChange = { secs ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(cacheSecs = secs)) }
         },
-        onTlsVerifyChange = {
-            saveBoolean(MPV_TLS_VERIFY, it)
-            refreshKey++
+        onTlsVerifyChange = { enabled ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(tlsVerify = enabled)) }
         },
-        onNetworkTimeoutChange = {
-            Preferences.preferenceSp.edit { putInt(MPV_NETWORK_TIMEOUT, it) }
-            refreshKey++
+        onNetworkTimeoutChange = { timeout ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(networkTimeout = timeout)) }
         },
-        onCustomParamsChange = {
-            saveString(CUSTOM_PARAMS, it)
-            refreshKey++
+        onCustomParamsChange = { params ->
+            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(customParams = params)) }
         },
     )
 }

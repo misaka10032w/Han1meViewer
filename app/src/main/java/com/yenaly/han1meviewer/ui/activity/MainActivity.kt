@@ -27,13 +27,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import com.yenaly.han1meviewer.PermissionRequester
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.BaseFragmentActivity
@@ -41,7 +40,6 @@ import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.navigation.main.VideoRoute
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
 import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
 import com.yenaly.han1meviewer.ui.screen.main.MainActivityContent
 import com.yenaly.han1meviewer.util.ActivityManager
@@ -117,13 +115,13 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             installSplashScreen().apply {
-                setKeepOnScreenCondition { !hasAuthenticated }
+                // 设置快照就绪前留在系统开屏，避免首帧闪默认主题
+                setKeepOnScreenCondition { !hasAuthenticated || !AppDataStore.isReady }
             }
         }
         super.onCreate(savedInstanceState)
 
-        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val useLock = prefs.getBoolean("use_lock_screen", false)
+        val useLock = Preferences.useLockScreen
 
         if (useLock && isDeviceSecureCompat(this)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -284,13 +282,15 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
             FirebaseConstants.PARAM_FROM_URL to Preferences.baseUrl,
             FirebaseConstants.PARAM_TO_URL to targetUrl,
         )
-        Preferences.preferenceSp.edit(true) {
-            putString(SettingsPreferenceKeys.SELECTED_BASE_URL, targetUrl)
-            putString(SettingsPreferenceKeys.DOMAIN_NAME, targetUrl)
+        // 等设置落盘后再重启进程，否则新域名可能来不及保存
+        lifecycleScope.launch {
+            AppDataStore.settings.update {
+                it.copy(network = it.network.copy(selectedBaseUrl = targetUrl, domainName = targetUrl))
+            }
+            Handler(Looper.getMainLooper()).postDelayed({
+                ActivityManager.restart(killProcess = true)
+            }, 500)
         }
-        Handler(Looper.getMainLooper()).postDelayed({
-            ActivityManager.restart(killProcess = true)
-        }, 500)
     }
 
     fun gotoLoginActivity() {

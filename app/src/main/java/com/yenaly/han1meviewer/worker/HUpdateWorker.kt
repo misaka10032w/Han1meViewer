@@ -26,7 +26,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.crashlytics.crashlytics
 import com.yenaly.han1meviewer.EMPTY_STRING
 import com.yenaly.han1meviewer.FILE_PROVIDER_AUTHORITY
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.UPDATE_NOTIFICATION_CHANNEL
 import com.yenaly.han1meviewer.logic.model.github.Latest
@@ -122,7 +122,7 @@ class HUpdateWorker(
             val error = inject.exceptionOrNull()
             if (error == null) {
                 val outputData = workDataOf(UPDATE_APK to file.toUri().toString())
-                Preferences.updateNodeId = nodeId
+                AppDataStore.settings.update { it.copy(update = it.update.copy(nodeId = nodeId)) }
                 cancelDownloadNotification()
                 showInstallNotification(file)
                 return Result.success(outputData)

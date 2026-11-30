@@ -1,108 +1,61 @@
 package com.yenaly.han1meviewer
 
-import android.content.SharedPreferences
-import androidx.core.content.edit
-import androidx.core.net.toUri
-import androidx.preference.PreferenceManager
-import com.yenaly.han1meviewer.HanimeConstants.HANIME_URL
 import com.yenaly.han1meviewer.base.AppDisplayDensity
 import com.yenaly.han1meviewer.base.AppFontScale
-import com.yenaly.han1meviewer.Preferences.loginCookie
-import com.yenaly.han1meviewer.Preferences.videoLanguage
-import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
-import com.yenaly.han1meviewer.ui.player.PlayerDefaults
-import com.yenaly.han1meviewer.ui.player.kernel.KernelType
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.SessionState
 import com.yenaly.han1meviewer.util.CookieString
-import com.yenaly.han1meviewer.util.SafFileManager
-import com.yenaly.han1meviewer.util.applicationContext
-import com.yenaly.han1meviewer.util.getSpValue
-import com.yenaly.han1meviewer.util.putSpValue
-import com.yenaly.han1meviewer.worker.HanimeDownloadManager
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration.Companion.days
 import kotlin.time.ExperimentalTime
 
+/**
+ * 设置的只读门面：每个 getter 读 [AppDataStore] 的同步快照，供 ~300 处调用点与拦截器 / 启动期同步读取使用。
+ * 写入一律走 `AppDataStore.settings.update / set`，不要在这里加可写属性。
+ */
 object Preferences {
-    private const val USAGE_NOTICE_ACCEPTED = "usage_notice_accepted"
-
-    /**
-     * [Preference][androidx.preference.PreferenceFragmentCompat]自帶的SP
-     */
-    val preferenceSp: SharedPreferences
-        get() = PreferenceManager.getDefaultSharedPreferences(
-            applicationContext
-        )
+    private val s get() = AppDataStore.settings.snapshot
+    private val session: SessionState get() = AppDataStore.session.snapshot
 
     // app 相關
 
-    /**
-     * 是否登入，一般跟[loginCookie]一起賦值
-     */
-    var isAlreadyLogin: Boolean
-        get() = getSpValue(ALREADY_LOGIN, false)
-        set(value) {
-            loginStateFlow.value = value
-            putSpValue(ALREADY_LOGIN, value)
-        }
-
-    val loginStateFlow = MutableStateFlow(isAlreadyLogin)
-
-    var usageNoticeAccepted: Boolean
-        get() = preferenceSp.getBoolean(USAGE_NOTICE_ACCEPTED, false)
-        set(value) = preferenceSp.edit { putBoolean(USAGE_NOTICE_ACCEPTED, value) }
-
-    private const val LAST_HANDLED_CLIPBOARD = "last_handled_clipboard"
-
-    /**
-     * 最近一次读取并处理过的剪贴板内容。
-     * 用于避免同一段剪贴板文本在每次回到应用时重复弹出打开链接的提示。
-     */
-    var lastHandledClipboard: String
-        get() = getSpValue(LAST_HANDLED_CLIPBOARD, EMPTY_STRING)
-        set(value) = putSpValue(LAST_HANDLED_CLIPBOARD, value)
+    val isAlreadyLogin: Boolean
+        get() = session.isLoggedIn
 
     val savedUserId: String
-        get() = preferenceSp.getString(SAVED_USER_ID,"") ?: ""
+        get() = session.userId
 
-    /**
-     * 保存的string格式的登入cookie
-     */
-    var loginCookie
-        get() = CookieString(getSpValue(LOGIN_COOKIE, EMPTY_STRING))
-        set(value) {
-            loginCookieStateFlow.value = value
-            putSpValue(LOGIN_COOKIE, value.cookie)
-        }
+    /** 保存的string格式的登入cookie */
+    val loginCookie: CookieString
+        get() = CookieString(session.loginCookie)
 
-    val loginCookieStateFlow = MutableStateFlow(loginCookie)
+    val cloudFlareCookie: CookieString
+        get() = CookieString(session.cloudFlareCookie)
 
-    var cloudFlareCookie
-        get() = CookieString(getSpValue(CLOUDFLARE_COOKIE   , EMPTY_STRING))
-        set(value) {
-            cloudFlareCookieStateFlow.value = value
-            putSpValue(CLOUDFLARE_COOKIE, value.cookie)
-        }
-    val cloudFlareCookieStateFlow = MutableStateFlow(cloudFlareCookie)
+    val usageNoticeAccepted: Boolean
+        get() = s.misc.usageNoticeAccepted
+
+    /** 最近一次读取并处理过的剪贴板内容，避免同一段文本重复弹打开链接提示。 */
+    val lastHandledClipboard: String
+        get() = s.misc.lastHandledClipboard
+
+    /** 公告上次关闭时间，24 小时内不再自动弹出。 */
+    val announcementDismissTime: Long
+        get() = s.misc.announcementDismissTime
 
     // 更新 相關
 
-    private const val UPDATE_NODE_ID = "update_node_id"
+    val updateNodeId: String
+        get() = s.update.nodeId
 
-    var updateNodeId: String
-        get() = getSpValue(UPDATE_NODE_ID, EMPTY_STRING)
-        set(value) = putSpValue(UPDATE_NODE_ID, value)
+    val lastUpdatePopupTime: Long
+        get() = s.update.lastPopupTime
 
-    var lastUpdatePopupTime
-        get() = getSpValue(SettingsPreferenceKeys.LAST_UPDATE_POPUP_TIME, 0L)
-        set(value) = putSpValue(SettingsPreferenceKeys.LAST_UPDATE_POPUP_TIME, value)
+    val updatePopupIntervalDays: Int
+        get() = s.update.popupIntervalDays
 
-    val updatePopupIntervalDays
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.UPDATE_POPUP_INTERVAL_DAYS, 0)
-
-    val useCIUpdateChannel
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_CI_UPDATE_CHANNEL, false)
+    val useCIUpdateChannel: Boolean
+        get() = s.update.useCiUpdateChannel
 
     // Check if show update dialog.
     @OptIn(ExperimentalTime::class)
@@ -117,348 +70,239 @@ object Preferences {
     // 設定 相關
 
     val allowPipMode: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.ALLOW_PIP_MODE, true)
+        get() = s.player.allowPipMode
 
     val switchPlayerKernel: String
-        get() = preferenceSp.getString(
-            SettingsPreferenceKeys.SWITCH_PLAYER_KERNEL,
-            KernelType.ExoPlayer.name
-        ) ?: KernelType.ExoPlayer.name
+        get() = s.player.switchPlayerKernel
 
     val showBottomProgress: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.SHOW_BOTTOM_PROGRESS,
-            true
-        )
+        get() = s.player.showBottomProgress
 
     val playerSpeed: Float
-        get() = preferenceSp.getString(
-            SettingsPreferenceKeys.PLAYER_SPEED,
-            PlayerDefaults.DEF_SPEED.toString()
-        )?.toFloat() ?: PlayerDefaults.DEF_SPEED
+        get() = s.player.playerSpeed
 
     val slideSensitivity: Int
-        get() = preferenceSp.getInt(
-            SettingsPreferenceKeys.SLIDE_SENSITIVITY,
-            PlayerDefaults.DEF_PROGRESS_SLIDE_SENSITIVITY
-        )
+        get() = s.player.slideSensitivity
 
     val longPressSpeedTime: Float
-        get() = preferenceSp.getString(
-            SettingsPreferenceKeys.LONG_PRESS_SPEED_TIMES,
-            PlayerDefaults.DEF_LONG_PRESS_SPEED_TIMES.toString()
-        )?.toFloat() ?: PlayerDefaults.DEF_LONG_PRESS_SPEED_TIMES
+        get() = s.player.longPressSpeedTimes
 
     val videoLanguage: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.VIDEO_LANGUAGE, "zhs") ?: "zhs"
+        get() = s.player.videoLanguage
 
     val videoQuality: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.DEFAULT_VIDEO_QUALITY, "1080P") ?: "1080P"
+        get() = s.player.videoQuality
 
     val showPlayedIndicator: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.SHOW_PLAYED_INDICATOR,true)
+        get() = s.player.showPlayedIndicator
 
     val watchedProgressThreshold: Int
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.WATCHED_PROGRESS_THRESHOLD, 90)
+        get() = s.player.watchedProgressThreshold
 
     val autoPlayNext: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.AUTO_PLAY_NEXT, false)
+        get() = s.player.autoPlayNext
 
     /**
      * 播放頁中「相關影片」是否作為跟隨在簡介、評論之後的獨立標籤頁顯示。
-     *
-     * 開啟後簡介底部不再內嵌相關影片列表；平板橫屏下標籤頁整體移至右側，
-     * 左欄僅剩播放器並垂直置中。關閉時平板橫屏同樣將標籤頁移至右側，
-     * 但相關影片顯示在播放器下方（與右側標籤頁互換位置）。
      */
     val relatedVideoAsTab: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.RELATED_VIDEO_AS_TAB, false)
+        get() = s.player.relatedVideoAsTab
+
+    val allowResumePlayback: Boolean
+        get() = s.player.allowResumePlayback
+
+    val disableMobileDataWarning: Boolean
+        get() = s.player.disableMobileDataWarning
 
     val searchPagination: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.SEARCH_PAGINATION, false)
+        get() = s.home.searchPagination
 
     val searchGridColumnsConfig: SearchGridColumnsConfig
-        get() = SearchGridColumnsConfig(
-            compactColumns = preferenceSp.getInt(
-                SettingsPreferenceKeys.SEARCH_GRID_COLUMNS_COMPACT,
-                SearchGridColumnsConfig.DEFAULT_COMPACT_COLUMNS,
-            ),
-            mediumColumns = preferenceSp.getInt(
-                SettingsPreferenceKeys.SEARCH_GRID_COLUMNS_MEDIUM,
-                SearchGridColumnsConfig.DEFAULT_MEDIUM_COLUMNS,
-            ),
-            expandedColumns = preferenceSp.getInt(
-                SettingsPreferenceKeys.SEARCH_GRID_COLUMNS_EXPANDED,
-                SearchGridColumnsConfig.DEFAULT_EXPANDED_COLUMNS,
-            ),
-            largeColumns = preferenceSp.getInt(
-                SettingsPreferenceKeys.SEARCH_GRID_COLUMNS_LARGE,
-                SearchGridColumnsConfig.DEFAULT_LARGE_COLUMNS,
-            ),
-        )
+        get() = s.home.searchGridColumns
 
     val horizontalCardCountConfig: HorizontalCardCountConfig
-        get() = HorizontalCardCountConfig(
-            narrowCount = preferenceSp.getString(
-                SettingsPreferenceKeys.HORIZONTAL_CARD_COUNT_NARROW,
-                HorizontalCardCountConfig.DEFAULT_NARROW_COUNT.toString(),
-            )?.toFloatOrNull() ?: HorizontalCardCountConfig.DEFAULT_NARROW_COUNT,
-            compactCount = preferenceSp.getString(
-                SettingsPreferenceKeys.HORIZONTAL_CARD_COUNT_COMPACT,
-                HorizontalCardCountConfig.DEFAULT_COMPACT_COUNT.toString(),
-            )?.toFloatOrNull() ?: HorizontalCardCountConfig.DEFAULT_COMPACT_COUNT,
-            mediumCount = preferenceSp.getString(
-                SettingsPreferenceKeys.HORIZONTAL_CARD_COUNT_MEDIUM,
-                HorizontalCardCountConfig.DEFAULT_MEDIUM_COUNT.toString(),
-            )?.toFloatOrNull() ?: HorizontalCardCountConfig.DEFAULT_MEDIUM_COUNT,
-            expandedCount = preferenceSp.getString(
-                SettingsPreferenceKeys.HORIZONTAL_CARD_COUNT_EXPANDED,
-                HorizontalCardCountConfig.DEFAULT_EXPANDED_COUNT.toString(),
-            )?.toFloatOrNull() ?: HorizontalCardCountConfig.DEFAULT_EXPANDED_COUNT,
-        )
+        get() = s.home.horizontalCardCount
+
+    val searchArtistIgnoreVideoType: Boolean
+        get() = s.home.searchArtistIgnoreVideoType
+
+    val disableComments: Boolean
+        get() = s.home.disableComments
+
+    /** 启动时是否要求系统锁屏认证。 */
+    val useLockScreen: Boolean
+        get() = s.home.useLockScreen
 
     val fakeLauncherIcon: String
-        get() = preferenceSp.getString(
-            SettingsPreferenceKeys.FAKE_LAUNCHER_ICON,
-            "com.yenaly.han1meviewer.LauncherAliasDefault") ?: "com.yenaly.han1meviewer.LauncherAliasDefault"
+        get() = s.misc.fakeLauncherIcon
+
+    // 外觀
+
+    val useDarkMode: String
+        get() = s.appearance.darkMode
+
+    val themeColor: String?
+        get() = s.appearance.themeColor
+
+    val pureBlackDarkMode: Boolean
+        get() = s.appearance.pureBlack
+
+    val appLanguage: String
+        get() = s.appearance.language
+
+    val appFontScale: AppFontScale
+        get() = AppFontScale.fromKey(s.appearance.fontScale)
+
+    /** 「显示大小」兼容模式：保证逻辑宽度不小于 [AppDisplayDensity.MIN_LOGICAL_WIDTH_DP]。 */
+    val ignoreSystemDisplaySize: Boolean
+        get() = s.appearance.ignoreSystemDisplaySize
+
+    // 網路
 
     val baseUrl: String
-        get() {
-            if (useCustomMirrorSite && customMirrorSite.isNotBlank()) {
-                val url = if (appendCustomMirrorPath) customMirrorSite else customMirrorSite.toRootUrl()
-                return url.toRetrofitBaseUrl()
-            }
-            return preferenceSp.getString(SettingsPreferenceKeys.DOMAIN_NAME, HANIME_URL[0])
-                ?: HANIME_URL[0]
-        }
+        get() = s.network.baseUrl
 
     val homeUrl: String
-        get() {
-            if (useCustomMirrorSite && customMirrorSite.isNotBlank()) return customMirrorSite
-            return baseUrl
-        }
+        get() = s.network.homeUrl
 
-    val useCustomMirrorSite: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_CUSTOM_MIRROR_SITE, false)
-
-    val customMirrorSite: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.CUSTOM_MIRROR_SITE, EMPTY_STRING).orEmpty()
-
-    val appendCustomMirrorPath: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.APPEND_CUSTOM_MIRROR_PATH, true)
-
-    private fun String.toRetrofitBaseUrl(): String = if (endsWith('/')) this else "$this/"
-
-    private fun String.toRootUrl(): String {
-        val uri = toUri()
-        return "${uri.scheme}://${uri.encodedAuthority}"
-    }
+    val domainName: String
+        get() = s.network.domainName
 
     val selectedBaseUrl: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.SELECTED_BASE_URL, HANIME_URL[0])
-            ?: HANIME_URL[0]
+        get() = s.network.selectedBaseUrl
+
+    val useCustomMirrorSite: Boolean
+        get() = s.network.useCustomMirrorSite
+
+    val customMirrorSite: String
+        get() = s.network.customMirrorSite
+
+    val appendCustomMirrorPath: Boolean
+        get() = s.network.appendCustomMirrorPath
 
     val useBuiltInHosts: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_BUILT_IN_HOSTS, false)
+        get() = s.network.useBuiltInHosts
 
     val useBackupMediaCdn: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_BACKUP_MEDIA_CDN, false)
+        get() = s.network.useBackupMediaCdn
 
     val customHostsData: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.CUSTOM_HOSTS_DATA, EMPTY_STRING).orEmpty()
+        get() = s.network.customHostsData
 
     val useDoH: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_DOH, false)
+        get() = s.network.useDoH
 
     val dohPreset: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.DOH_PRESET, "alidns") ?: "alidns"
+        get() = s.network.dohPreset
 
     val dohCustomUrl: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.DOH_CUSTOM_URL, EMPTY_STRING).orEmpty()
+        get() = s.network.dohCustomUrl
 
     val dohBootstrapIps: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.DOH_BOOTSTRAP_IPS, EMPTY_STRING).orEmpty()
+        get() = s.network.dohBootstrapIps
 
     val dohTimeoutSeconds: Int
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.DOH_TIMEOUT_SECONDS, 10)
+        get() = s.network.dohTimeoutSeconds
+
+    val proxyType: Int
+        get() = s.network.proxyType
+
+    val proxyIp: String
+        get() = s.network.proxyIp
+
+    val proxyPort: Int
+        get() = s.network.proxyPort
 
     // 關鍵H幀 相關
 
+    /** 倒计时提醒提前量，毫秒。 */
     val whenCountdownRemind: Int
-        get() = preferenceSp.getInt(
-            SettingsPreferenceKeys.WHEN_COUNTDOWN_REMIND,
-            PlayerDefaults.DEF_COUNTDOWN_SEC
-        ) * 1_000 // 越不了界，最大就30_000ms而已
+        get() = s.hKeyframe.countdownRemindSec * 1_000
 
     val showCommentWhenCountdown: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.SHOW_COMMENT_WHEN_COUNTDOWN,
-            false
-        )
+        get() = s.hKeyframe.showCommentWhenCountdown
 
     val hKeyframesEnable: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.H_KEYFRAMES_ENABLE,
-            true
-        )
+        get() = s.hKeyframe.enabled
 
     val sharedHKeyframesEnable: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.SHARED_H_KEYFRAMES_ENABLE,
-            true
-        )
+        get() = s.hKeyframe.sharedEnabled
 
     val sharedHKeyframesUseFirst: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.SHARED_H_KEYFRAMES_USE_FIRST,
-            false
-        )
+        get() = s.hKeyframe.sharedUseFirst
 
-    // 代理 相關
+    // MPV
 
-    val proxyType: Int
-        get() = preferenceSp.getInt(
-            SettingsPreferenceKeys.PROXY_TYPE,
-            HProxySelector.TYPE_SYSTEM
-        )
+    val mpvProfile: String
+        get() = s.mpv.profile
 
-    val proxyIp: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.PROXY_IP, EMPTY_STRING).orEmpty()
+    val enableGPUNextRenderer: Boolean
+        get() = s.mpv.gpuNextRenderer
 
-    val proxyPort: Int
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.PROXY_PORT, -1)
+    val mpvInterpolation: Boolean
+        get() = s.mpv.interpolation
+
+    val mpvDeband: Boolean
+        get() = s.mpv.deband
+
+    val mpvFramedrop: Boolean
+        get() = s.mpv.framedrop
+
+    val mpvHwdec: String
+        get() = s.mpv.hwdec
+
+    val mpvCacheSecs: Int
+        get() = s.mpv.cacheSecs
+
+    val mpvTlsVerify: Boolean
+        get() = s.mpv.tlsVerify
+
+    val mpvNetworkTimeout: Int
+        get() = s.mpv.networkTimeout
+
+    val customMpvParams: String
+        get() = s.mpv.customParams
 
     // 隐私 相關
 
     val isAnalyticsEnabled: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_ANALYTICS, true)
+        get() = s.misc.analyticsEnabled
+
+    val disablePredictiveBack: Boolean
+        get() = s.misc.disablePredictiveBack
+
+    val showExitConfirm: Boolean
+        get() = s.misc.exitConfirm
 
     // 下载 相關
 
     val downloadCountLimit: Int
-        get() = preferenceSp.getInt(
-            SettingsPreferenceKeys.DOWNLOAD_COUNT_LIMIT,
-            HanimeDownloadManager.MAX_CONCURRENT_DOWNLOAD_DEF
-        )
+        get() = s.download.countLimit
+
+    /** 限速档位下标，见 [SpeedLimitInterceptor.SPEED_BYTES] */
+    val downloadSpeedLimitIndex: Int
+        get() = s.download.speedLimitIndex
 
     val collapseDownloadedGroup: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.COLLAPSE_DOWNLOADED_GROUP,false)
+        get() = s.download.collapseDownloadedGroup
 
-    /**
-     * 下載時是否預設按系列自動建立分組，同時作為下載確認對話框的預設勾選狀態。
-     */
-    var downloadAutoGroup: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.DOWNLOAD_AUTO_GROUP, true)
-        set(value) = preferenceSp.edit {
-            putBoolean(SettingsPreferenceKeys.DOWNLOAD_AUTO_GROUP, value)
-        }
+    val downloadAutoGroup: Boolean
+        get() = s.download.autoGroup
 
-    /**
-     * 自動分組時分組名是否取自系列名（關閉時取自影片標題）。
-     * 於下載確認對話框選擇，並記住作為下次的預設選項。
-     */
-    var downloadGroupNameFromSeriesName: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.DOWNLOAD_GROUP_NAME_FROM_SERIES_NAME,
-            false,
-        )
-        set(value) = preferenceSp.edit {
-            putBoolean(SettingsPreferenceKeys.DOWNLOAD_GROUP_NAME_FROM_SERIES_NAME, value)
-        }
+    val downloadGroupNameFromSeriesName: Boolean
+        get() = s.download.groupNameFromSeriesName
 
-    /**
-     * 自動分組時是否將分組名快速轉換為繁體（關閉時轉為簡體）。
-     * 於下載確認對話框選擇，未曾選擇過時跟隨[視頻標題語言][videoLanguage]。
-     */
-    var downloadGroupNameTraditional: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.DOWNLOAD_GROUP_TRADITIONAL,
-            videoLanguage == "zht",
-        )
-        set(value) = preferenceSp.edit {
-            putBoolean(SettingsPreferenceKeys.DOWNLOAD_GROUP_TRADITIONAL, value)
-        }
+    /** 未选择过时跟随[視頻標題語言][videoLanguage]。 */
+    val downloadGroupNameTraditional: Boolean
+        get() = s.download.groupNameTraditional ?: (videoLanguage == "zht")
+
     val isUsePrivateStorage: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.USE_PRIVATE_STORAGE,true)
+        get() = s.download.usePrivateStorage
+
     val safDownloadPath: String?
-        get() = preferenceSp.getString(SafFileManager.KEY_TREE_URI,null)
+        get() = s.download.safTreeUri
 
-    val useDarkMode: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.USE_DARK_MODE,"always_off") ?: "always_off"
-    val themeColor: String?
-        get() = preferenceSp.getString(SettingsPreferenceKeys.THEME_COLOR, null)
-    val pureBlackDarkMode: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.PURE_BLACK_DARK_MODE, false)
-    val allowResumePlayback: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.ALLOW_RESUME_PLAYBACK,true)
-
-    val searchArtistIgnoreVideoType: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.SEARCH_ARTIST_IGNORE_VIDEO_TYPE,false)
-
-    val disableMobileDataWarning: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.DISABLE_MOBILE_DATA_WARNING,false)
-
-    val disablePredictiveBack: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.DISABLE_PREDICTIVE_BACK, false)
-
-    /** 应用字体缩放档位，默认 [AppFontScale.Normal]。 */
-    val appFontScale: AppFontScale
-        get() = AppFontScale.fromKey(
-            preferenceSp.getString(SettingsPreferenceKeys.APP_FONT_SCALE, AppFontScale.DEFAULT.key)
-        )
-
-    /** 「显示大小」兼容模式：保证逻辑宽度不小于 [AppDisplayDensity.MIN_LOGICAL_WIDTH_DP]，默认开启。 */
-    val ignoreSystemDisplaySize: Boolean
-        get() = preferenceSp.getBoolean(
-            SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE,
-            AppDisplayDensity.DEFAULT_ENABLED,
-        )
-
-    val showExitConfirm: Boolean
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.SHOW_EXIT_CONFIRM, true)
-
-    /**
-     * MPV播放器设置
-     */
-    val mpvProfile: String // 预设模式
-        get() = preferenceSp.getString(SettingsPreferenceKeys.MPV_PROFILE, "fast") ?: "fast"
-
-    val enableGPUNextRenderer: Boolean // gpu-next 渲染器
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.ENABLE_GPU_NEXT_RENDERER, false)
-
-    val mpvInterpolation: Boolean  // 插帧相关
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.MPV_INTERPOLATION, false)
-
-    val mpvDeband: Boolean  // 去色带
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.MPV_DEBAND, true)
-
-    val mpvFramedrop: Boolean  // GPU 繁忙时允许丢帧
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.MPV_FRAMEDROP, true)
-
-    val mpvHwdec: String  // 硬件解码
-        get() = preferenceSp.getString(SettingsPreferenceKeys.MPV_HWDEC, "Auto")?: "Auto"
-
-    val mpvCacheSecs: Int  // 预缓存秒数
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.MPV_CACHE_SECS, 60)
-
-    val mpvTlsVerify: Boolean  // 忽略证书验证
-        get() = preferenceSp.getBoolean(SettingsPreferenceKeys.MPV_TLS_VERIFY, true)
-
-    val mpvNetworkTimeout: Int  // 请求超时
-        get() = preferenceSp.getInt(SettingsPreferenceKeys.MPV_NETWORK_TIMEOUT, 10)
-
-    val customMpvParams: String
-        get() = preferenceSp.getString(SettingsPreferenceKeys.CUSTOM_PARAMS,"")?: ""
-
-    /**
-     * 对应关系详见 [SpeedLimitInterceptor.SPEED_BYTES]
-     */
+    /** 对应关系详见 [SpeedLimitInterceptor.SPEED_BYTES] */
     val downloadSpeedLimit: Long
-        get() {
-            val index = preferenceSp.getInt(
-                SettingsPreferenceKeys.DOWNLOAD_SPEED_LIMIT,
-                SpeedLimitInterceptor.NO_LIMIT_INDEX
-            )
-            return SpeedLimitInterceptor.SPEED_BYTES[index]
-        }
+        get() = SpeedLimitInterceptor.SPEED_BYTES[s.download.speedLimitIndex]
 }

@@ -11,13 +11,12 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import com.yenaly.han1meviewer.Preferences.cloudFlareCookie
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.screen.web.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.util.CookieString
 import com.yenaly.han1meviewer.util.HAnalytics
 
 class CloudflareActivity : BaseActivity() {
@@ -116,7 +115,7 @@ class CloudflareActivity : BaseActivity() {
                                 ) {
                                     val cookies = cookieMgr.getCookie(url) ?: ""
                                     if (cookies.contains("cf_clearance")) {
-                                        cloudFlareCookie = CookieString(cookies)
+                                        AppDataStore.session.set { it.copy(cloudFlareCookie = cookies) }
                                         cookieMgr.flush()
                                         onFinished?.invoke()
                                         onFinished = null

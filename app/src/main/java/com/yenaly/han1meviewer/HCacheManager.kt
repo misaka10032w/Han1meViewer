@@ -4,11 +4,10 @@ import android.content.Context
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.WorkerThread
-import androidx.core.content.edit
 import com.yenaly.han1meviewer.logic.DatabaseRepo
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.ui.component.GlobalDialogs
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
 import com.yenaly.han1meviewer.util.SafFileManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,9 +96,7 @@ object HCacheManager {
             if (shouldSwitch) {
                 notify(context)
                 Log.w("FileSave", "⛔ 写入失败 (${e.message})，切换为私有路径")
-                Preferences.preferenceSp.edit {
-                    putBoolean(SettingsPreferenceKeys.USE_PRIVATE_STORAGE, true)
-                }
+                AppDataStore.settings.set { it.copy(download = it.download.copy(usePrivateStorage = true)) }
                 return saveHanimeVideoInfo(context, videoCode, info) // ⬅️ 重试一次
             }
 

@@ -2,9 +2,7 @@ package com.yenaly.han1meviewer.logic
 
 import android.content.Context
 import android.net.Uri
-import androidx.core.content.edit
 import com.yenaly.han1meviewer.BuildConfig
-import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
 import com.yenaly.han1meviewer.logic.dao.HistoryDatabase
@@ -17,15 +15,25 @@ import com.yenaly.han1meviewer.logic.entity.download.DownloadCategoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeCategoryCrossRef
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
+import com.yenaly.han1meviewer.logic.prefs.MapReader
+import com.yenaly.han1meviewer.logic.prefs.SessionState
+import com.yenaly.han1meviewer.logic.prefs.applyLegacy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.OutputStream
 
+/**
+ * 备份 / 恢复。v2 起直接序列化 [AppSettings] 与 [SessionState]（含登录态）；
+ * 仍可导入 v1 文件里的 `settings` 键值表，走与 SharedPreferences 迁移相同的键位映射。
+ */
 object BackupManager {
-    private const val BACKUP_VERSION = 1
+    private const val BACKUP_VERSION = 2
 
     private val json = Json {
         ignoreUnknownKeys = true
+        coerceInputValues = true
         prettyPrint = true
         encodeDefaults = true
     }
@@ -36,6 +44,9 @@ object BackupManager {
         val appVersionCode: Int = BuildConfig.VERSION_CODE,
         val appVersionName: String = BuildConfig.VERSION_NAME,
         val exportedAt: Long = System.currentTimeMillis(),
+        val appSettings: AppSettings? = null,
+        val session: SessionState? = null,
+        /** v1 格式的设置键值表，只用于导入旧文件。 */
         val settings: Map<String, PreferenceValue>? = null,
         val hKeyframes: List<HKeyframeEntity>? = null,
         val checkInRecords: List<CheckInRecordEntity>? = null,
@@ -49,23 +60,37 @@ object BackupManager {
 
     @Serializable
     private sealed interface PreferenceValue {
-        @Serializable
-        data class BooleanValue(val value: Boolean) : PreferenceValue
+        val raw: Any?
 
         @Serializable
-        data class FloatValue(val value: Float) : PreferenceValue
+        data class BooleanValue(val value: Boolean) : PreferenceValue {
+            override val raw: Any get() = value
+        }
 
         @Serializable
-        data class IntValue(val value: Int) : PreferenceValue
+        data class FloatValue(val value: Float) : PreferenceValue {
+            override val raw: Any get() = value
+        }
 
         @Serializable
-        data class LongValue(val value: Long) : PreferenceValue
+        data class IntValue(val value: Int) : PreferenceValue {
+            override val raw: Any get() = value
+        }
 
         @Serializable
-        data class StringValue(val value: String) : PreferenceValue
+        data class LongValue(val value: Long) : PreferenceValue {
+            override val raw: Any get() = value
+        }
 
         @Serializable
-        data class StringSetValue(val value: Set<String>) : PreferenceValue
+        data class StringValue(val value: String) : PreferenceValue {
+            override val raw: Any get() = value
+        }
+
+        @Serializable
+        data class StringSetValue(val value: Set<String>) : PreferenceValue {
+            override val raw: Any get() = value
+        }
     }
 
     suspend fun exportTo(context: Context, uri: Uri) {
@@ -140,27 +165,24 @@ object BackupManager {
             }
         }
 
-        backup.settings?.let { settings ->
-            Preferences.preferenceSp.edit {
-                settings.forEach { (key, value) ->
-                    when (value) {
-                        is PreferenceValue.BooleanValue -> putBoolean(key, value.value)
-                        is PreferenceValue.FloatValue -> putFloat(key, value.value)
-                        is PreferenceValue.IntValue -> putInt(key, value.value)
-                        is PreferenceValue.LongValue -> putLong(key, value.value)
-                        is PreferenceValue.StringSetValue -> putStringSet(key, value.value)
-                        is PreferenceValue.StringValue -> putString(key, value.value)
-                    }
-                }
+        when {
+            // v2：整体恢复到导出时的设置与登录态
+            backup.appSettings != null -> {
+                AppDataStore.settings.update { backup.appSettings }
+                backup.session?.let { session -> AppDataStore.session.update { session } }
+            }
+            // v1：键值表叠加到当前设置上，键位映射与 SharedPreferences 迁移共用
+            backup.settings != null -> {
+                val reader = MapReader(backup.settings.mapValues { it.value.raw })
+                AppDataStore.settings.update { it.applyLegacy(reader) }
             }
         }
     }
 
     private suspend fun exportTo(context: Context, outputStream: OutputStream) {
         val backup = BackupData(
-            settings = Preferences.preferenceSp.all.mapValuesNotNull { (_, value) ->
-                value.toPreferenceValue()
-            },
+            appSettings = AppDataStore.settings.snapshot,
+            session = AppDataStore.session.snapshot,
             hKeyframes = MiscellanyDatabase.instance.hKeyframeDao.getAll(),
             checkInRecords = CheckInRecordDatabase.getDatabase(context).checkInDao().getAllRecords(),
             sideDishes = CheckInRecordDatabase.getDatabase(context).sideDishDao().getAll(),
@@ -172,25 +194,6 @@ object BackupManager {
         )
         outputStream.bufferedWriter().use { writer ->
             writer.write(json.encodeToString(backup))
-        }
-    }
-
-    private inline fun <K, V, R : Any> Map<K, V>.mapValuesNotNull(
-        transform: (Map.Entry<K, V>) -> R?
-    ): Map<K, R> {
-        return mapNotNull { entry -> transform(entry)?.let { entry.key to it } }.toMap()
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun Any?.toPreferenceValue(): PreferenceValue? {
-        return when (this) {
-            is Boolean -> PreferenceValue.BooleanValue(this)
-            is Float -> PreferenceValue.FloatValue(this)
-            is Int -> PreferenceValue.IntValue(this)
-            is Long -> PreferenceValue.LongValue(this)
-            is String -> PreferenceValue.StringValue(this)
-            is Set<*> -> PreferenceValue.StringSetValue(this.filterIsInstance<String>().toSet())
-            else -> null
         }
     }
 

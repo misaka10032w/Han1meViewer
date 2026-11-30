@@ -12,18 +12,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.settings.HKeyframeSettingsScreen
@@ -33,12 +32,6 @@ import com.yenaly.han1meviewer.ui.screen.settings.SharedHKeyframesScreen
 import com.yenaly.han1meviewer.ui.viewmodel.SettingsViewModel
 import com.yenaly.han1meviewer.util.copyToClipboard
 import kotlinx.serialization.json.Json
-
-private const val H_KEYFRAMES_ENABLE = "h_keyframes_enable"
-private const val SHOW_COMMENT_WHEN_COUNTDOWN = "show_comment_when_countdown"
-private const val SHARED_H_KEYFRAMES_ENABLE = "shared_h_keyframes_enable"
-private const val SHARED_H_KEYFRAMES_USE_FIRST = "shared_h_keyframes_use_first"
-private const val WHEN_COUNTDOWN_REMIND = "when_countdown_remind"
 
 @Composable
 fun HKeyframesTopBarActions(onImportClick: () -> Unit) {
@@ -186,32 +179,27 @@ fun HKeyframeSettingsRouteScreen(
     onNavigateToSharedHKeyframes: () -> Unit,
 ) {
     val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
-    val uiState = remember(refreshKey, context) { buildHKeyframeSettingsUiState(context) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
+    val uiState = remember(settings, context) { buildHKeyframeSettingsUiState(context) }
 
     HKeyframeSettingsScreen(
         state = uiState,
-        onHKeyframesEnableChange = {
-            saveBoolean(H_KEYFRAMES_ENABLE, it)
-            refreshKey++
+        onHKeyframesEnableChange = { enabled ->
+            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(enabled = enabled)) }
         },
         onOpenHKeyframeManage = onNavigateToHKeyframes,
-        onSharedHKeyframesEnableChange = {
-            saveBoolean(SHARED_H_KEYFRAMES_ENABLE, it)
-            refreshKey++
+        onSharedHKeyframesEnableChange = { enabled ->
+            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(sharedEnabled = enabled)) }
         },
-        onSharedHKeyframesUseFirstChange = {
-            saveBoolean(SHARED_H_KEYFRAMES_USE_FIRST, it)
-            refreshKey++
+        onSharedHKeyframesUseFirstChange = { useFirst ->
+            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(sharedUseFirst = useFirst)) }
         },
         onOpenSharedHKeyframeManage = onNavigateToSharedHKeyframes,
-        onShowCommentWhenCountdownChange = {
-            saveBoolean(SHOW_COMMENT_WHEN_COUNTDOWN, it)
-            refreshKey++
+        onShowCommentWhenCountdownChange = { enabled ->
+            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(showCommentWhenCountdown = enabled)) }
         },
-        onWhenCountdownRemindChange = {
-            Preferences.preferenceSp.edit { putInt(WHEN_COUNTDOWN_REMIND, it) }
-            refreshKey++
+        onWhenCountdownRemindChange = { seconds ->
+            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(countdownRemindSec = seconds)) }
         },
     )
 }

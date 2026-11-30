@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.preference.PreferenceManager
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.VIDEO_COMMENT_PREFIX
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.viewmodel.CommentViewModel
@@ -50,10 +50,8 @@ fun VideoRouteContent(
 ) {
     val hostUiState by videoViewModel.videoHostUiStateFlow.collectAsStateWithLifecycle()
     val commentBadgeCount by videoViewModel.commentBadgeCount.collectAsStateWithLifecycle()
-    val disableComments = remember {
-        PreferenceManager.getDefaultSharedPreferences(application)
-            .getBoolean("disable_comments", false)
-    }
+    val appSettings by AppDataStore.settings.state.collectAsStateWithLifecycle()
+    val disableComments = appSettings.home.disableComments
     val relatedAsTab = !fromDownload && com.yenaly.han1meviewer.Preferences.relatedVideoAsTab
     val tabs = remember(disableComments, commentBadgeCount, fromDownload, relatedAsTab) {
         buildList {

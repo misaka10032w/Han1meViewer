@@ -3,7 +3,6 @@ package com.yenaly.han1meviewer
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Process
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -23,6 +22,7 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.BaseApplication
 import com.yenaly.han1meviewer.logic.network.HDns
 import com.yenaly.han1meviewer.logic.network.HProxySelector
+import com.yenaly.han1meviewer.logic.prefs.isMainProcess
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import com.yenaly.han1meviewer.util.AnimeShaders
@@ -109,17 +109,10 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory {
             .apply()
     }
 
-    private fun isMainProcess(): Boolean {
-        val pid = Process.myPid()
-        val am = getSystemService(android.app.ActivityManager::class.java)
-        return am?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName == packageName
-    }
-
     override fun onCreate() {
         super.onCreate()
         if (!isMainProcess()) return
         initCrashX()
-        AppearancePreferences.init(this)
         ThemeUtils.applyDarkModeFromPreferences(this)
         ProxySelector.setDefault(HProxySelector())
         HProxySelector.rebuildNetwork()

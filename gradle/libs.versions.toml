@@ -26,7 +26,7 @@ roomKtx = "2.8.4"
 roomCompiler = "2.8.4"
 navigation3 = "1.2.1"
 navigationevent = "1.2.0"
-preferenceKtx = "1.2.1"
+datastore = "1.1.7"
 window = "1.5.1"
 workRuntime = "2.11.2"
 workRuntimeKtx = "2.11.2"
@@ -79,7 +79,8 @@ fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "roomRuntime" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "roomKtx" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
-preference-ktx = { group = "androidx.preference", name = "preference-ktx", version.ref = "preferenceKtx" }
+androidx-datastore = { group = "androidx.datastore", name = "datastore", version.ref = "datastore" }
+androidx-datastore-core-okio = { group = "androidx.datastore", name = "datastore-core-okio", version.ref = "datastore" }
 work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "workRuntime" }
 work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 # Compose
@@ -142,7 +143,7 @@ android-jetpack = [
     "lifecycle-viewmodel-ktx", "lifecycle-runtime-ktx", "lifecycle-livedata-ktx",
     "activity", "activity-ktx", "fragment", "fragment-ktx",
     "room-runtime", "room-ktx",
-    "preference-ktx",
+    "androidx-datastore", "androidx-datastore-core-okio",
     "work-runtime", "work-runtime-ktx"
 ]
 

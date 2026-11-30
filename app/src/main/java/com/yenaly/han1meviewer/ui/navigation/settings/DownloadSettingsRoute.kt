@@ -29,13 +29,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -43,12 +44,7 @@ import com.yenaly.han1meviewer.ui.component.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.screen.settings.DownloadSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.DownloadSettingsUiState
 import com.yenaly.han1meviewer.util.SafFileManager
-import com.yenaly.han1meviewer.util.SafFileManager.KEY_TREE_URI
 import com.yenaly.han1meviewer.worker.HanimeDownloadManager
-
-private const val DOWNLOAD_COUNT_LIMIT = "download_count_limit"
-private const val DOWNLOAD_SPEED_LIMIT = "download_speed_limit"
-private const val DOWNLOAD_USE_PRIVATE_STORAGE = "use_private_storage"
 
 @Composable
 fun DownloadSettingsRouteScreen(
@@ -56,7 +52,7 @@ fun DownloadSettingsRouteScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    var refreshKey by remember { mutableIntStateOf(0) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     var showDownloadPathDialog by remember { mutableStateOf(false) }
     var showRestoreDefaultConfirm by remember { mutableStateOf(false) }
     var showStoragePermissionDialog by remember { mutableStateOf(false) }
@@ -66,7 +62,7 @@ fun DownloadSettingsRouteScreen(
     var importMigrated by remember { mutableIntStateOf(0) }
     var importTotal by remember { mutableIntStateOf(0) }
     val dao = remember { DownloadDatabase.instance.hanimeDownloadDao }
-    val uiState = remember(refreshKey, context) { buildDownloadSettingsUiState(context) }
+    val uiState = remember(settings, context) { buildDownloadSettingsUiState(context) }
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied_toast)
@@ -79,9 +75,8 @@ fun DownloadSettingsRouteScreen(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             SafFileManager.persistUriPermission(context, result.data)
-            Preferences.preferenceSp.edit { putBoolean(DOWNLOAD_USE_PRIVATE_STORAGE, false) }
+            AppDataStore.settings.set { it.copy(download = it.download.copy(usePrivateStorage = false)) }
             GlobalToasts.show(resources.getString(R.string.directory_saved, result.data.toString()), level = GlobalToasts.ToastLevel.SUCCESS)
-            refreshKey++
         } else {
             GlobalToasts.show(noDirectorySelected, level = GlobalToasts.ToastLevel.INFO)
         }
@@ -129,23 +124,17 @@ fun DownloadSettingsRouteScreen(
             }
         },
         onDownloadCountLimitChange = { value ->
-            Preferences.preferenceSp.edit { putInt(DOWNLOAD_COUNT_LIMIT, value) }
+            AppDataStore.settings.set { it.copy(download = it.download.copy(countLimit = value)) }
             HanimeDownloadManager.maxConcurrentDownloadCount = value
-            refreshKey++
         },
         onDownloadSpeedLimitChange = { value ->
-            Preferences.preferenceSp.edit { putInt(DOWNLOAD_SPEED_LIMIT, value) }
-            refreshKey++
+            AppDataStore.settings.set { it.copy(download = it.download.copy(speedLimitIndex = value)) }
         },
         onDownloadAutoGroupChange = { checked ->
-            Preferences.downloadAutoGroup = checked
-            refreshKey++
+            AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = checked)) }
         },
         onCollapseDownloadedGroupChange = { checked ->
-            Preferences.preferenceSp.edit {
-                putBoolean(SettingsPreferenceKeys.COLLAPSE_DOWNLOADED_GROUP, checked)
-            }
-            refreshKey++
+            AppDataStore.settings.set { it.copy(download = it.download.copy(collapseDownloadedGroup = checked)) }
         },
     )
 
@@ -190,11 +179,9 @@ fun DownloadSettingsRouteScreen(
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            Preferences.preferenceSp.edit {
-                putBoolean(DOWNLOAD_USE_PRIVATE_STORAGE, true)
-                remove(KEY_TREE_URI)
+            AppDataStore.settings.set {
+                it.copy(download = it.download.copy(usePrivateStorage = true, safTreeUri = null))
             }
-            refreshKey++
             showRestoreDefaultConfirm = false
             GlobalToasts.show(defaultPathRestored, level = GlobalToasts.ToastLevel.SUCCESS)
         },
@@ -246,7 +233,6 @@ fun DownloadSettingsRouteScreen(
                         if (migrated == total) {
                             showImportProgress = false
                             GlobalToasts.show(resources.getString(R.string.import_complete, total), level = GlobalToasts.ToastLevel.SUCCESS)
-                            refreshKey++
                         }
                     }
                 }
@@ -307,25 +293,15 @@ private fun buildDownloadSettingsUiState(context: Context): DownloadSettingsUiSt
                     context,
                     Preferences.downloadCountLimit
                 ),
-                downloadSpeedLimitIndex = Preferences.preferenceSp.getInt(
-                    DOWNLOAD_SPEED_LIMIT,
-                    SpeedLimitInterceptor.NO_LIMIT_INDEX,
-                ),
-                downloadSpeedLimitSummary = SpeedLimitInterceptor.SPEED_BYTES[
-                    Preferences.preferenceSp.getInt(
-                        DOWNLOAD_SPEED_LIMIT,
-                        SpeedLimitInterceptor.NO_LIMIT_INDEX,
-                    )
-                ].toDownloadSpeedPrettyString(context),
+                downloadSpeedLimitIndex = Preferences.downloadSpeedLimitIndex,
+                downloadSpeedLimitSummary = SpeedLimitInterceptor.SPEED_BYTES[Preferences.downloadSpeedLimitIndex]
+                    .toDownloadSpeedPrettyString(context),
                 downloadAutoGroup = Preferences.downloadAutoGroup,
                 collapseDownloadedGroup = Preferences.collapseDownloadedGroup,
             )
         )?.name ?: uri.toString()
     }
-    val speedIndex = Preferences.preferenceSp.getInt(
-        DOWNLOAD_SPEED_LIMIT,
-        SpeedLimitInterceptor.NO_LIMIT_INDEX,
-    )
+    val speedIndex = Preferences.downloadSpeedLimitIndex
     return DownloadSettingsUiState(
         downloadPathSummary = pathSummary,
         downloadCountLimit = Preferences.downloadCountLimit,

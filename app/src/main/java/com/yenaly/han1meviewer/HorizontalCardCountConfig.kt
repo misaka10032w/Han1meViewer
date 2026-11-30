@@ -1,5 +1,8 @@
 package com.yenaly.han1meviewer
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class HorizontalCardCountConfig(
     val narrowCount: Float = DEFAULT_NARROW_COUNT,
     val compactCount: Float = DEFAULT_COMPACT_COUNT,

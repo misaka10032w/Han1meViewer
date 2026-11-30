@@ -9,8 +9,7 @@ import android.content.res.Resources
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import androidx.preference.PreferenceManager
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
+import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.util.findActivityOrNull
 import java.util.Locale
 
@@ -42,8 +41,7 @@ object AppLocale {
      * 字体与密度都要写进 [Configuration]，否则 Dialog 等独立窗口会各自按自身 context 解析。
      */
     fun wrap(context: Context): Context {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val lang = prefs.getString(SettingsPreferenceKeys.APP_LANGUAGE, "system") ?: "system"
+        val lang = Preferences.appLanguage
 
         val newLocale = localeFor(lang) ?: systemLocale()
 
@@ -53,20 +51,14 @@ object AppLocale {
         config.setLocale(newLocale)
 
         // 系统字体缩放限幅
-        val fontScalePref = AppFontScale.fromKey(
-            prefs.getString(SettingsPreferenceKeys.APP_FONT_SCALE, AppFontScale.DEFAULT.key)
-        )
-        config.fontScale = AppFontScale.resolve(config.fontScale, fontScalePref)
+        config.fontScale = AppFontScale.resolve(config.fontScale, Preferences.appFontScale)
 
         // 「显示大小」兼容：写进 Configuration 才能让独立窗口共用同一 density
         AppDisplayDensity.applyTo(
             config = config,
             metrics = context.resources.displayMetrics,
             displayWidthPx = displayRealWidthPx(),
-            enabled = prefs.getBoolean(
-                SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE,
-                AppDisplayDensity.DEFAULT_ENABLED,
-            ),
+            enabled = Preferences.ignoreSystemDisplaySize,
         )
 
         return context.createConfigurationContext(config)
@@ -77,11 +69,8 @@ object AppLocale {
      * 供 LocalContext（主内容 stringResource）和 [applyRuntimeConfiguration]（独立窗口）共用。
      */
     fun wrapForRuntime(context: Context): Context {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val language = prefs.getString(SettingsPreferenceKeys.APP_LANGUAGE, "system") ?: "system"
-        val fontScalePref = AppFontScale.fromKey(
-            prefs.getString(SettingsPreferenceKeys.APP_FONT_SCALE, AppFontScale.DEFAULT.key)
-        )
+        val language = Preferences.appLanguage
+        val fontScalePref = Preferences.appFontScale
         val systemConfig = Resources.getSystem().configuration
         val config = Configuration(systemConfig)
         // 保留 AppCompat 的夜间模式，避免独立窗口拿到系统明暗而不是应用内选择
@@ -93,10 +82,7 @@ object AppLocale {
             config = config,
             metrics = Resources.getSystem().displayMetrics,
             displayWidthPx = displayRealWidthPx(),
-            enabled = prefs.getBoolean(
-                SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE,
-                AppDisplayDensity.DEFAULT_ENABLED,
-            ),
+            enabled = Preferences.ignoreSystemDisplaySize,
         )
         return context.applicationContext.createConfigurationContext(config)
     }
@@ -147,8 +133,7 @@ object AppLocale {
      * 必须在 Activity 启动后调用一次，后续系统语言变化才不会把显式应用语言冲掉。
      */
     fun syncApplicationLocales(context: Context) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val language = prefs.getString(SettingsPreferenceKeys.APP_LANGUAGE, "system") ?: "system"
+        val language = Preferences.appLanguage
         val desired = localesFor(language)
         if (AppCompatDelegate.getApplicationLocales() != desired) {
             AppCompatDelegate.setApplicationLocales(desired)

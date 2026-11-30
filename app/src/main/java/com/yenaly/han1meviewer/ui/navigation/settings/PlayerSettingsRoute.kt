@@ -3,32 +3,25 @@ package com.yenaly.han1meviewer.ui.navigation.settings
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.player.PlayerDefaults
 import com.yenaly.han1meviewer.ui.player.kernel.KernelType
 import com.yenaly.han1meviewer.ui.screen.settings.PlayerSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.PlayerSettingsUiState
-
-private const val PLAYER_SWITCH_PLAYER_KERNEL = "switch_player_kernel"
-private const val PLAYER_SHOW_BOTTOM_PROGRESS = "show_bottom_progress"
-private const val PLAYER_SPEED = "player_speed"
-private const val PLAYER_SLIDE_SENSITIVITY = "slide_sensitivity"
-private const val PLAYER_LONG_PRESS_SPEED_TIMES = "long_press_speed_times"
 
 @Composable
 fun PlayerSettingsRouteScreen(
     onNavigateToMpvSettings: () -> Unit,
 ) {
     val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
-    val uiState = remember(refreshKey, context) { buildPlayerSettingsUiState(context) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
+    val uiState = remember(settings, context) { buildPlayerSettingsUiState(context) }
 
     PlayerSettingsScreen(
         state = uiState,
@@ -51,25 +44,24 @@ fun PlayerSettingsRouteScreen(
             stringResource(R.string.d_speed_times, 3.8f) to "3.8",
             stringResource(R.string.d_speed_times, 4f) to "4",
         ),
-        onKernelChange = {
-            saveString(PLAYER_SWITCH_PLAYER_KERNEL, it)
-            refreshKey++
+        onKernelChange = { kernel ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(switchPlayerKernel = kernel)) }
         },
-        onShowBottomProgressChange = {
-            saveBoolean(PLAYER_SHOW_BOTTOM_PROGRESS, it)
-            refreshKey++
+        onShowBottomProgressChange = { enabled ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(showBottomProgress = enabled)) }
         },
-        onPlayerSpeedChange = {
-            saveString(PLAYER_SPEED, it)
-            refreshKey++
+        onPlayerSpeedChange = { speed ->
+            AppDataStore.settings.set {
+                it.copy(player = it.player.copy(playerSpeed = speed.toFloatOrNull() ?: it.player.playerSpeed))
+            }
         },
-        onLongPressSpeedChange = {
-            saveString(PLAYER_LONG_PRESS_SPEED_TIMES, it)
-            refreshKey++
+        onLongPressSpeedChange = { times ->
+            AppDataStore.settings.set {
+                it.copy(player = it.player.copy(longPressSpeedTimes = times.toFloatOrNull() ?: it.player.longPressSpeedTimes))
+            }
         },
-        onSlideSensitivityChange = {
-            Preferences.preferenceSp.edit { putInt(PLAYER_SLIDE_SENSITIVITY, it) }
-            refreshKey++
+        onSlideSensitivityChange = { sensitivity ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(slideSensitivity = sensitivity)) }
         },
         onOpenMpvSettings = onNavigateToMpvSettings,
     )

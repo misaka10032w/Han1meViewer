@@ -1,5 +1,8 @@
 package com.yenaly.han1meviewer
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class SearchGridColumnsConfig(
     val compactColumns: Int = DEFAULT_COMPACT_COLUMNS,
     val mediumColumns: Int = DEFAULT_MEDIUM_COLUMNS,

@@ -63,9 +63,6 @@ fun checkBadGuy(context: Context, res: Int): IntArray {
     try {
         val sha = getSha(context, res)
         return if (!isLegalBuild(context, sha)){
-    //            Preferences.preferenceSp.edit {
-    //                putString(NetworkSettingsFragment.DOMAIN_NAME,"http://hanime.c0m")
-    //            }
             intArrayOf(R.string.app_tampered, R.string.app_tampered)
         } else {
             intArrayOf(R.string.introduction, R.string.comment)

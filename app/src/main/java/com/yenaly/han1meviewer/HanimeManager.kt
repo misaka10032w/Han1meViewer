@@ -2,10 +2,8 @@ package com.yenaly.han1meviewer
 
 import android.webkit.CookieManager
 import androidx.core.text.parseAsHtml
-import com.yenaly.han1meviewer.Preferences.isAlreadyLogin
-import com.yenaly.han1meviewer.Preferences.loginCookie
 import com.yenaly.han1meviewer.logic.network.HCookieJar
-import com.yenaly.han1meviewer.util.CookieString
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import kotlinx.serialization.json.Json
 
 @JvmField
@@ -69,15 +67,23 @@ fun String.toVideoCode() = videoUrlRegex.find(this)?.groupValues?.get(1)
 // log in and log out
 
 fun logout() {
-    isAlreadyLogin = false
-    loginCookie = CookieString(EMPTY_STRING)
+    AppDataStore.session.logout()
+    clearWebCookies()
+}
+
+/** 同 [logout]，但等登录态落盘后再返回；用于写完立刻重启进程的路径。 */
+suspend fun logoutAndPersist() {
+    AppDataStore.session.update { it.copy(isLoggedIn = false, loginCookie = "") }
+    clearWebCookies()
+}
+
+private fun clearWebCookies() {
     HCookieJar.cookieMap.clear()
     CookieManager.getInstance().removeAllCookies(null)
 }
 
 fun login(cookies: String) {
-    isAlreadyLogin = true
-    loginCookie = CookieString(cookies)
+    AppDataStore.session.login(cookies)
 }
 
 fun login(cookies: List<String>) {

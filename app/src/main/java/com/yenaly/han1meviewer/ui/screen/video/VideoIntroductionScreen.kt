@@ -85,13 +85,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import coil3.compose.AsyncImage
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ResolutionLinkMap
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.PageState
@@ -105,7 +105,6 @@ import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.lazy.LazyRow
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeVideoIntroduction
 import com.yenaly.han1meviewer.ui.screen.rememberCardResponsiveWidth
@@ -603,13 +602,13 @@ private fun DownloadConfirmDialog(
 
     fun onNameSourceChange(fromSeriesName: Boolean) {
         nameFromSeriesName = fromSeriesName
-        Preferences.downloadGroupNameFromSeriesName = fromSeriesName
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameFromSeriesName = fromSeriesName)) }
         regenerateGroupName()
     }
 
     fun onScriptConversionChange(toTraditional: Boolean) {
         nameTraditional = toTraditional
-        Preferences.downloadGroupNameTraditional = toTraditional
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameTraditional = toTraditional)) }
         regenerateGroupName()
     }
 
@@ -696,7 +695,7 @@ private fun DownloadConfirmDialog(
                             checked = autoGroup,
                             onCheckedChange = { checked ->
                                 autoGroup = checked
-                                Preferences.downloadAutoGroup = checked
+                                AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = checked)) }
                             },
                         )
                     }
@@ -1036,9 +1035,7 @@ private fun PlaylistBottomSheet(
                         checked = autoPlayNext,
                         onCheckedChange = { checked ->
                             autoPlayNext = checked
-                            Preferences.preferenceSp.edit {
-                                putBoolean(SettingsPreferenceKeys.AUTO_PLAY_NEXT, checked)
-                            }
+                            AppDataStore.settings.set { it.copy(player = it.player.copy(autoPlayNext = checked)) }
                         },
                     )
                 }

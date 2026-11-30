@@ -52,10 +52,10 @@ const val PREVIEW_COMMENT_PREFIX = "preview"
  */
 const val NEW_ANIME_PREVIEW_GENRE = "新番預告"
 
-// base url
+// base url（必须是 getter：Preferences 可变，顶层 val 只会在类加载时取一次）
 
-@JvmField
-val HANIME_BASE_URL = Preferences.baseUrl
+val HANIME_BASE_URL: String
+    get() = Preferences.baseUrl
 
 /**
  * 如果添加备选网址别忘了确认[String.toVideoCode]的videoUrlRegex
@@ -66,8 +66,8 @@ object HanimeConstants {
     val ANIME_URL = arrayOf("https://hanime1.me/","https://hanime1.com/","https://hanimeone.me/")
 }
 
-@JvmField
-val HANIME_LOGIN_URL = HANIME_BASE_URL + "login"
+val HANIME_LOGIN_URL: String
+    get() = HANIME_BASE_URL + "login"
 
 // 媒體 CDN
 
@@ -101,14 +101,6 @@ const val HA1_GITHUB_RELEASES_URL = "$HA1_GITHUB_URL/releases"
 
 const val HA1_GITHUB_API_URL = "https://api.github.com/repos/misaka10032w/Han1meViewer/"
 const val FIREBASE_REALTIME_DATABASE = "https://han1meviewer-86e5f-default-rtdb.asia-southeast1.firebasedatabase.app/"
-// for Shared Preference
-
-const val LOGIN_COOKIE = "cookie"
-const val SAVED_USER_ID = "saved_user_id"
-
-const val CLOUDFLARE_COOKIE = "cf_cookie"
-
-const val ALREADY_LOGIN = "already_login"
 
 // Notification
 

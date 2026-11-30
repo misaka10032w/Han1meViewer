@@ -1,6 +1,7 @@
 package com.yenaly.han1meviewer.util
 
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.videoUrlRegex
 
 /**
@@ -26,7 +27,7 @@ object ClipboardVideoLinkGuard {
 
         // 与上次读取到的内容相同，说明不是新复制的内容
         if (clipText == Preferences.lastHandledClipboard) return null
-        Preferences.lastHandledClipboard = clipText
+        AppDataStore.settings.set { it.copy(misc = it.misc.copy(lastHandledClipboard = clipText)) }
 
         // 本应用复制出去的分享文本，不再提示
         if (clipText.contains(SELF_SHARE_SUFFIX)) return null

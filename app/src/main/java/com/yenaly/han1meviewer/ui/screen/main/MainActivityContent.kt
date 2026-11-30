@@ -25,6 +25,7 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.CloudFlareBlockedException
 import com.yenaly.han1meviewer.logic.model.github.Latest
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.ChoiceDialog
@@ -94,7 +95,7 @@ fun MainActivityContent(
         val updateDownloadBackground = stringResource(R.string.update_download_background)
 
         val homeState by viewModel.homePageFlow.collectAsStateWithLifecycle()
-        val isLoggedIn by Preferences.loginStateFlow.collectAsStateWithLifecycle()
+        val isLoggedIn by AppDataStore.session.isLoggedIn.collectAsStateWithLifecycle()
         val headerAvatarUrl = if (isLoggedIn) {
             (homeState as? PageState.Success)?.info?.page?.avatarUrl
         } else {
@@ -114,7 +115,9 @@ fun MainActivityContent(
         }
         LaunchedEffect(Unit) {
             AppViewModel.pendingUpdateDialog.collect { latest ->
-                Preferences.lastUpdatePopupTime = kotlin.time.Clock.System.now().epochSeconds
+                AppDataStore.settings.update {
+                    it.copy(update = it.update.copy(lastPopupTime = kotlin.time.Clock.System.now().epochSeconds))
+                }
                 pendingUpdate = latest
             }
         }
@@ -201,7 +204,7 @@ fun MainActivityContent(
                 UsageNoticeDialog(
                     visible = showUsageNotice,
                     onAccepted = {
-                        Preferences.usageNoticeAccepted = true
+                        AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
                         showUsageNotice = false
                     },
                     onDeclined = { activity.finish() },

@@ -27,8 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.EMPTY_STRING
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
@@ -38,8 +38,10 @@ import com.yenaly.han1meviewer.logic.network.HDns
 import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
 import com.yenaly.han1meviewer.logic.network.ServiceCreator
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.NetworkSettings
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.logout
+import com.yenaly.han1meviewer.logoutAndPersist
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.runAfterUiSettles
@@ -49,31 +51,38 @@ import com.yenaly.han1meviewer.ui.screen.settings.NetworkSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.NetworkSettingsUiState
 import com.yenaly.han1meviewer.util.ActivityManager
 import com.yenaly.han1meviewer.util.applicationContext
+import kotlinx.coroutines.launch
 import okhttp3.Request
 import java.net.InetAddress
 import java.util.concurrent.Executors
 import com.yenaly.han1meviewer.ui.component.InfoDialog
 
-private const val NETWORK_PROXY_TYPE = "proxy_type"
-private const val NETWORK_PROXY_IP = "proxy_ip"
-private const val NETWORK_PROXY_PORT = "proxy_port"
-private const val NETWORK_DOMAIN_NAME = "domain_name"
-private const val NETWORK_SELECTED_BASE_URL = "selectedBaseUrl"
-private const val NETWORK_USE_CUSTOM_MIRROR_SITE = "use_custom_mirror_site"
-private const val NETWORK_CUSTOM_MIRROR_SITE = "custom_mirror_site"
-private const val NETWORK_APPEND_CUSTOM_MIRROR_PATH = "append_custom_mirror_path"
-private const val NETWORK_USE_BUILT_IN_HOSTS = "use_built_in_hosts"
-private const val NETWORK_USE_BACKUP_MEDIA_CDN = "use_backup_media_cdn"
-private const val NETWORK_CUSTOM_HOSTS_DATA = "custom_hosts_data"
-private const val NETWORK_USE_DOH = "use_doh"
-private const val NETWORK_DOH_PRESET = "doh_preset"
-private const val NETWORK_DOH_CUSTOM_URL = "doh_custom_url"
-private const val NETWORK_DOH_BOOTSTRAP_IPS = "doh_bootstrap_ips"
-private const val NETWORK_DOH_TIMEOUT_SECONDS = "doh_timeout_seconds"
-
 private enum class DohConflictTarget {
     EnableDoH,
     EnableBuiltInHosts,
+}
+
+private fun saveDohSettings(
+    enabled: Boolean,
+    preset: String,
+    url: String,
+    bootstrapIps: String,
+    timeoutSeconds: Int,
+    transform: (NetworkSettings) -> NetworkSettings = { it },
+) {
+    AppDataStore.settings.set {
+        it.copy(
+            network = transform(
+                it.network.copy(
+                    useDoH = enabled,
+                    dohPreset = preset,
+                    dohCustomUrl = url,
+                    dohBootstrapIps = bootstrapIps,
+                    dohTimeoutSeconds = timeoutSeconds.coerceIn(1, 60),
+                )
+            )
+        )
+    }
 }
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -81,7 +90,7 @@ private enum class DohConflictTarget {
 fun NetworkSettingsRouteScreen() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var refreshKey by remember { mutableIntStateOf(0) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     var currentHost by remember { mutableStateOf(Preferences.baseUrl) }
     var isDelayTesting by remember { mutableStateOf(false) }
     var isDohTesting by remember { mutableStateOf(false) }
@@ -110,7 +119,7 @@ fun NetworkSettingsRouteScreen() {
     val delayHandler = remember { Handler(Looper.getMainLooper()) }
     val dohHandler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember { Executors.newCachedThreadPool() }
-    val uiState = remember(refreshKey, context) { buildNetworkSettingsUiState(context) }
+    val uiState = remember(settings, context) { buildNetworkSettingsUiState(context) }
     val networkTimeoutText = stringResource(R.string.network_timeout_text)
     val invalidIpOrPort = stringResource(R.string.invalid_ip_or_port)
     val actionNotSupport = stringResource(R.string.action_app_open_by_default_settings_not_support)
@@ -270,8 +279,7 @@ fun NetworkSettingsRouteScreen() {
         },
         useBackupMediaCdn = Preferences.useBackupMediaCdn,
         onUseBackupMediaCdnChange = { value ->
-            Preferences.preferenceSp.edit { putBoolean(NETWORK_USE_BACKUP_MEDIA_CDN, value) }
-            refreshKey++
+            AppDataStore.settings.set { it.copy(network = it.network.copy(useBackupMediaCdn = value)) }
             showHostsRestartConfirm = true
         },
         onUseBuiltInHostsChange = { value ->
@@ -280,8 +288,7 @@ fun NetworkSettingsRouteScreen() {
                 pendingDohConflictTarget = DohConflictTarget.EnableBuiltInHosts
                 return@NetworkSettingsScreen
             }
-            Preferences.preferenceSp.edit { putBoolean(NETWORK_USE_BUILT_IN_HOSTS, value) }
-            refreshKey++
+            AppDataStore.settings.set { it.copy(network = it.network.copy(useBuiltInHosts = value)) }
             showHostsRestartConfirm = true
         },
         onSaveCustomHosts = { data ->
@@ -290,10 +297,7 @@ fun NetworkSettingsRouteScreen() {
                 showCustomHostsValidationError = errors
                 return@NetworkSettingsScreen
             }
-            Preferences.preferenceSp.edit(commit = true) {
-                putString(NETWORK_CUSTOM_HOSTS_DATA, data)
-            }
-            refreshKey++
+            AppDataStore.settings.set { it.copy(network = it.network.copy(customHostsData = data)) }
             if (Preferences.useBuiltInHosts) {
                 HanimeNetwork.rebuildNetwork()
             }
@@ -310,15 +314,8 @@ fun NetworkSettingsRouteScreen() {
                 pendingDohConflictTarget = DohConflictTarget.EnableDoH
                 return@NetworkSettingsScreen
             }
-            Preferences.preferenceSp.edit(commit = true) {
-                putBoolean(NETWORK_USE_DOH, enabled)
-                putString(NETWORK_DOH_PRESET, preset)
-                putString(NETWORK_DOH_CUSTOM_URL, url)
-                putString(NETWORK_DOH_BOOTSTRAP_IPS, bootstrapIps)
-                putInt(NETWORK_DOH_TIMEOUT_SECONDS, timeoutSeconds.coerceIn(1, 60))
-            }
+            saveDohSettings(enabled, preset, url, bootstrapIps, timeoutSeconds)
             currentHost = Preferences.baseUrl
-            refreshKey++
             HanimeNetwork.rebuildNetwork()
         },
         onOpenDelayTest = {
@@ -356,14 +353,17 @@ fun NetworkSettingsRouteScreen() {
             if (type == HProxySelector.TYPE_SOCKS) {
                 showSocks5Warning = true
             }
-            Preferences.preferenceSp.edit(commit = true) {
-                putInt(NETWORK_PROXY_TYPE, type)
-                putString(NETWORK_PROXY_IP, ip)
-                putInt(NETWORK_PROXY_PORT, port)
+            AppDataStore.settings.set {
+                it.copy(
+                    network = it.network.copy(
+                        proxyType = type,
+                        proxyIp = ip,
+                        proxyPort = port,
+                    )
+                )
             }
             HProxySelector.rebuildNetwork()
             HanimeNetwork.rebuildNetwork()
-            refreshKey++
         },
         onOpenApplyDeepLinks = { showApplyDeepLinksDialog = true },
     )
@@ -377,18 +377,23 @@ fun NetworkSettingsRouteScreen() {
         cancelable = false,
         onConfirm = {
             showDomainRestartConfirm = false
-            Preferences.preferenceSp.edit(commit = true) {
-                if (pendingDomainValue.isNotEmpty()) {
-                    putString(NETWORK_DOMAIN_NAME, pendingDomainValue)
-                    putString(NETWORK_SELECTED_BASE_URL, pendingDomainValue)
+            // 等设置落盘后再重启进程，否则新域名可能来不及保存
+            coroutineScope.launch {
+                AppDataStore.settings.update { s ->
+                    s.copy(
+                        network = s.network.copy(
+                            domainName = pendingDomainValue.ifEmpty { s.network.domainName },
+                            selectedBaseUrl = pendingDomainValue.ifEmpty { s.network.selectedBaseUrl },
+                            useCustomMirrorSite = pendingUseCustomMirrorSite,
+                            customMirrorSite = pendingCustomMirrorSite,
+                            appendCustomMirrorPath = pendingAppendCustomMirrorPath,
+                        )
+                    )
                 }
-                putBoolean(NETWORK_USE_CUSTOM_MIRROR_SITE, pendingUseCustomMirrorSite)
-                putString(NETWORK_CUSTOM_MIRROR_SITE, pendingCustomMirrorSite)
-                putBoolean(NETWORK_APPEND_CUSTOM_MIRROR_PATH, pendingAppendCustomMirrorPath)
-            }
-            logout()
-            coroutineScope.runAfterUiSettles {
-                ActivityManager.restart(killProcess = true)
+                logoutAndPersist()
+                coroutineScope.runAfterUiSettles {
+                    ActivityManager.restart(killProcess = true)
+                }
             }
         },
         onDismiss = {
@@ -462,25 +467,17 @@ fun NetworkSettingsRouteScreen() {
         dismissText = stringResource(R.string.cancel),
         cancelable = false,
         onConfirm = {
-            Preferences.preferenceSp.edit(commit = true) {
-                when (pendingDohConflictTarget) {
-                    DohConflictTarget.EnableDoH -> {
-                        putBoolean(NETWORK_USE_BUILT_IN_HOSTS, false)
-                        putBoolean(NETWORK_USE_DOH, pendingDohEnabled)
-                        putString(NETWORK_DOH_PRESET, pendingDohPreset)
-                        putString(NETWORK_DOH_CUSTOM_URL, pendingDohCustomUrl)
-                        putString(NETWORK_DOH_BOOTSTRAP_IPS, pendingDohBootstrapIps)
-                        putInt(NETWORK_DOH_TIMEOUT_SECONDS, pendingDohTimeoutSeconds.coerceIn(1, 60))
-                    }
+            when (pendingDohConflictTarget) {
+                DohConflictTarget.EnableDoH -> saveDohSettings(
+                    pendingDohEnabled, pendingDohPreset, pendingDohCustomUrl,
+                    pendingDohBootstrapIps, pendingDohTimeoutSeconds,
+                ) { it.copy(useBuiltInHosts = false) }
 
-                    DohConflictTarget.EnableBuiltInHosts -> {
-                        putBoolean(NETWORK_USE_DOH, false)
-                        putBoolean(NETWORK_USE_BUILT_IN_HOSTS, true)
-                    }
+                DohConflictTarget.EnableBuiltInHosts -> AppDataStore.settings.set {
+                    it.copy(network = it.network.copy(useDoH = false, useBuiltInHosts = true))
                 }
             }
             showDohConflictConfirm = false
-            refreshKey++
             HanimeNetwork.rebuildNetwork()
         },
         onDismiss = { showDohConflictConfirm = false },

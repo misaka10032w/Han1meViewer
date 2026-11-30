@@ -28,19 +28,40 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
-import com.yenaly.han1meviewer.AppearancePreferences
 import com.yenaly.han1meviewer.base.AppDisplayDensity
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.displayRealWidthPx
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppearanceSettings
 import com.yenaly.han1meviewer.util.findActivityOrNull
+
+/** 外观的解析视图：原始值来自 AppSettings.appearance，字体缩放在这里转成枚举。 */
+data class AppearanceState(
+    val darkMode: String,
+    val themeColor: String?,
+    val pureBlack: Boolean,
+    val language: String,
+    val fontScale: AppFontScale,
+    val ignoreSystemDisplaySize: Boolean,
+)
+
+fun AppearanceSettings.toAppearanceState() = AppearanceState(
+    darkMode = darkMode,
+    themeColor = themeColor,
+    pureBlack = pureBlack,
+    language = language,
+    fontScale = AppFontScale.fromKey(fontScale),
+    ignoreSystemDisplaySize = ignoreSystemDisplaySize,
+)
 
 @Composable
 fun HanimeTheme(
     darkTheme: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
-    val appearance by AppearancePreferences.state.collectAsState()
+    val settings by AppDataStore.settings.state.collectAsState()
+    val appearance = settings.appearance.toAppearanceState()
     val configuration = LocalConfiguration.current
     val isDark = darkTheme ?: when (appearance.darkMode) {
         "always_on" -> true

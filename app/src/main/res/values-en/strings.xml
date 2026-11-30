@@ -908,10 +908,10 @@ Recommendations are as follows:\n
     <string name="home_error_server_unavailable">The server is temporarily unavailable. Please try again later.</string>
     <string name="home_error_generic">Failed to load the page. Please check your network connection and try again.</string>
     <string name="backup_export_title">Export Data Backup</string>
-    <string name="backup_export_summary">Export settings, watch history, download groups and video info, H keyframes, and check-in records for device migration</string>
+    <string name="backup_export_summary">Export settings (including login credentials), watch history, download groups and video info, H keyframes, and check-in records for device migration. Keep the backup file safe</string>
     <string name="backup_import_title">Import Data Backup</string>
-    <string name="backup_import_summary">Restore settings, watch history, download groups and video info, H keyframes, and check-in records from a backup file</string>
-    <string name="backup_import_confirm_message">Importing will overwrite current settings, watch history, download groups and video info, H keyframes, and check-in records. The backup does not include video files. Continue?</string>
+    <string name="backup_import_summary">Restore settings (including login state), watch history, download groups and video info, H keyframes, and check-in records from a backup file</string>
+    <string name="backup_import_confirm_message">Importing will overwrite current settings (including login state), watch history, download groups and video info, H keyframes, and check-in records. The backup does not include video files. Continue?</string>
     <string name="backup_export_success">Data backup exported</string>
     <string name="backup_export_failed">Failed to export data backup</string>
     <string name="backup_import_success">Data backup imported</string>

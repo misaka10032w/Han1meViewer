@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 
 /**
  * Compose 页面使用的 Activity 基类，统一处理语言切换与 edge-to-edge。
@@ -25,6 +26,8 @@ open class BaseActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
+        // 先确保设置与登录态快照已就绪，再读语言/字体；否则首个组合会先看到默认值
+        AppDataStore.ensureLoaded()
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
 }
@@ -50,6 +53,7 @@ open class BaseFragmentActivity : AppCompatActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
+        AppDataStore.ensureLoaded()
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
 

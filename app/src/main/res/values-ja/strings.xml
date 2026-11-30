@@ -901,10 +901,10 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="home_error_server_unavailable">サーバーは一時的に利用できません。しばらくしてから再試行してください。</string>
     <string name="home_error_generic">ページの読み込みに失敗しました。ネットワーク接続を確認してから再試行してください。</string>
     <string name="backup_export_title">データバックアップをエクスポート</string>
-    <string name="backup_export_summary">設定、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録をエクスポートして機種変更時に復元できます</string>
+    <string name="backup_export_summary">設定（ログイン情報を含む）、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録をエクスポートして機種変更時に復元できます。バックアップファイルは大切に保管してください</string>
     <string name="backup_import_title">データバックアップをインポート</string>
-    <string name="backup_import_summary">バックアップファイルから設定、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録を復元します</string>
-    <string name="backup_import_confirm_message">インポートすると現在の設定、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録が上書きされます。バックアップには動画ファイル本体は含まれません。続行しますか？</string>
+    <string name="backup_import_summary">バックアップファイルから設定（ログイン状態を含む）、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録を復元します</string>
+    <string name="backup_import_confirm_message">インポートすると現在の設定（ログイン状態を含む）、視聴履歴、ダウンロードグループと動画情報、Hキーフレーム、チェックイン記録が上書きされます。バックアップには動画ファイル本体は含まれません。続行しますか？</string>
     <string name="backup_export_success">データバックアップをエクスポートしました</string>
     <string name="backup_export_failed">データバックアップのエクスポートに失敗しました</string>
     <string name="backup_import_success">データバックアップをインポートしました</string>

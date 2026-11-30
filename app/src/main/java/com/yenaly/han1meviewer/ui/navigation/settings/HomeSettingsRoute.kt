@@ -37,7 +37,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.analytics
@@ -47,6 +46,7 @@ import com.yenaly.han1meviewer.HA1_GITHUB_ISSUE_URL
 import com.yenaly.han1meviewer.HanimeApplication
 import com.yenaly.han1meviewer.HanimeConstants
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.BackupManager
 import com.yenaly.han1meviewer.logic.state.PageState
@@ -72,36 +72,6 @@ import com.yenaly.han1meviewer.util.folderSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val HOME_VIDEO_LANGUAGE = "video_language"
-private const val HOME_DEFAULT_VIDEO_QUALITY = "default_video_quality"
-private const val HOME_SHOW_PLAYED_INDICATOR = "show_played_indicator"
-private const val HOME_WATCHED_PROGRESS_THRESHOLD = "watched_progress_threshold"
-private const val HOME_SEARCH_PAGINATION = "search_pagination"
-private const val HOME_RELATED_VIDEO_AS_TAB = "related_video_as_tab"
-private const val HOME_ALLOW_PIP_MODE = "allow_pip_mode"
-private const val HOME_UPDATE_POPUP_INTERVAL_DAYS = "update_popup_interval_days"
-private const val HOME_USE_CI_UPDATE_CHANNEL = "use_ci_update_channel"
-private const val HOME_USE_ANALYTICS = "use_analytics"
-private const val HOME_FAKE_LAUNCHER_ICON = "pref_fake_launcher_icon"
-private const val HOME_USE_DARK_MODE = "use_dark_mode"
-private const val HOME_ALLOW_RESUME_PLAYBACK = "allow_resume_playback"
-private const val HOME_SEARCH_ARTIST_IGNORE_VIDEO_TYPE = "search_artist_ignore_video_type"
-private const val HOME_DISABLE_MOBILE_DATA_WARNING = "disable_mobile_data_warning"
-private const val HOME_DISABLE_PREDICTIVE_BACK = "disable_predictive_back"
-private const val HOME_SHOW_EXIT_CONFIRM = "show_exit_confirm"
-private const val HOME_DISABLE_COMMENTS = "disable_comments"
-private const val HOME_USE_LOCK_SCREEN = "use_lock_screen"
-private const val HOME_THEME_COLOR = "theme_color"
-private const val HOME_PURE_BLACK_DARK_MODE = "pure_black_dark_mode"
-private const val HOME_SEARCH_GRID_COLUMNS_COMPACT = "search_grid_columns_compact"
-private const val HOME_SEARCH_GRID_COLUMNS_MEDIUM = "search_grid_columns_medium"
-private const val HOME_SEARCH_GRID_COLUMNS_EXPANDED = "search_grid_columns_expanded"
-private const val HOME_SEARCH_GRID_COLUMNS_LARGE = "search_grid_columns_large"
-private const val HOME_HORIZONTAL_CARD_COUNT_NARROW = "horizontal_card_count_narrow"
-private const val HOME_HORIZONTAL_CARD_COUNT_COMPACT = "horizontal_card_count_compact"
-private const val HOME_HORIZONTAL_CARD_COUNT_MEDIUM = "horizontal_card_count_medium"
-private const val HOME_HORIZONTAL_CARD_COUNT_EXPANDED = "horizontal_card_count_expanded"
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,7 +109,7 @@ fun SettingsCategoryRouteScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val versionState by AppViewModel.versionFlow.collectAsStateWithLifecycle()
-    var refreshKey by remember { mutableIntStateOf(0) }
+    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     var cacheKey by remember { mutableIntStateOf(0) }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
     var showLicenseScreen by remember { mutableStateOf(false) }
@@ -237,7 +207,7 @@ fun SettingsCategoryRouteScreen(
             else -> context.getString(R.string.check_update_failed)
         }
     }
-    val uiState = remember(refreshKey, updateSummary, cacheSummary, launcherItems, context) {
+    val uiState = remember(settings, updateSummary, cacheSummary, launcherItems, context) {
         buildHomeSettingsUiState(
             context = context,
             launcherItems = launcherItems,
@@ -251,21 +221,17 @@ fun SettingsCategoryRouteScreen(
         state = uiState,
         onVideoLanguageChange = { value ->
             if (value != Preferences.videoLanguage) {
-                saveString(HOME_VIDEO_LANGUAGE, value)
+                AppDataStore.settings.set { it.copy(player = it.player.copy(videoLanguage = value)) }
                 showRestartConfirmDialog = true
             }
         },
         onVideoQualityChange = { value ->
-            saveString(HOME_DEFAULT_VIDEO_QUALITY, value)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(player = it.player.copy(videoQuality = value)) }
             GlobalToasts.show(context.getString(R.string.success_value, value), level = GlobalToasts.ToastLevel.SUCCESS)
         },
         onDarkModeChange = { value ->
             if (value != Preferences.useDarkMode) {
-                saveString(HOME_USE_DARK_MODE, value)
-                // 立即刷新设置项状态；follow_system 与 always_off 在浅色系统下
-                // 可能不会触发配置变化，必须手动刷新才能看到选择变化
-                refreshKey++
+                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(darkMode = value)) }
                 // MainActivity 已声明 uiMode，AppCompat 会原地更新资源而不是重建；
                 // 先等待弹窗关闭再切换，避免切换瞬间压在弹窗动画上
                 coroutineScope.runAfterUiSettles {
@@ -277,84 +243,60 @@ fun SettingsCategoryRouteScreen(
             if (enabled && !isPipPermissionGranted(context)) {
                 GlobalToasts.show(requestPipAlert, level = GlobalToasts.ToastLevel.WARNING)
                 openPipPermissionSettings(context)
-                saveBoolean(HOME_ALLOW_PIP_MODE, false)
-                refreshKey++
+                AppDataStore.settings.set { it.copy(player = it.player.copy(allowPipMode = false)) }
                 return@HomeSettingsScreen
             }
-            saveBoolean(HOME_ALLOW_PIP_MODE, enabled)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(player = it.player.copy(allowPipMode = enabled)) }
         },
-        onAllowResumePlaybackChange = {
-            saveBoolean(HOME_ALLOW_RESUME_PLAYBACK, it)
-            refreshKey++
+        onAllowResumePlaybackChange = { enabled ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(allowResumePlayback = enabled)) }
         },
-        onShowPlayedIndicatorChange = {
-            saveBoolean(HOME_SHOW_PLAYED_INDICATOR, it)
-            refreshKey++
+        onShowPlayedIndicatorChange = { enabled ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(showPlayedIndicator = enabled)) }
         },
-        onWatchedProgressThresholdChange = {
-            saveInt(HOME_WATCHED_PROGRESS_THRESHOLD, it)
-            refreshKey++
+        onWatchedProgressThresholdChange = { threshold ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(watchedProgressThreshold = threshold)) }
         },
-        onSearchPaginationChange = {
-            saveBoolean(HOME_SEARCH_PAGINATION, it)
-            refreshKey++
+        onSearchPaginationChange = { enabled ->
+            AppDataStore.settings.set { it.copy(home = it.home.copy(searchPagination = enabled)) }
         },
-        onRelatedVideoAsTabChange = {
-            saveBoolean(HOME_RELATED_VIDEO_AS_TAB, it)
-            refreshKey++
+        onRelatedVideoAsTabChange = { enabled ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(relatedVideoAsTab = enabled)) }
         },
-        onSearchArtistIgnoreVideoTypeChange = {
-            saveBoolean(HOME_SEARCH_ARTIST_IGNORE_VIDEO_TYPE, it)
-            refreshKey++
+        onSearchArtistIgnoreVideoTypeChange = { enabled ->
+            AppDataStore.settings.set { it.copy(home = it.home.copy(searchArtistIgnoreVideoType = enabled)) }
         },
-        onDisableMobileDataWarningChange = {
-            saveBoolean(HOME_DISABLE_MOBILE_DATA_WARNING, it)
-            refreshKey++
+        onDisableMobileDataWarningChange = { enabled ->
+            AppDataStore.settings.set { it.copy(player = it.player.copy(disableMobileDataWarning = enabled)) }
         },
-        onDisablePredictiveBackChange = {
-            saveBoolean(HOME_DISABLE_PREDICTIVE_BACK, it)
-            refreshKey++
+        onDisablePredictiveBackChange = { enabled ->
+            AppDataStore.settings.set { it.copy(misc = it.misc.copy(disablePredictiveBack = enabled)) }
         },
-        onShowExitConfirmChange = {
-            saveBoolean(HOME_SHOW_EXIT_CONFIRM, it)
-            refreshKey++
+        onShowExitConfirmChange = { enabled ->
+            AppDataStore.settings.set { it.copy(misc = it.misc.copy(exitConfirm = enabled)) }
         },
-        onDisableCommentsChange = {
-            saveBoolean(HOME_DISABLE_COMMENTS, it)
-            refreshKey++
+        onDisableCommentsChange = { enabled ->
+            AppDataStore.settings.set { it.copy(home = it.home.copy(disableComments = enabled)) }
         },
         onSearchGridColumnsConfigChange = { config ->
-            saveInt(HOME_SEARCH_GRID_COLUMNS_COMPACT, config.compactColumns)
-            saveInt(HOME_SEARCH_GRID_COLUMNS_MEDIUM, config.mediumColumns)
-            saveInt(HOME_SEARCH_GRID_COLUMNS_EXPANDED, config.expandedColumns)
-            saveInt(HOME_SEARCH_GRID_COLUMNS_LARGE, config.largeColumns)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(home = it.home.copy(searchGridColumns = config)) }
         },
         onHorizontalCardCountConfigChange = { config ->
-            saveString(HOME_HORIZONTAL_CARD_COUNT_NARROW, config.narrowCount.toString())
-            saveString(HOME_HORIZONTAL_CARD_COUNT_COMPACT, config.compactCount.toString())
-            saveString(HOME_HORIZONTAL_CARD_COUNT_MEDIUM, config.mediumCount.toString())
-            saveString(HOME_HORIZONTAL_CARD_COUNT_EXPANDED, config.expandedCount.toString())
-            refreshKey++
+            AppDataStore.settings.set { it.copy(home = it.home.copy(horizontalCardCount = config)) }
         },
         onThemeColorChange = { key ->
-            saveString(HOME_THEME_COLOR, key)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(themeColor = key)) }
         },
         onPureBlackDarkModeChange = { enabled ->
             if (enabled != Preferences.pureBlackDarkMode) {
-                saveBoolean(HOME_PURE_BLACK_DARK_MODE, enabled)
-                refreshKey++
+                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(pureBlack = enabled)) }
             }
         },
         onHomeCategoryPreferencesChange = { order, hiddenKeys ->
             saveHomeCategoryPreferences(order, hiddenKeys)
-            refreshKey++
         },
         onUseCIUpdateChannelChange = { value ->
-            saveBoolean(HOME_USE_CI_UPDATE_CHANNEL, value)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(update = it.update.copy(useCiUpdateChannel = value)) }
             AppViewModel.getLatestVersion()
         },
         onUseAnalyticsChange = { value ->
@@ -362,32 +304,20 @@ fun SettingsCategoryRouteScreen(
                 showAnalyticsDialog = true
                 return@HomeSettingsScreen
             }
-            saveBoolean(HOME_USE_ANALYTICS, true)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = true)) }
             Firebase.analytics.setAnalyticsCollectionEnabled(true)
         },
         onUseLockScreenChange = { value ->
-            if (value) {
-                if (!isDeviceSecureCompat(context)) {
-                    GlobalToasts.show(notSetSysLock, level = GlobalToasts.ToastLevel.WARNING)
-                    refreshKey++
-                    return@HomeSettingsScreen
-                }
+            if (value && !isDeviceSecureCompat(context)) {
+                GlobalToasts.show(notSetSysLock, level = GlobalToasts.ToastLevel.WARNING)
+                return@HomeSettingsScreen
             }
-            saveBoolean(HOME_USE_LOCK_SCREEN, value)
-            refreshKey++
+            AppDataStore.settings.set { it.copy(home = it.home.copy(useLockScreen = value)) }
         },
         onOpenPlayerSettings = onNavigateToPlayerSettings,
         onOpenAppLanguageSettings = { value ->
-            val old = Preferences.preferenceSp.getString(
-                SettingsPreferenceKeys.APP_LANGUAGE,
-                "system"
-            ) ?: "system"
-            if (old != value) {
-                Preferences.preferenceSp.edit {
-                    putString(SettingsPreferenceKeys.APP_LANGUAGE, value)
-                }
-                refreshKey++
+            if (Preferences.appLanguage != value) {
+                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(language = value)) }
                 // MainActivity 声明了 locale|layoutDirection，AppCompat / 框架会
                 // 原地更新 Resources，不再重建 Activity。
                 AppLocale.applyAppLanguage(value)
@@ -396,16 +326,12 @@ fun SettingsCategoryRouteScreen(
         onAppFontScaleChange = { key ->
             val pref = AppFontScale.fromKey(key)
             if (pref != Preferences.appFontScale) {
-                Preferences.preferenceSp.edit {
-                    putString(SettingsPreferenceKeys.APP_FONT_SCALE, pref.key)
-                }
-                refreshKey++
+                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(fontScale = pref.key)) }
             }
         },
         onIgnoreSystemDisplaySizeChange = { enabled ->
             if (enabled != Preferences.ignoreSystemDisplaySize) {
-                saveBoolean(SettingsPreferenceKeys.IGNORE_SYSTEM_DISPLAY_SIZE, enabled)
-                refreshKey++
+                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(ignoreSystemDisplaySize = enabled)) }
             }
         },
         onCheckUpdate = {
@@ -416,9 +342,8 @@ fun SettingsCategoryRouteScreen(
                 AppViewModel.getLatestVersion(forceShow = true)
             }
         },
-        onUpdatePopupIntervalDaysChange = {
-            Preferences.preferenceSp.edit { putInt(HOME_UPDATE_POPUP_INTERVAL_DAYS, it) }
-            refreshKey++
+        onUpdatePopupIntervalDaysChange = { days ->
+            AppDataStore.settings.set { it.copy(update = it.update.copy(popupIntervalDays = days)) }
         },
         onOpenFakeLauncherIcon = { showLauncherPicker = true },
         onOpenOpenSourceLicense = { showLicenseScreen = true },
@@ -456,7 +381,6 @@ fun SettingsCategoryRouteScreen(
                     .onSuccess {
                         withContext(Dispatchers.Main) {
                             GlobalToasts.show(backupImportSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                            refreshKey++
                             activity.recreate()
                         }
                     }
@@ -483,7 +407,6 @@ fun SettingsCategoryRouteScreen(
                 val success = cacheDir?.deleteRecursively() == true
                 withContext(Dispatchers.Main) {
                     cacheKey++
-                    refreshKey++
                     if (success) {
                         GlobalToasts.show(clearSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
                     } else {
@@ -517,8 +440,7 @@ fun SettingsCategoryRouteScreen(
             content = { Text(text = analyticsMessage) },
             onConfirm = { showAnalyticsDialog = false },
             onDismiss = {
-                saveBoolean(HOME_USE_ANALYTICS, false)
-                refreshKey++
+                AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = false)) }
                 Firebase.analytics.setAnalyticsCollectionEnabled(false)
                 showAnalyticsDialog = false
             },
@@ -560,14 +482,11 @@ fun SettingsCategoryRouteScreen(
                     launcherItems.forEach { item ->
                         TextButton(
                             onClick = {
-                                Preferences.preferenceSp.edit {
-                                    putString(HOME_FAKE_LAUNCHER_ICON, item.alias)
-                                }
+                                AppDataStore.settings.set { it.copy(misc = it.misc.copy(fakeLauncherIcon = item.alias)) }
                                 (context.applicationContext as? HanimeApplication)?.switchLauncher(
                                     item.alias
                                 )
                                 GlobalToasts.show(fakeIconHint, level = GlobalToasts.ToastLevel.INFO)
-                                refreshKey++
                                 showLauncherPicker = false
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -619,10 +538,7 @@ private fun buildHomeSettingsUiState(
         "always_on" -> context.getString(R.string.always_on)
         else -> Preferences.useDarkMode
     }
-    val appLanguageValue = Preferences.preferenceSp.getString(
-        SettingsPreferenceKeys.APP_LANGUAGE,
-        "system"
-    ) ?: "system"
+    val appLanguageValue = Preferences.appLanguage
     val appLanguageLabel = when (appLanguageValue) {
         "system" -> context.getString(R.string.follow_system)
         "zh-rCN" -> context.getString(R.string.simplified_chinese)
@@ -654,11 +570,11 @@ private fun buildHomeSettingsUiState(
         disableMobileDataWarning = Preferences.disableMobileDataWarning,
         disablePredictiveBack = Preferences.disablePredictiveBack,
         showExitConfirm = Preferences.showExitConfirm,
-        disableComments = Preferences.preferenceSp.getBoolean(HOME_DISABLE_COMMENTS, false),
+        disableComments = Preferences.disableComments,
         collapseDownloadedGroup = Preferences.collapseDownloadedGroup,
         useCIUpdateChannel = Preferences.useCIUpdateChannel,
         useAnalytics = Preferences.isAnalyticsEnabled,
-        useLockScreen = Preferences.preferenceSp.getBoolean(HOME_USE_LOCK_SCREEN, false),
+        useLockScreen = Preferences.useLockScreen,
         fakeLauncherIconName = currentItem.name,
         updateSummary = updateSummary,
         cacheSummary = cacheSummary,

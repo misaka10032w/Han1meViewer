@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Process
 import androidx.annotation.IntRange
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.text.parseAsHtml
 import com.yenaly.han1meviewer.HanimeConstants.HANIME_HOSTNAME
@@ -25,18 +24,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
-
-internal fun saveBoolean(key: String, value: Boolean) {
-    Preferences.preferenceSp.edit { putBoolean(key, value) }
-}
-
-internal fun saveString(key: String, value: String) {
-    Preferences.preferenceSp.edit { putString(key, value) }
-}
-
-internal fun saveInt(key: String, value: Int) {
-    Preferences.preferenceSp.edit { putInt(key, value) }
-}
 
 internal fun buildDomainOptions(context: Context): List<Pair<String, String>> = listOf(
     "${HANIME_HOSTNAME[0]} (${context.getString(R.string.default_)})" to HANIME_URL[0],
