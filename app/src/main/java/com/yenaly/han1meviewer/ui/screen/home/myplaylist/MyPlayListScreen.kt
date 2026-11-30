@@ -36,7 +36,6 @@ import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModelV2
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 
 /**
  * 播放列表页面 Screen 层。
@@ -61,7 +60,6 @@ fun PlaylistScreen(
     val uiState by viewModel.mainUiState.collectAsState()
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
     val refreshState = rememberPullToRefreshState()
-    RefreshResultEffect(state)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var temporarilyHideSheetForNavigation by rememberSaveable { mutableStateOf(false) }

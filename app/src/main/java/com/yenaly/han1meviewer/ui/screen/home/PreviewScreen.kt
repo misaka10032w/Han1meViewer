@@ -39,6 +39,7 @@ import com.yenaly.han1meviewer.ui.viewmodel.PreviewCommentPrefetcher
 import com.yenaly.han1meviewer.ui.viewmodel.PreviewViewModel
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.ui.screen.home.preview.currentDateCode as currentMonthCode
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 
 /**
  * 预览页面 Screen 层。
@@ -67,11 +68,8 @@ fun PreviewScreen(
     val context = LocalContext.current
     val imageLoader = remember(context) { SingletonImageLoader.get(context) }
     val previewState = previewViewModel.previewFlow.collectAsStateWithLifecycle().value
-    val commentCount = PreviewCommentPrefetcher.here(commentViewModel)
-        .commentFlow
-        .collectAsStateWithLifecycle()
-        .value
-        .size
+    val commentCount = commentViewModel.videoCommentStateFlow.collectAsStateWithLifecycle().value
+        .dataOrNull?.items?.videoComment?.size ?: 0
 
     fun preloadImages(preview: HanimePreview?) {
         if (preview == null) return

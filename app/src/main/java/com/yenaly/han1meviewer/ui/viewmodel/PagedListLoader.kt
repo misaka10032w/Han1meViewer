@@ -1,11 +1,14 @@
 package com.yenaly.han1meviewer.ui.viewmodel
 
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isBusy
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.util.applicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -43,7 +46,8 @@ class PagedListLoader<I>(
             snapshot == null -> PageState.Loading
             else -> PageState.Success(snapshot, isRefreshing = true)
         }
-        load(page = 1, refresh = true, snapshot = snapshot)
+        // 已有数据时的刷新是用户主动触发的，结束后要给反馈
+        load(page = 1, refresh = true, snapshot = snapshot, userRefresh = snapshot != null)
     }
 
     fun loadMore() {
@@ -75,23 +79,34 @@ class PagedListLoader<I>(
         }
     }
 
-    private fun load(page: Int, refresh: Boolean, snapshot: PagedList<MyListItems<I>>?) {
+    private fun load(
+        page: Int,
+        refresh: Boolean,
+        snapshot: PagedList<MyListItems<I>>?,
+        userRefresh: Boolean = false,
+    ) {
         if (!refresh && snapshot != null) {
             state.value = PageState.Success(snapshot, isNextPageLoading = true)
         }
         job = scope.launch {
             try {
-                collectPage(page, refresh, snapshot)
+                collectPage(page, refresh, snapshot, userRefresh)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 // fetch 本身抛出（如未登录）
                 state.value = PageState.Error(e, snapshot)
+                if (userRefresh) toastRefreshResult(success = false)
             }
         }
     }
 
-    private suspend fun collectPage(page: Int, refresh: Boolean, snapshot: PagedList<MyListItems<I>>?) {
+    private suspend fun collectPage(
+        page: Int,
+        refresh: Boolean,
+        snapshot: PagedList<MyListItems<I>>?,
+        userRefresh: Boolean,
+    ) {
         fetch(page).collect { result ->
             when (result) {
                 is PageState.Success -> {
@@ -102,15 +117,20 @@ class PagedListLoader<I>(
                     totalPages = result.info.maxPage
                     onPageLoaded(result.info)
                     publish(page, hasMore = cached.size > before)
+                    if (userRefresh) toastRefreshResult(success = true)
                 }
 
                 // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
                 PageState.Empty, PageState.NoMoreData -> {
                     if (refresh) cached.clear()
                     publish(page, hasMore = false)
+                    if (userRefresh) toastRefreshResult(success = true)
                 }
 
-                is PageState.Error -> state.value = PageState.Error(result.throwable, snapshot)
+                is PageState.Error -> {
+                    state.value = PageState.Error(result.throwable, snapshot)
+                    if (userRefresh) toastRefreshResult(success = false)
+                }
                 // 仓库的 Loading 不透传
                 else -> Unit
             }
@@ -133,4 +153,13 @@ class PagedListLoader<I>(
         hanimeInfo = cached.toList(),
         maxPage = totalPages,
     )
+}
+
+// 刷新期间内容保持可见、指示器一闪而过，没有这条提示用户无法确认刷新是否发生
+internal fun toastRefreshResult(success: Boolean) {
+    if (success) {
+        GlobalToasts.show(applicationContext.getString(R.string.refresh_success), level = GlobalToasts.ToastLevel.SUCCESS)
+    } else {
+        GlobalToasts.show(applicationContext.getString(R.string.refresh_failed), level = GlobalToasts.ToastLevel.ERROR)
+    }
 }

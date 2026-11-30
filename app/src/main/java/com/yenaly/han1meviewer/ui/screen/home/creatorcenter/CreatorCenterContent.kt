@@ -43,7 +43,6 @@ import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 
 /**
@@ -121,7 +120,6 @@ private fun <I> CreatorTabPage(
 ) {
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    RefreshResultEffect(state)
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()

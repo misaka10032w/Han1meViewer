@@ -86,22 +86,23 @@ fun VideoRouteContent(
         }
         commentViewModel.videoCommentStateFlow.collect { state ->
             if (state is PageState.Success) {
-                commentViewModel.currentUserId = state.info.currentUserId
+                commentViewModel.currentUserId = state.info.items.currentUserId
                 // 影片页总数可用时不覆盖；下载播放等无总数的场景退回列表大小
                 val pageTotal = videoViewModel.hanimeVideoFlow.value?.commentCount
                 if (pageTotal == null || pageTotal <= 0) {
-                    videoViewModel.setCommentBadgeCount(state.info.videoComment.size)
+                    videoViewModel.setCommentBadgeCount(state.info.items.videoComment.size)
                 }
             }
         }
     }
 
-    // 發表評論成功後，響應帶新的評論總數，直接更新角標
+    // 發表評論成功後新評論由 ViewModel 本地插入，角標跟著 +1；
+    // 響應裏的 comment_count 實測不是總數（會返回 2），不能直接用
     LaunchedEffect(commentViewModel.code) {
         commentViewModel.postCommentFlow.collect { state ->
-            val count = (state as? PageState.Success)?.info?.commentCount
-            if (count != null && count > 0) {
-                videoViewModel.setCommentBadgeCount(count)
+            val inserted = (state as? PageState.Success)?.info?.comment != null
+            if (inserted) {
+                videoViewModel.setCommentBadgeCount(videoViewModel.commentBadgeCount.value + 1)
             }
         }
     }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
+import com.yenaly.han1meviewer.ui.viewmodel.toastRefreshResult
 
 class HomePageViewModel: ViewModel() {
     data class SessionExpiredMessage(
@@ -62,6 +63,8 @@ class HomePageViewModel: ViewModel() {
         homePageJob?.cancel()
         homePageJob = viewModelScope.launch {
             val current = _homePageFlow.value
+            // 已有数据时的刷新是用户主动触发的，结束后要给反馈
+            val userRefresh = isRefresh && (current is PageState.Success || current is PageState.Error && current.cachedInfo != null)
             if (isRefresh && current is PageState.Success) {
                 _homePageFlow.value = current.copy(isRefreshing = true)
             } else if (isRefresh && current is PageState.Error && current.cachedInfo != null) {
@@ -90,6 +93,7 @@ class HomePageViewModel: ViewModel() {
                         }
                         val previousData = (_homePageFlow.value as? PageState.Success)?.info
                         _homePageFlow.value = PageState.Error(networkState.throwable, cachedInfo = previousData)
+                        if (userRefresh) toastRefreshResult(success = false)
                     }
                     is PageState.Success -> {
                         val currentAnnouncements = announcementsDeferred.await()
@@ -99,6 +103,7 @@ class HomePageViewModel: ViewModel() {
                         }
                         val homeData = HomeData(page = networkState.info, announcements = currentAnnouncements)
                         _homePageFlow.value = PageState.Success(info = homeData, isRefreshing = false)
+                        if (userRefresh) toastRefreshResult(success = true)
                     }
                     is PageState.Loading -> { }
                 }

@@ -20,6 +20,8 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
 import com.yenaly.han1meviewer.logic.model.SearchOption
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
@@ -29,7 +31,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -42,15 +43,6 @@ class SearchViewModel(
     application: Application,
     private val state: SavedStateHandle
 ) : BaseViewModel(application) {
-
-    private val _pageFlow = MutableStateFlow(1)
-    val pageFlow = _pageFlow.asStateFlow()
-
-    var page: Int
-        get() = _pageFlow.value
-        set(value) {
-            _pageFlow.value = value
-        }
 
     var query: String?
         get() = state["query"]
@@ -130,24 +122,18 @@ class SearchViewModel(
     }
 
     private val _searchStateFlow =
-        MutableStateFlow<PageState<HanimeSearchResult>>(PageState.Loading)
+        MutableStateFlow<PageState<PagedList<HanimeSearchResult>>>(PageState.Loading)
     val searchStateFlow = _searchStateFlow.asStateFlow()
 
-    private val _searchFlow = MutableStateFlow(emptyList<HanimeInfo>())
-    val searchFlow = _searchFlow.asStateFlow()
-
-    private val _totalPagesFlow = MutableStateFlow(1)
-    val totalPagesFlow = _totalPagesFlow.asStateFlow()
+    // 上一次请求的参数指纹：参数相同视为下拉刷新（保留结果），否则视为新搜索（清空重载）
+    private var lastRequestKey: String? = null
     var recyclerViewState: Parcelable? = null
 
     fun clearHanimeSearchResult() {
-        _searchFlow.value = emptyList()
         _searchStateFlow.value = PageState.Loading
-        _totalPagesFlow.value = 1
     }
 
     fun resetSearchUiState() {
-        page = 1
         query = null
         genre = null
         sort = null
@@ -161,9 +147,7 @@ class SearchViewModel(
         recyclerViewState = null
         gridFirstVisibleItemIndex = 0
         gridFirstVisibleItemScrollOffset = 0
-        _searchFlow.value = emptyList()
         _searchStateFlow.value = PageState.Loading
-        _totalPagesFlow.value = 1
     }
 
     fun getHanimeSearchResult(
@@ -171,6 +155,18 @@ class SearchViewModel(
         sort: String?, broad: Boolean, date: String?,
         duration: String?, tags: Set<String>, brands: Set<String>,
     ) {
+        val requestKey = listOf(query, genre, sort, broad, date, duration, tags, brands).toString()
+        val sameRequest = requestKey == lastRequestKey
+        lastRequestKey = requestKey
+        val cached = _searchStateFlow.value.dataOrNull
+        val replace = page == 1 || Preferences.searchPagination
+        // 同参数重搜 + 已有结果 = 用户下拉刷新，结束后要给反馈
+        val userRefresh = page == 1 && sameRequest && cached != null
+        _searchStateFlow.value = when {
+            cached == null || (page == 1 && !sameRequest) -> PageState.Loading
+            page == 1 -> PageState.Success(cached, isRefreshing = true)
+            else -> PageState.Success(cached, isNextPageLoading = true)
+        }
         viewModelScope.launch {
             // 搜索行为埋点：使用 GA4 标准 search 事件，便于后台漏斗/搜索词报告
             val hasAdvancedFilters = genre != null || sort != null || date != null ||
@@ -189,39 +185,63 @@ class SearchViewModel(
             )
             NetworkRepo.getHanimeSearchResult(
                 page, query, genre,
-                sort, broad, date ,
+                sort, broad, date,
                 duration, tags, brands
             ).collect { state ->
-                _searchStateFlow.value = state
-                if (state is PageState.Success) {
-                    HAnalytics.logEvent(
-                        FirebaseAnalytics.Event.VIEW_SEARCH_RESULTS,
-                        FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),
-                        FirebaseConstants.PARAM_PAGE to page,
-                        FirebaseConstants.PARAM_RESULT_COUNT to state.info.list.size,
-                        FirebaseConstants.PARAM_TOTAL_PAGES to state.info.totalPages,
-                    )
-                    _totalPagesFlow.value = state.info.totalPages
-                    val list = state.info.list
-                    // 无论是否显示“已观看”角标，都查询已观看状态，
-                    // 这样搜索结果页的“隐藏已观看”过滤始终可用。
-                    val codes = list.map { it.videoCode }
-                    val watchedCodes = withContext(Dispatchers.IO) {
-                        DatabaseRepo.WatchHistory.getWatched(codes).toSet()
-                    }
-                    val updatedList = list.map { item ->
-                        item.copy(watched = watchedCodes.contains(item.videoCode))
-                    }
-                    if (Preferences.searchPagination) {
-                        _searchFlow.value = updatedList
-                    } else {
-                        _searchFlow.update { prevList ->
-                            (prevList + updatedList).distinctBy(HanimeInfo::videoCode)
+                when (state) {
+                    is PageState.Success -> {
+                        HAnalytics.logEvent(
+                            FirebaseAnalytics.Event.VIEW_SEARCH_RESULTS,
+                            FirebaseAnalytics.Param.SEARCH_TERM to (query ?: ""),
+                            FirebaseConstants.PARAM_PAGE to page,
+                            FirebaseConstants.PARAM_RESULT_COUNT to state.info.list.size,
+                            FirebaseConstants.PARAM_TOTAL_PAGES to state.info.totalPages,
+                        )
+                        // 无论是否显示“已观看”角标，都查询已观看状态，
+                        // 这样搜索结果页的“隐藏已观看”过滤始终可用。
+                        val watchedCodes = withContext(Dispatchers.IO) {
+                            DatabaseRepo.WatchHistory.getWatched(state.info.list.map { it.videoCode }).toSet()
                         }
+                        val incoming = state.info.list.map { it.copy(watched = it.videoCode in watchedCodes) }
+                        val base = if (replace) emptyList() else cached?.items?.list.orEmpty()
+                        val merged = (base + incoming).distinctBy(HanimeInfo::videoCode)
+                        publish(
+                            items = HanimeSearchResult(merged, state.info.totalPages),
+                            page = page,
+                            totalPages = state.info.totalPages,
+                            hasMore = merged.size > base.size,
+                        )
+                        if (userRefresh) toastRefreshResult(success = true)
                     }
+
+                    // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
+                    PageState.Empty, PageState.NoMoreData -> {
+                        val kept = if (replace) HanimeSearchResult(emptyList(), 1) else cached?.items ?: HanimeSearchResult(emptyList(), 1)
+                        publish(items = kept, page = page, totalPages = kept.totalPages, hasMore = false)
+                        if (userRefresh) toastRefreshResult(success = true)
+                    }
+
+                    is PageState.Error -> {
+                        _searchStateFlow.value = PageState.Error(state.throwable, cached)
+                        if (userRefresh) toastRefreshResult(success = false)
+                    }
+                    // 仓库的 Loading 不透传
+                    else -> Unit
                 }
             }
         }
+    }
+
+    // 空页不计入已加载页数
+    private fun publish(items: HanimeSearchResult, page: Int, totalPages: Int, hasMore: Boolean) {
+        _searchStateFlow.value = PageState.Success(
+            PagedList(
+                items = items,
+                page = if (hasMore) page else (page - 1).coerceAtLeast(if (items.list.isEmpty()) 0 else 1),
+                totalPages = totalPages,
+                hasMore = hasMore,
+            )
+        )
     }
 
     fun insertSearchHistory(history: SearchHistoryEntity) {
@@ -299,13 +319,11 @@ class SearchViewModel(
     }
     val refreshTriggerFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     fun triggerNewSearch() {
-        page = 1
         clearHanimeSearchResult()
         refreshTriggerFlow.tryEmit(Unit)
     }
     fun restoreSearchMap(history: HanimeAdvancedSearchHistoryEntity) {
         with(this) {
-            page = 1
             query = history.query
             genre = history.genre
             sort = history.sort

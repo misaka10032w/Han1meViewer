@@ -62,6 +62,8 @@ class MyPlayListViewModelV2 : ViewModel() {
         val current = _myPlaylistsFlow.value
         if (current.isBusy) return
         val cached = current.dataOrNull
+        // 已有数据时的刷新是用户主动触发的，结束后要给反馈
+        val userRefresh = refresh && cached != null
         _myPlaylistsFlow.value = when {
             cached == null -> PageState.Loading
             refresh -> PageState.Success(cached, isRefreshing = true)
@@ -80,15 +82,20 @@ class MyPlayListViewModelV2 : ViewModel() {
                             page = page,
                             hasMore = merged.size > base.size,
                         )
+                        if (userRefresh) toastRefreshResult(success = true)
                     }
 
                     // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
                     PageState.Empty, PageState.NoMoreData -> {
                         val kept = if (refresh) Playlists(emptyList()) else cached?.items ?: Playlists(emptyList())
                         publishPlaylists(items = kept, page = page, hasMore = false)
+                        if (userRefresh) toastRefreshResult(success = true)
                     }
 
-                    is PageState.Error -> _myPlaylistsFlow.value = PageState.Error(state.throwable, cached)
+                    is PageState.Error -> {
+                        _myPlaylistsFlow.value = PageState.Error(state.throwable, cached)
+                        if (userRefresh) toastRefreshResult(success = false)
+                    }
                     // 仓库的 Loading 不透传
                     else -> Unit
                 }

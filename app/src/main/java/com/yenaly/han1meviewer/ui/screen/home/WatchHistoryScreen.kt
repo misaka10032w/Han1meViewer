@@ -93,7 +93,6 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.logic.model.MyListItems
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 import androidx.compose.ui.unit.Dp
 
@@ -394,7 +393,6 @@ private fun OnlineWatchHistoryScreen(
 ) {
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    RefreshResultEffect(state)
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
     val deleteFailedText = stringResource(R.string.delete_failed)

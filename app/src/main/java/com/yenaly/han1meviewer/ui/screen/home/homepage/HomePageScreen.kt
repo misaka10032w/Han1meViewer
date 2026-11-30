@@ -41,7 +41,6 @@ import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.util.findActivityOrNull
 import com.yenaly.han1meviewer.util.toNetworkErrorMessageRes
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 
 /**
  * 首页容器屏幕，负责连接 ViewModel 状态与导航回调。
@@ -83,7 +82,6 @@ fun HomePageScreen(
     }
 
     val isCurrentlyRefreshing = (pageState as? PageState.Success)?.isRefreshing == true
-    RefreshResultEffect(pageState)
 
     LaunchedEffect(pageState) {
         val errorState = pageState as? PageState.Error

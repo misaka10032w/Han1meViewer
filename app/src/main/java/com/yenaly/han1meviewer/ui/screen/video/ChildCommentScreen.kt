@@ -62,8 +62,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChildCommentScreen(
-    commentsFlow: StateFlow<List<VideoComments.VideoComment>>,
-    commentStateFlow: StateFlow<PageState<VideoComments>>,
+    commentStateFlow: StateFlow<PageState<List<VideoComments.VideoComment>>>,
     reportMessageFlow: Flow<CommentMessage>,
     postReplyStateFlow: Flow<PageState<PostCommentResult>>,
     commentLikeStateFlow: Flow<PageState<VideoCommentArgs>>,
@@ -77,8 +76,8 @@ fun ChildCommentScreen(
     onCommentLikeSuccess: (VideoCommentArgs) -> Unit,
     onReplyStateChange: (Boolean) -> Unit = {},
 ) {
-    val comments by commentsFlow.collectAsStateWithLifecycle()
     val state by commentStateFlow.collectAsStateWithLifecycle()
+    val comments = (state as? PageState.Success)?.info.orEmpty()
     val containerSize = LocalWindowInfo.current.containerSize
     val maxScreenWidth = containerSize.width.dp
 
@@ -300,8 +299,7 @@ fun ChildCommentScreen(
 private fun ChildCommentScreenPreview() {
     ComponentPreview {
         ChildCommentScreen(
-            commentsFlow = MutableStateFlow(fakeCommentList),
-            commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
+            commentStateFlow = MutableStateFlow(PageState.Success(fakeCommentList.toList())),
             reportMessageFlow = flowOf(CommentMessage("")),
             postReplyStateFlow = flowOf(PageState.Success(PostCommentResult())),
             commentLikeStateFlow = flowOf(
@@ -339,8 +337,7 @@ private fun ChildCommentScreenPreview() {
 private fun ChildCommentScreenEmptyPreview() {
     ComponentPreview {
         ChildCommentScreen(
-            commentsFlow = MutableStateFlow(emptyList()),
-            commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(mutableListOf()))),
+            commentStateFlow = MutableStateFlow(PageState.Success(emptyList())),
             reportMessageFlow = flowOf(CommentMessage("")),
             postReplyStateFlow = flowOf(PageState.Loading),
             commentLikeStateFlow = flowOf(PageState.Loading),

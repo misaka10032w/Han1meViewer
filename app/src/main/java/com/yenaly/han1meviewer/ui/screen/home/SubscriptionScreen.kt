@@ -20,7 +20,6 @@ import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.PageContent
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.subscription.SubscriptionContent
@@ -53,7 +52,6 @@ fun SubscriptionScreen(
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
     val gridState = rememberLazyGridState()
     val refreshState = rememberPullToRefreshState()
-    RefreshResultEffect(state)
 
     LaunchedEffect(Unit) {
         if (state is PageState.Loading && state.dataOrNull == null) viewModel.refresh()

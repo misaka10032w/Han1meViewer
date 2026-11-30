@@ -46,6 +46,7 @@ import com.yenaly.han1meviewer.util.application
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.ui.screen.home.preview.currentDateCode as currentMonthCode
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +56,6 @@ fun PreviewCommentRouteScreen(
     onBack: () -> Unit,
 ) {
     val viewModel: CommentViewModel = viewModel(viewModelStoreOwner = activity)
-    val comments = viewModel.videoCommentFlow
     val commentState = viewModel.videoCommentStateFlow
     val currentMonth = remember { currentMonthCode() }
     var currentDateCode by rememberSaveable { mutableStateOf(route.dateCode) }
@@ -86,14 +86,10 @@ fun PreviewCommentRouteScreen(
         ),
     )
     val scope = rememberCoroutineScope()
-    val prefetchedComments = PreviewCommentPrefetcher.here(viewModel)
-        .commentFlow
-        .collectAsStateWithLifecycle()
-        .value
+    val prefetchedComments = commentState.collectAsStateWithLifecycle().value.dataOrNull?.items?.videoComment.orEmpty()
     val hasPrefetchedComments = prefetchedComments.isNotEmpty() &&
             viewModel.lastCommentCode == route.dateCode
     val reportMessages = remember { kotlinx.coroutines.flow.MutableSharedFlow<CommentMessage>() }
-    val canLoadMoreComments by viewModel.hasMoreCommentsFlow.collectAsStateWithLifecycle()
 
     LaunchedEffect(currentDateCode) {
         viewModel.code = currentDateCode
@@ -120,7 +116,7 @@ fun PreviewCommentRouteScreen(
     LaunchedEffect(Unit) {
         commentState.collect { state ->
             if (state is PageState.Success) {
-                viewModel.currentUserId = state.info.currentUserId
+                viewModel.currentUserId = state.info.items.currentUserId
             }
         }
     }
@@ -218,7 +214,6 @@ fun PreviewCommentRouteScreen(
                 }
             }
             ChildCommentScreen(
-                commentsFlow = viewModel.videoReplyFlow,
                 commentStateFlow = viewModel.videoReplyStateFlow,
                 reportMessageFlow = mappedReportFlow,
                 postReplyStateFlow = viewModel.postReplyFlow,
@@ -294,7 +289,6 @@ fun PreviewCommentRouteScreen(
     ) { paddingValues ->
         key(currentDateCode) {
             CommentScreen(
-                commentsFlow = comments,
                 commentStateFlow = commentState,
                 reportMessageFlow = reportMessages,
                 currentSortType = viewModel.currentSortType,
@@ -366,7 +360,6 @@ fun PreviewCommentRouteScreen(
                     }
                 },
                 onSortChange = viewModel::setSortType,
-                canLoadMore = canLoadMoreComments,
                 onLoadMore = { viewModel.loadMoreComments() },
                 onComposeComment = { text ->
                     viewModel.currentUserId?.let { id ->

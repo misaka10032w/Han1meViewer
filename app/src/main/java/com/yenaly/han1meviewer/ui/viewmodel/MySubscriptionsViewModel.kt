@@ -58,6 +58,8 @@ class MySubscriptionsViewModel : ViewModel() {
         val current = _subscriptionsState.value
         if (current.isBusy) return
         val cached = current.dataOrNull
+        // 已有数据时的刷新是用户主动触发的，结束后要给反馈
+        val userRefresh = refresh && cached != null
         _subscriptionsState.value = when {
             cached == null -> PageState.Loading
             refresh -> PageState.Success(cached, isRefreshing = true)
@@ -67,6 +69,7 @@ class MySubscriptionsViewModel : ViewModel() {
             NetworkRepo.getMySubscriptions(page = page)
                 .catch { e ->
                     _subscriptionsState.value = PageState.Error(e, cached)
+                    if (userRefresh) toastRefreshResult(success = false)
                 }
                 .collect { state ->
                     when (state) {
@@ -86,6 +89,7 @@ class MySubscriptionsViewModel : ViewModel() {
                             }
                             cachedVideos.addAll(newVideos)
                             publish(page, hasMore = newVideos.isNotEmpty())
+                            if (userRefresh) toastRefreshResult(success = true)
                             Log.i("getMySubscriptions", "page:$page loaded")
                         }
 
@@ -96,10 +100,13 @@ class MySubscriptionsViewModel : ViewModel() {
                                 cachedVideos.clear()
                             }
                             publish(page, hasMore = false)
+                            if (userRefresh) toastRefreshResult(success = true)
                         }
 
-                        is PageState.Error ->
+                        is PageState.Error -> {
                             _subscriptionsState.value = PageState.Error(state.throwable, cached)
+                            if (userRefresh) toastRefreshResult(success = false)
+                        }
 
                         // 仓库的 Loading 不透传
                         else -> Unit

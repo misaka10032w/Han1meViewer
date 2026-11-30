@@ -54,8 +54,6 @@ class PreviewCommentPrefetcher private constructor(
 
     private var activityMask = 0
 
-    val commentFlow get() = commentViewModel.videoCommentFlow
-
     fun tag(@Scope scope: Int) {
         activityMask = activityMask or scope
     }

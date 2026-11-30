@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
-import com.yenaly.han1meviewer.ui.component.RefreshResultEffect
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -79,7 +78,6 @@ fun VideoGridScreen(
     onGoToPage: (Int) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
-    RefreshResultEffect(state)
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }

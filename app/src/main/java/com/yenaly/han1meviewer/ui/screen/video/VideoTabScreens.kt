@@ -214,8 +214,6 @@ fun RenderVideoCommentContent(
         ),
     )
     val scope = rememberCoroutineScope()
-    val canLoadMoreComments by viewModel.hasMoreCommentsFlow.collectAsStateWithLifecycle()
-
     // 發評論/回覆成功的反饋與兜底刷新：
     // 正常路徑下新評論由 ViewModel 本地插入（網站響應自帶渲染 HTML），
     // 不重新拉取——評論超過一批（100 條）時新評論不一定在第一頁，
@@ -301,7 +299,6 @@ fun RenderVideoCommentContent(
                     }
                 }
                 ChildCommentScreen(
-                    commentsFlow = viewModel.videoReplyFlow,
                     commentStateFlow = viewModel.videoReplyStateFlow,
                     reportMessageFlow = childReportFlow,
                     postReplyStateFlow = viewModel.postReplyFlow,
@@ -349,7 +346,6 @@ fun RenderVideoCommentContent(
 
         val sharedReportFlow = remember(reportMessages) { reportMessages.asSharedFlow() }
         CommentScreen(
-            commentsFlow = viewModel.videoCommentFlow,
             commentStateFlow = viewModel.videoCommentStateFlow,
             reportMessageFlow = sharedReportFlow,
             currentSortType = viewModel.currentSortType,
@@ -432,7 +428,6 @@ fun RenderVideoCommentContent(
                     reportMessages.emit(CommentMessage(getMessageText(CommentViewModel.Message(R.string.there_is_a_small_issue))))
                 }
             },
-            canLoadMore = canLoadMoreComments,
             onLoadMore = { viewModel.loadMoreComments() },
             initialFirstVisibleItemIndex = commentUiState.firstVisibleItemIndex,
             initialFirstVisibleItemScrollOffset = commentUiState.firstVisibleItemScrollOffset,

@@ -74,13 +74,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.canLoadMore
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommentScreen(
     modifier: Modifier = Modifier,
-    commentsFlow: StateFlow<List<VideoComments.VideoComment>>,
-    commentStateFlow: StateFlow<PageState<VideoComments>>,
+    commentStateFlow: StateFlow<PageState<PagedList<VideoComments>>>,
     reportMessageFlow: Flow<CommentMessage>,
     currentSortType: StateFlow<CommentSortType>,
     reportReasons: List<ReportReason>,
@@ -94,15 +97,15 @@ fun CommentScreen(
     onViewMoreReplies: (VideoComments.VideoComment) -> Unit,
     onSortChange: (CommentSortType) -> Unit,
     onComposeComment: (String) -> Unit,
-    // 2025-11 改版：评论分批加载（每批 100 条），canLoadMore 为真时滚动到底部自动拉取下一批
-    canLoadMore: Boolean = false,
+    // 分批加载：canLoadMore 时滚动到底部自动拉取下一批
     onLoadMore: () -> Unit = {},
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
     onCommentScrollChange: (Int, Int) -> Unit = { _, _ -> },
 ) {
-    val comments by commentsFlow.collectAsStateWithLifecycle()
     val state by commentStateFlow.collectAsStateWithLifecycle()
+    val comments = state.dataOrNull?.items?.videoComment.orEmpty()
+    val canLoadMore = state.canLoadMore
     val sortType by currentSortType.collectAsStateWithLifecycle()
     val containerSize = LocalWindowInfo.current.containerSize
     val maxScreenWidth = containerSize.width.dp
@@ -264,7 +267,7 @@ fun CommentScreen(
                 fun BoxScope.ListBody() {
                     val loadError = state is PageState.Error && sortedComments.isEmpty()
                     PageContent(
-                        isLoading = false,
+                        isLoading = state is PageState.Loading && sortedComments.isEmpty(),
                         isError = loadError,
                         isEmpty = sortedComments.isEmpty(),
                         errorMessage = (state as? PageState.Error)?.throwable?.message ?: "",
@@ -370,7 +373,7 @@ fun CommentScreen(
                 }
 
                 HanimePullToRefreshBox(
-                    isRefreshing = state is PageState.Loading && !isPreviewCommentPrefetched,
+                    isRefreshing = state.isPullRefreshing,
                     onRefresh = onRefresh,
                     state = refreshingState,
                     modifier = Modifier.fillMaxSize(),
@@ -479,8 +482,9 @@ private fun rememberCommentFabVisibility(listState: LazyListState): androidx.com
 @Composable
 private fun CommentScreenPreview() {
     CommentScreen(
-        commentsFlow = MutableStateFlow(fakeCommentList),
-        commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
+        commentStateFlow = MutableStateFlow(
+            PageState.Success(PagedList(VideoComments(fakeCommentList.toMutableList(), hasMoreComments = false), hasMore = false))
+        ),
         reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = listOf(
@@ -510,8 +514,9 @@ private fun CommentScreenPreview() {
 @Composable
 private fun CommentScreenEmptyPreview() {
     CommentScreen(
-        commentsFlow = MutableStateFlow(emptyList()),
-        commentStateFlow = MutableStateFlow(PageState.Success(VideoComments(fakeCommentList.toMutableList()))),
+        commentStateFlow = MutableStateFlow(
+            PageState.Success(PagedList(VideoComments(fakeCommentList.toMutableList(), hasMoreComments = false), hasMore = false))
+        ),
         reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = emptyList(),
