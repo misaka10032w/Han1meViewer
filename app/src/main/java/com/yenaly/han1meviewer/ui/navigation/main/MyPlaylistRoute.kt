@@ -2,7 +2,7 @@ package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -15,7 +15,7 @@ fun MyPlaylistRouteScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: MyPlayListViewModel = viewModel()
+    val viewModel: MyPlayListViewModel = hiltViewModel()
     val copied = stringResource(R.string.copy_to_clipboard)
     PlaylistScreen(
         viewModel = viewModel,

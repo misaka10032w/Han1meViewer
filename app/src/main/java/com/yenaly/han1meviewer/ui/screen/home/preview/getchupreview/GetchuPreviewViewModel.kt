@@ -1,4 +1,6 @@
 package com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -15,7 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class GetchuPreviewViewModel : ViewModel() {
+@HiltViewModel
+class GetchuPreviewViewModel @Inject constructor() : ViewModel() {
 
     private val previewCache = linkedMapOf<String, PageState<GetchuPreview>>()
     private val detailCache = linkedMapOf<String, PageState<GetchuPreviewDetail>>()

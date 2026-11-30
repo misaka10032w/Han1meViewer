@@ -64,7 +64,6 @@ import com.yenaly.han1meviewer.ui.screen.settings.HomeSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.dialog.LicenseDialog
 import com.yenaly.han1meviewer.ui.screen.settings.model.HomeSettingsUiState
 import com.yenaly.han1meviewer.ui.theme.ThemeColorPreset
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import com.yenaly.han1meviewer.util.ActivityManager
 import com.yenaly.han1meviewer.util.ThemeUtils
 import com.yenaly.han1meviewer.util.browse
@@ -108,7 +107,7 @@ fun SettingsCategoryRouteScreen(
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val versionState by AppViewModel.versionFlow.collectAsStateWithLifecycle()
+    val versionState by activity.appSession.versionFlow.collectAsStateWithLifecycle()
     val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     var cacheKey by remember { mutableIntStateOf(0) }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
@@ -297,7 +296,7 @@ fun SettingsCategoryRouteScreen(
         },
         onUseCIUpdateChannelChange = { value ->
             AppDataStore.settings.set { it.copy(update = it.update.copy(useCiUpdateChannel = value)) }
-            AppViewModel.getLatestVersion()
+            activity.appSession.getLatestVersion()
         },
         onUseAnalyticsChange = { value ->
             if (!value) {
@@ -337,9 +336,9 @@ fun SettingsCategoryRouteScreen(
         onCheckUpdate = {
             val currentVersion = versionState
             if (currentVersion is PageState.Success && currentVersion.info != null) {
-                AppViewModel.showUpdateDialogIfAvailable()
+                activity.appSession.showUpdateDialogIfAvailable()
             } else {
-                AppViewModel.getLatestVersion(forceShow = true)
+                activity.appSession.getLatestVersion(forceShow = true)
             }
         },
         onUpdatePopupIntervalDaysChange = { days ->

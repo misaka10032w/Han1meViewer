@@ -13,6 +13,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.work.Constraints
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -22,6 +23,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import com.google.firebase.Firebase
 import com.google.firebase.crashlytics.crashlytics
 import com.yenaly.han1meviewer.EMPTY_STRING
@@ -44,9 +47,10 @@ import kotlin.random.Random
  * @author Yenaly Liew
  * @time 2024/03/22 022 21:27
  */
-class HUpdateWorker(
-    private val context: Context,
-    workerParams: WorkerParameters,
+@HiltWorker
+class HUpdateWorker @AssistedInject constructor(
+    @Assisted private val context: Context,
+    @Assisted workerParams: WorkerParameters,
 ) : CoroutineWorker(context, workerParams), WorkerMixin {
     companion object {
         const val TAG = "HUpdateWorker"

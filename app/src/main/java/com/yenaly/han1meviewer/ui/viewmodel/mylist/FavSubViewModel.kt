@@ -1,6 +1,9 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
-import android.app.Application
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
@@ -12,7 +15,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-class FavSubViewModel(application: Application) : MyListSubViewModel(application, MyListType.FAV_VIDEO) {
+@HiltViewModel
+class FavSubViewModel @Inject constructor(@ApplicationContext context: Context) : MyListSubViewModel(MyListType.FAV_VIDEO) {
 
     private var csrfToken: String? = null
 

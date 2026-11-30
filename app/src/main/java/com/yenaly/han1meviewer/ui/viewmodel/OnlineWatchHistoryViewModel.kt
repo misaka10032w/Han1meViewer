@@ -1,10 +1,13 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
@@ -12,7 +15,7 @@ import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
+import com.yenaly.han1meviewer.logic.session.AppSession
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +26,11 @@ import kotlinx.coroutines.launch
 /**
  * 在线观看记录。刷新 / 加载下一页的进度都在 [state] 的 Success 字段里。
  */
-class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class OnlineWatchHistoryViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val appSession: AppSession,
+) : ViewModel() {
 
     private val _selectedSort = MutableStateFlow(OnlineWatchHistorySort.Latest)
     val selectedSort = _selectedSort.asStateFlow()
@@ -37,7 +44,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
         fetch = { page ->
             val userId = Preferences.savedUserId
             if (userId.isBlank()) {
-                throw IllegalStateException(application.getString(R.string.not_logged_in_currently))
+                throw IllegalStateException(context.getString(R.string.not_logged_in_currently))
             }
             NetworkRepo.getOnlineWatchHistories(userId, _selectedSort.value, page)
         },
@@ -67,7 +74,7 @@ class OnlineWatchHistoryViewModel(application: Application) : BaseViewModel(appl
             NetworkRepo.deleteOnlineWatchHistory(
                 videoCode = item.videoCode,
                 position = position,
-                csrfToken = csrfToken,
+                csrfToken = appSession.csrfToken,
             ).collect { state ->
                 when (state) {
                     PageState.NoMoreData, PageState.Empty -> Unit

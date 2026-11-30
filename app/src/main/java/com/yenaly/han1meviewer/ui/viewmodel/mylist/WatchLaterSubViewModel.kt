@@ -1,18 +1,25 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
-import android.app.Application
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
+import com.yenaly.han1meviewer.logic.session.AppSession
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(application, MyListType.WATCH_LATER) {
+@HiltViewModel
+class WatchLaterSubViewModel @Inject constructor(
+    @ApplicationContext context: Context,
+    private val appSession: AppSession,
+) : MyListSubViewModel(MyListType.WATCH_LATER) {
 
     val watchLaterStateFlow: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> = itemsState
 
@@ -26,7 +33,7 @@ class WatchLaterSubViewModel(application: Application) : MyListSubViewModel(appl
                     listCode = "save",
                     videoCode = videoCode,
                     isChecked = false,
-                    csrfToken = csrfToken,
+                    csrfToken = appSession.csrfToken,
                 )
             },
             emitTo = _deleteMyWatchLaterFlow,

@@ -92,6 +92,14 @@ ViewModel 是页面状态和业务动作的入口。
 - 网络列表分页追加时应按稳定业务键去重，例如 `videoCode`、`listCode`、`id`。
 - 登录用户相关页面要先检查 `Preferences.isAlreadyLogin` 和 `Preferences.savedUserId`。
 
+依赖注入（Hilt）：
+
+- ViewModel 一律 `@HiltViewModel` + `@Inject constructor`，依赖走构造注入（`AppSession`、`@ApplicationContext Context`、`SavedStateHandle`）；页面用 `hiltViewModel()` 获取，共享给另一页面时传 `viewModelStoreOwner = activity`。
+- 进程级状态在 `logic/session/AppSession`（`@Singleton`），页面经 `MainActivity.appSession` 访问；`AppSettingsStore` / `SessionState` 由 `di/AppModule` 提供。
+- 不要把 `@HiltViewModel` 注入到别的类里；子 ViewModel 直接由页面各自获取。
+- Gradle：KSP 与 Hilt 插件必须在根项目同一作用域声明；`hilt.enableAggregatingTask=false`、`ksp.incremental=false` 是 Windows 跨盘符下的必要设置。
+- WorkManager 已改为按需初始化（Manifest 移除默认初始化器），`@HiltWorker` 需配合 `HanimeApplication` 的 `Configuration.Provider`；Application 注入期间不要触碰 `WorkManager.getInstance`。
+
 典型文件：
 
 - `ui/viewmodel/SearchViewModel.kt`

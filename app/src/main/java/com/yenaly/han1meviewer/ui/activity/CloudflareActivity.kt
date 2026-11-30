@@ -14,11 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
+import dagger.hilt.android.AndroidEntryPoint
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.screen.web.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.util.HAnalytics
 
+@AndroidEntryPoint
 class CloudflareActivity : BaseActivity() {
 
     companion object {

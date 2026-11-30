@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.logic.DatabaseRepo
@@ -36,7 +36,7 @@ fun HomeRouteScreen(
     onNavigateToVideo: (String) -> Unit,
 ) {
     val viewModel = activity.viewModel
-    val checkInViewModel: CheckInCalendarViewModel = viewModel()
+    val checkInViewModel: CheckInCalendarViewModel = hiltViewModel()
     val confirmToExit = stringResource(R.string.confirm_to_exit)
     val finishedMasturbating = stringResource(R.string.finished_masturbating)
     val doMore = stringResource(R.string.do_more)

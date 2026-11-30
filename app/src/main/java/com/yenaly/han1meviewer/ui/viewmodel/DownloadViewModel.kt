@@ -1,8 +1,9 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
@@ -25,7 +26,8 @@ import kotlinx.coroutines.launch
  * 实现分组展示和展开/折叠功能
  * 实现分组移动、重命名等
  */
-class DownloadViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class DownloadViewModel @Inject constructor() : ViewModel() {
 
     private val _downloaded = MutableStateFlow(mutableListOf<VideoWithCategories>())
     val downloaded = _downloaded.asStateFlow()

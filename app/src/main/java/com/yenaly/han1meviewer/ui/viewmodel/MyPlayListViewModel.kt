@@ -1,4 +1,6 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,7 +14,7 @@ import com.yenaly.han1meviewer.logic.model.Playlists
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.screen.home.myplaylist.PlaylistUiState
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
+import com.yenaly.han1meviewer.logic.session.AppSession
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +34,8 @@ data class PlaylistSheetScrollState(
 /**
  * 播放清单。主列表和弹层（单个清单内的视频）各一个分页加载器。
  */
-class MyPlayListViewModel : ViewModel() {
+@HiltViewModel
+class MyPlayListViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
 
     // ---------- 主列表：我的全部播放清单 ----------
 
@@ -147,7 +150,7 @@ class MyPlayListViewModel : ViewModel() {
     // 从清单里移除某视频
     fun deleteFromPlaylist(itemId: String, position: Int) {
         viewModelScope.launch {
-            NetworkRepo.deleteMyListItems(itemId, position, csrfToken).collect {
+            NetworkRepo.deleteMyListItems(itemId, position, appSession.csrfToken).collect {
                 _deleteFromPlaylistFlow.emit(it)
                 if (it is PageState.Success) {
                     playlistLoader.update { payload ->
@@ -166,7 +169,7 @@ class MyPlayListViewModel : ViewModel() {
     // 编辑 Playlist
     fun modifyPlaylist(listCode: String, title: String, desc: String, delete: Boolean) {
         viewModelScope.launch {
-            NetworkRepo.modifyPlaylist(listCode, title, desc, delete, csrfToken).collect {
+            NetworkRepo.modifyPlaylist(listCode, title, desc, delete, appSession.csrfToken).collect {
                 _modifyPlaylistFlow.emit(it)
                 if (delete) clearPlaylistItems()
             }
@@ -179,7 +182,7 @@ class MyPlayListViewModel : ViewModel() {
     // 创建 Playlist
     fun createPlaylist(title: String, description: String) {
         viewModelScope.launch {
-            NetworkRepo.createPlaylist(EMPTY_STRING, title, description, csrfToken).collect {
+            NetworkRepo.createPlaylist(EMPTY_STRING, title, description, appSession.csrfToken).collect {
                 _createPlaylistFlow.emit(it)
             }
         }

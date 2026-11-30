@@ -1,7 +1,7 @@
 package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.screen.home.PreviewScreen
 import com.yenaly.han1meviewer.ui.viewmodel.CommentViewModel
@@ -15,8 +15,8 @@ fun PreviewRouteScreen(
     onNavigateToPreviewComment: (String, String) -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val previewViewModel: PreviewViewModel = viewModel()
-    val commentViewModel: CommentViewModel = viewModel(viewModelStoreOwner = activity)
+    val previewViewModel: PreviewViewModel = hiltViewModel()
+    val commentViewModel: CommentViewModel = hiltViewModel(viewModelStoreOwner = activity)
 
     PreviewScreen(
         onBack = onBack,

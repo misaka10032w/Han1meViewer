@@ -30,6 +30,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import com.yenaly.han1meviewer.logic.session.AppSession
+import javax.inject.Inject
 import com.yenaly.han1meviewer.PermissionRequester
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
@@ -54,7 +57,11 @@ import kotlinx.coroutines.launch
  * @author Yenaly Liew
  * @time 2022/06/08 008 17:35
  */
+@AndroidEntryPoint
 class MainActivity : BaseFragmentActivity(), PermissionRequester {
+
+    @Inject
+    lateinit var appSession: AppSession
 
     val viewModel by viewModels<HomePageViewModel>()
 

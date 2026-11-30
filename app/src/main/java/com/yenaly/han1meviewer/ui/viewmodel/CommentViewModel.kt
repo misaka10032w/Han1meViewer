@@ -1,12 +1,13 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.CommentPlace
 import com.yenaly.han1meviewer.logic.model.PostCommentResult
@@ -16,7 +17,7 @@ import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.video.CommentSortType
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.applicationContext
 import com.yenaly.han1meviewer.util.loadAssetAs
@@ -36,7 +37,8 @@ import com.yenaly.han1meviewer.logic.state.dataOrNull
  * @author Yenaly Liew
  * @time 2022/06/28 028 14:18
  */
-class CommentViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class CommentViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
 
     data class CommentUiState(
         val firstVisibleItemIndex: Int = 0,
@@ -209,7 +211,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         text: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.postComment(csrfToken, currentUserId, targetUserId, type, text)
+            NetworkRepo.postComment(appSession.csrfToken, currentUserId, targetUserId, type, text)
                 .collect { state ->
                     _postCommentFlow.emit(state)
                     logCommentPostEvent(type = type, isReply = false, state = state)
@@ -232,7 +234,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         text: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.postCommentReply(csrfToken, replyCommentId, text)
+            NetworkRepo.postCommentReply(appSession.csrfToken, replyCommentId, text)
                 .collect { state ->
                     _postReplyFlow.emit(state)
                     logCommentPostEvent(type = null, isReply = true, state = state)
@@ -317,7 +319,7 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
     ) {
         viewModelScope.launch {
             NetworkRepo.likeComment(
-                csrfToken,
+                appSession.csrfToken,
                 commentPlace,
                 comment.post.foreignId,
                 isPositive,
@@ -389,9 +391,9 @@ class CommentViewModel(application: Application) : BaseViewModel(application) {
         reportableId: String?
     ){
         viewModelScope.launch {
-            Log.i("ReportComment", "csrfToken:${csrfToken}")
+            Log.i("ReportComment", "csrfToken:${appSession.csrfToken}")
             NetworkRepo.reportComment(
-                csrfToken = csrfToken,
+                csrfToken = appSession.csrfToken,
                 reason = reason,
                 currentUserId = currentUserId,
                 redirectUrl = redirectUrl,

@@ -1,9 +1,12 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.UserAccountAction
@@ -17,7 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
-class UserAccountViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class UserAccountViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
 
     private val _accountState = MutableStateFlow<PageState<UserAccount>>(PageState.Loading)
     val accountState = _accountState.asStateFlow()
@@ -33,7 +37,7 @@ class UserAccountViewModel(application: Application) : BaseViewModel(application
         val userId = Preferences.savedUserId
         if (userId.isBlank()) {
             _accountState.value = PageState.Error(
-                IllegalStateException(application.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently))
+                IllegalStateException(context.getString(com.yenaly.han1meviewer.R.string.not_logged_in_currently))
             )
             return
         }

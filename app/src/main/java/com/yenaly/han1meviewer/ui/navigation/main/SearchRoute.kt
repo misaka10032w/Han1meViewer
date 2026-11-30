@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -23,7 +23,7 @@ fun SearchRouteScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: SearchViewModel = viewModel()
+    val viewModel: SearchViewModel = hiltViewModel()
     var showAdvancedSearchSheet by remember { mutableStateOf(false) }
     val copied = stringResource(R.string.copy_to_clipboard)
 

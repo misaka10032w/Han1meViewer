@@ -1,8 +1,7 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
 
-import android.app.Application
+import androidx.lifecycle.ViewModel
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
@@ -20,9 +19,8 @@ import kotlinx.coroutines.launch
  * 「我的」视频列表子页（收藏 / 稍后观看）的公共基类，子类只提供 [MyListType] 和删除逻辑。
  */
 abstract class MyListSubViewModel(
-    application: Application,
     private val listType: MyListType,
-) : BaseViewModel(application) {
+) : ViewModel() {
 
     private val loader = PagedListLoader.ofItems(
         scope = viewModelScope,

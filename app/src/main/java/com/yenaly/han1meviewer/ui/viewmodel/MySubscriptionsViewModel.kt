@@ -1,4 +1,6 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,7 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * 我的订阅。载荷同时带侧栏作者列表和视频列表，两者都按页累积，所以直接给 [PagedListLoader] 提供 merge。
  */
-class MySubscriptionsViewModel : ViewModel() {
+@HiltViewModel
+class MySubscriptionsViewModel @Inject constructor() : ViewModel() {
 
     private val loader = PagedListLoader(
         scope = viewModelScope,

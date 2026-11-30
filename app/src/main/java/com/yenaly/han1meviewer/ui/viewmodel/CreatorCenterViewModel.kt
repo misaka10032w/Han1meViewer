@@ -1,10 +1,13 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.CreatorSort
 import com.yenaly.han1meviewer.logic.model.CreatorTab
@@ -20,7 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * 创作者中心。两个 tab 各一个分页加载器，数据 / 页码 / 刷新与加载下一页进度都在各自的 state 里。
  */
-class CreatorCenterViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class CreatorCenterViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(CreatorTab.Uploaded)
     private val _uploadedSort = MutableStateFlow(CreatorSort.Latest)
@@ -61,7 +65,7 @@ class CreatorCenterViewModel(application: Application) : BaseViewModel(applicati
 
     private fun requireUserId(): String {
         val userId = Preferences.savedUserId
-        if (userId.isBlank()) throw IllegalStateException(application.getString(R.string.not_logged_in_currently))
+        if (userId.isBlank()) throw IllegalStateException(context.getString(R.string.not_logged_in_currently))
         return userId
     }
 

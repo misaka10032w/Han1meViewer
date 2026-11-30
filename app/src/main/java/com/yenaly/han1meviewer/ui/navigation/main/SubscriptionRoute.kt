@@ -2,7 +2,7 @@ package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeSearchShareText
 import com.yenaly.han1meviewer.getHanimeShareText
@@ -17,7 +17,7 @@ fun SubscriptionRouteScreen(
     onNavigateToSearch: (String?) -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: MySubscriptionsViewModel = viewModel()
+    val viewModel: MySubscriptionsViewModel = hiltViewModel()
     val copied = stringResource(R.string.copy_to_clipboard)
     SubscriptionScreen(
         navigateBack = onBack,

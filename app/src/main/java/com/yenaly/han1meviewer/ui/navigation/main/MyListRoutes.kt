@@ -2,10 +2,11 @@ package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.screen.home.VideoGridScreen
-import com.yenaly.han1meviewer.ui.viewmodel.MyListViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.mylist.FavSubViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.mylist.WatchLaterSubViewModel
 import androidx.compose.runtime.getValue
 
 @Composable
@@ -13,8 +14,7 @@ fun FavVideoRouteScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: MyListViewModel = viewModel()
-    val fav = viewModel.fav
+    val fav: FavSubViewModel = hiltViewModel()
     val state by fav.favVideoStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(
@@ -37,8 +37,7 @@ fun WatchLaterRouteScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
 ) {
-    val viewModel: MyListViewModel = viewModel()
-    val wl = viewModel.watchLater
+    val wl: WatchLaterSubViewModel = hiltViewModel()
     val state by wl.watchLaterStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(

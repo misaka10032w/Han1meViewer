@@ -1,6 +1,10 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -15,7 +19,6 @@ import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.HCacheManager
 import com.yenaly.han1meviewer.HanimeResolution
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
@@ -25,7 +28,7 @@ import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel.csrfToken
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.TagLocalizer
 import com.yenaly.han1meviewer.util.dp
@@ -54,7 +57,11 @@ import kotlin.math.abs
  * @author Yenaly Liew
  * @time 2022/06/17 017 19:01
  */
-class VideoViewModel(application: Application) : BaseViewModel(application) {
+@HiltViewModel
+class VideoViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val appSession: AppSession,
+) : ViewModel() {
 
     data class IntroScrollState(
         val firstVisibleItemIndex: Int = 0,
@@ -278,7 +285,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         )
         viewModelScope.launch {
             val flow = if (fromDownload) {
-                HCacheManager.loadHanimeVideoInfo(application,videoCode).map { hv ->
+                HCacheManager.loadHanimeVideoInfo(context, videoCode).map { hv ->
                     if (hv == null) {
                         PageState.Empty
                     } else {
@@ -312,7 +319,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 _hanimeVideoStateFlow.value = emitState
                 if (emitState is PageState.Success) {
                     _hanimeVideoFlow.update { emitState.info }
-                    csrfToken = emitState.info.csrfToken
+                    appSession.csrfToken = emitState.info.csrfToken
                 }
             }
         }
@@ -351,7 +358,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
     ) {
         viewModelScope.launch {
             NetworkRepo.addToMyFavVideo(
-                videoCode, likeStatus, currentUserId, csrfToken
+                videoCode, likeStatus, currentUserId, appSession.csrfToken
             ).collect { state ->
                 _addToFavVideoFlow.emit(state)
                 // 收藏/取消收藏埋点：GA4 标准 add_to_wishlist / remove_from_wishlist 事件
@@ -395,7 +402,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 likesCount = video.favTimes ?: 0,
                 unlikesCount = video.unlikesCount ?: 0,
                 currentUserId = video.currentUserId,
-                token = csrfToken,
+                token = appSession.csrfToken,
             ).collect { state ->
                 _addToFavVideoFlow.emit(state)
                 if (state is PageState.Success) {
@@ -430,7 +437,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         position: Int,
     ) {
         viewModelScope.launch {
-            NetworkRepo.addToMyList(listCode, videoCode, isChecked, csrfToken).collect {
+            NetworkRepo.addToMyList(listCode, videoCode, isChecked, appSession.csrfToken).collect {
                 _modifyMyListFlow.emit(it)
                 _hanimeVideoFlow.update { prev ->
                     val myList = prev?.myList?.myListInfo.orEmpty().toMutableList()
@@ -463,7 +470,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         artistId: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.subscribeArtist(csrfToken, userId, artistId, true).collect { state ->
+            NetworkRepo.subscribeArtist(appSession.csrfToken, userId, artistId, true).collect { state ->
                 _subscribeArtistFlow.emit(state)
                 if (state is PageState.Success) {
                     HAnalytics.logEvent(
@@ -493,7 +500,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
         artistId: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.subscribeArtist(csrfToken, userId, artistId, false).collect { state ->
+            NetworkRepo.subscribeArtist(appSession.csrfToken, userId, artistId, false).collect { state ->
                 _subscribeArtistFlow.emit(state)
                 if (state is PageState.Success) {
                     HAnalytics.logEvent(
@@ -537,7 +544,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                     if (abs(keyframeInDb.position - hKeyframe.position) < MIN_H_KEYFRAME_SAVE_INTERVAL) {
                         Log.d("HKeyframe", "append_hkeyframe:time conflict: $keyframeInDb")
                         _modifyHKeyframeFlow.emit(
-                            false to application.getString(
+                            false to context.getString(
                                 R.string.interval_must_greater_than_d,
                                 MIN_H_KEYFRAME_SAVE_INTERVAL / 1_000L
                             )
@@ -547,7 +554,7 @@ class VideoViewModel(application: Application) : BaseViewModel(application) {
                 }
                 DatabaseRepo.HKeyframe.appendKeyframe(videoCode, title, hKeyframe)
                 Log.d("HKeyframe", "append_hkeyframe:$hKeyframe DONE!")
-                _modifyHKeyframeFlow.emit(true to application.getString(R.string.add_success))
+                _modifyHKeyframeFlow.emit(true to context.getString(R.string.add_success))
                 _forceRefresh.emit(Unit)
             }
         }

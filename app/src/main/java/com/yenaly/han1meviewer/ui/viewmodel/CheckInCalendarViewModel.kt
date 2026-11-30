@@ -1,4 +1,6 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,7 +24,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-class CheckInCalendarViewModel : ViewModel() {
+@HiltViewModel
+class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
 
     private val _currentMonth = MutableStateFlow(YearMonth.now())
     private val _records = MutableStateFlow<Map<LocalDate, Int>>(emptyMap())

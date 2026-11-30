@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import androidx.core.app.NotificationManagerCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.developer.crashx.config.CrashConfig
+import dagger.hilt.android.HiltAndroidApp
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.analytics
 import com.google.firebase.crashlytics.crashlytics
@@ -22,9 +25,10 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.BaseApplication
 import com.yenaly.han1meviewer.logic.network.HDns
 import com.yenaly.han1meviewer.logic.network.HProxySelector
+import com.yenaly.han1meviewer.logic.prefs.AppSettingsStore
 import com.yenaly.han1meviewer.logic.prefs.isMainProcess
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import com.yenaly.han1meviewer.util.AnimeShaders
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.ThemeUtils
@@ -32,13 +36,28 @@ import `is`.xyz.mpv.MPVLib
 import okhttp3.OkHttpClient
 import java.net.ProxySelector
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
 /**
  * @project Hanime1
  * @author Yenaly Liew
  * @time 2022/06/08 008 17:32
  */
-class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory {
+@HiltAndroidApp
+class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Configuration.Provider {
+
+    @Inject
+    lateinit var appSession: AppSession
+
+    @Inject
+    lateinit var settingsStore: AppSettingsStore
+
+    @Inject
+    lateinit var hiltWorkerFactory: HiltWorkerFactory
+
+    // WorkManager 改为按需初始化（Manifest 已移除默认初始化器），用 Hilt 的工厂创建 @HiltWorker
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(hiltWorkerFactory).build()
 
     companion object {
         const val TAG = "HanimeApplication"
@@ -114,7 +133,7 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory {
         if (!isMainProcess()) return
         initCrashX()
         ThemeUtils.applyDarkModeFromPreferences(this)
-        ProxySelector.setDefault(HProxySelector())
+        ProxySelector.setDefault(HProxySelector(settingsStore))
         HProxySelector.rebuildNetwork()
         initFirebase()
         initNotificationChannel()
@@ -158,7 +177,7 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory {
             })
             setDefaultsAsync(FirebaseConstants.remoteConfigDefaults)
             fetchAndActivate().addOnCompleteListener {
-                AppViewModel.getLatestVersion(delayMillis = 200)
+                appSession.getLatestVersion(delayMillis = 200)
             }
         }
         Firebase.database.setPersistenceEnabled(true)

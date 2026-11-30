@@ -1,6 +1,9 @@
 package com.yenaly.han1meviewer.logic.network
 
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettingsStore
+import javax.inject.Inject
 import okhttp3.internal.proxy.NullProxySelector
 import java.io.IOException
 import java.net.InetAddress
@@ -19,7 +22,10 @@ import java.net.URI
  * @time 2023/10/07 007 17:32
  */
 // #issue-15: 添加系统代理功能
-class HProxySelector : ProxySelector() {
+class HProxySelector @Inject constructor(private val settings: AppSettingsStore) : ProxySelector() {
+
+    /** 供无法注入的 object（ServiceCreator 等）使用 */
+    constructor() : this(AppDataStore.settings)
 
     private var delegation: ProxySelector? = null
     private val alternative: ProxySelector = getDefault() ?: NullProxySelector
@@ -65,7 +71,7 @@ class HProxySelector : ProxySelector() {
     }
 
     private fun updateProxy() {
-        delegation = when (Preferences.proxyType) {
+        delegation = when (settings.snapshot.network.proxyType) {
             TYPE_DIRECT -> NullProxySelector
             TYPE_SYSTEM -> alternative
             TYPE_HTTP, TYPE_SOCKS -> null
@@ -74,10 +80,10 @@ class HProxySelector : ProxySelector() {
     }
 
     override fun select(uri: URI?): MutableList<Proxy> {
-        val type = Preferences.proxyType
+        val type = settings.snapshot.network.proxyType
         if (type == TYPE_HTTP || type == TYPE_SOCKS) {
-            val ip = Preferences.proxyIp
-            val port = Preferences.proxyPort
+            val ip = settings.snapshot.network.proxyIp
+            val port = settings.snapshot.network.proxyPort
             if (ip.isNotBlank() && port != -1) {
                 val inetAddress = InetAddress.getByName(ip)
                 val socketAddress = InetSocketAddress(inetAddress, port)

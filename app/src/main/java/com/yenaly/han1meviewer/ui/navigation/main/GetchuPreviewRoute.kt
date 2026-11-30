@@ -1,7 +1,7 @@
 package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewDetailScreen
 import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewScreen
 import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewViewModel
@@ -11,7 +11,7 @@ fun GetchuPreviewRouteScreen(
     onBack: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
 ) {
-    val viewModel: GetchuPreviewViewModel = viewModel()
+    val viewModel: GetchuPreviewViewModel = hiltViewModel()
     GetchuPreviewScreen(
         onBack = onBack,
         onNavigateToDetail = onNavigateToDetail,
@@ -26,7 +26,7 @@ fun GetchuPreviewDetailRouteScreen(
     onNavigateToDetail: (String) -> Unit,
     onNavigateToVideoUrl: (String) -> Unit,
 ) {
-    val viewModel: GetchuPreviewViewModel = viewModel()
+    val viewModel: GetchuPreviewViewModel = hiltViewModel()
     GetchuPreviewDetailScreen(
         id = route.id,
         onBack = onBack,

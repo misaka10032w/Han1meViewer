@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
@@ -21,6 +22,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
@@ -73,9 +76,10 @@ import kotlin.random.Random
  * @author Yenaly Liew
  * @time 2022/08/06 006 11:42
  */
-class HanimeDownloadWorker(
-    private val context: Context,
-    workerParams: WorkerParameters,
+@HiltWorker
+class HanimeDownloadWorker @AssistedInject constructor(
+    @Assisted private val context: Context,
+    @Assisted workerParams: WorkerParameters,
 ) : CoroutineWorker(context, workerParams), WorkerMixin {
 
     data class Args(

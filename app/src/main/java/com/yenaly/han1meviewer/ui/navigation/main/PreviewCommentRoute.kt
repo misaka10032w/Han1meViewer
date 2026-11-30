@@ -12,6 +12,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yenaly.han1meviewer.PREVIEW_COMMENT_PREFIX
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
@@ -55,7 +55,7 @@ fun PreviewCommentRouteScreen(
     route: PreviewCommentRoute,
     onBack: () -> Unit,
 ) {
-    val viewModel: CommentViewModel = viewModel(viewModelStoreOwner = activity)
+    val viewModel: CommentViewModel = hiltViewModel(viewModelStoreOwner = activity)
     val commentState = viewModel.videoCommentStateFlow
     val currentMonth = remember { currentMonthCode() }
     var currentDateCode by rememberSaveable { mutableStateOf(route.dateCode) }

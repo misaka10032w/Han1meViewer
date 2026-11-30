@@ -1,4 +1,7 @@
 package com.yenaly.han1meviewer.ui.screen.home.homepage
+import com.yenaly.han1meviewer.logic.session.AppSession
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 import android.util.Log
 import androidx.annotation.StringRes
@@ -16,7 +19,6 @@ import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logout
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -32,7 +34,8 @@ import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import com.yenaly.han1meviewer.ui.viewmodel.toastRefreshResult
 
-class HomePageViewModel: ViewModel() {
+@HiltViewModel
+class HomePageViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
     data class SessionExpiredMessage(
         val message: String?,
         @param:StringRes val fallbackResId: Int,
@@ -93,7 +96,7 @@ class HomePageViewModel: ViewModel() {
                     }
                     is PageState.Success -> {
                         val currentAnnouncements = announcementsDeferred.await()
-                        AppViewModel.csrfToken = networkState.info.csrfToken
+                        appSession.csrfToken = networkState.info.csrfToken
                         networkState.info.userId.takeIf { it.isNotEmpty() }?.let { userId ->
                             AppDataStore.session.set { it.copy(userId = userId) }
                         }

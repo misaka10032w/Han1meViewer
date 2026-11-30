@@ -1,6 +1,8 @@
 package com.yenaly.han1meviewer.ui.viewmodel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 
-import android.app.Application
 import android.os.Parcelable
 import android.util.Log
 import android.util.SparseArray
@@ -10,7 +12,6 @@ import com.google.firebase.analytics.FirebaseAnalytics
 import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.HanimeConstants.HANIME_URL
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.base.BaseViewModel
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.DatabaseRepo.HanimeAdvancedSearchRepo.toSearchOptionSet
 import com.yenaly.han1meviewer.logic.NetworkRepo
@@ -38,10 +39,10 @@ import kotlinx.coroutines.launch
  * @author Yenaly Liew
  * @time 2022/06/13 013 22:29
  */
-class SearchViewModel(
-    application: Application,
+@HiltViewModel
+class SearchViewModel @Inject constructor(
     private val state: SavedStateHandle
-) : BaseViewModel(application) {
+) : ViewModel() {
 
     var query: String?
         get() = state["query"]

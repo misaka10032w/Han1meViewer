@@ -47,7 +47,6 @@ import com.yenaly.han1meviewer.ui.navigation.rememberNavigationState
 import com.yenaly.han1meviewer.ui.navigation.settings.buildDomainOptions
 import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.ui.viewmodel.AppViewModel
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.getUpdateIfExists
 import com.yenaly.han1meviewer.util.installApkPackage
@@ -114,7 +113,7 @@ fun MainActivityContent(
             }
         }
         LaunchedEffect(Unit) {
-            AppViewModel.pendingUpdateDialog.collect { latest ->
+            activity.appSession.pendingUpdateDialog.collect { latest ->
                 AppDataStore.settings.update {
                     it.copy(update = it.update.copy(lastPopupTime = kotlin.time.Clock.System.now().epochSeconds))
                 }
