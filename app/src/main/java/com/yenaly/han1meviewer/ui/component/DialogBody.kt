@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /** 对话框正文最多占窗口高度的比例，超出部分在正文内部滚动。 */
 private const val DIALOG_BODY_MAX_HEIGHT_FRACTION = 0.5f

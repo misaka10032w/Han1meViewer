@@ -44,7 +44,6 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -66,11 +65,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,24 +90,29 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ResolutionLinkMap
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
+import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.ExpandableRichText
 import com.yenaly.han1meviewer.ui.component.PawSwitch
+import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
 import com.yenaly.han1meviewer.ui.component.TagChipGroup
+import com.yenaly.han1meviewer.ui.component.TextInputDialog
+import com.yenaly.han1meviewer.ui.component.TextInputField
+import com.yenaly.han1meviewer.ui.component.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.lazy.LazyRow
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeVideoIntroduction
 import com.yenaly.han1meviewer.ui.screen.rememberCardResponsiveWidth
-import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.theme.VideoSimplifiedCardMinWidth
@@ -118,9 +122,6 @@ import com.yenaly.han1meviewer.util.toTraditional
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
-import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
-import com.yenaly.han1meviewer.ui.component.TextInputDialog
-import com.yenaly.han1meviewer.ui.component.TextInputField
 
 private val previewSafeDateFormat = LocalDate.Formats.ISO
 
@@ -144,6 +145,15 @@ data class DownloadPromptState(
     val newQuality: String,
     val oldQuality: String? = null,
 )
+
+/** 简介区的弹层互斥，用一个 sealed 状态代替一组布尔 */
+private sealed interface IntroDialog {
+    data object PlaylistSheet : IntroDialog
+    data object QuickCheckIn : IntroDialog
+    data object MyList : IntroDialog
+    data object DownloadQuality : IntroDialog
+    data object PermissionSettings : IntroDialog
+}
 
 @Composable
 fun VideoIntroductionScreen(
@@ -293,22 +303,19 @@ private fun VideoIntroductionContent(
         initialFirstVisibleItemIndex = introFirstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = introFirstVisibleItemScrollOffset,
     )
-    var showPlaylistSheet by remember { mutableStateOf(false) }
-    var showQuickCheckInDialog by remember { mutableStateOf(false) }
-    var showMyListDialog by remember { mutableStateOf(false) }
-    var showDownloadQualityDialog by remember { mutableStateOf(false) }
-    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
+    // 简介区的弹层互斥，用一个 sealed 状态代替一组布尔
+    var dialog by remember { mutableStateOf<IntroDialog?>(null) }
 
-    if (showDownloadQualityDialog) {
+    if (dialog == IntroDialog.DownloadQuality) {
         DownloadQualityDialog(
             videoUrls = video.videoUrls,
-            onDismiss = { showDownloadQualityDialog = false },
+            onDismiss = { dialog = null },
             onOpenOfficial = {
-                showDownloadQualityDialog = false
+                dialog = null
                 onRequestOpenOfficialDownloadPage()
             },
             onSelectQuality = { quality ->
-                showDownloadQualityDialog = false
+                dialog = null
                 onPrepareDownload(quality)
             },
         )
@@ -330,43 +337,43 @@ private fun VideoIntroductionContent(
     }
 
     PermissionSettingsDialog(
-        visible = showPermissionSettingsDialog,
-        onDismiss = { showPermissionSettingsDialog = false },
+        visible = dialog == IntroDialog.PermissionSettings,
+        onDismiss = { dialog = null },
         onConfirm = {
-            showPermissionSettingsDialog = false
+            dialog = null
             onRequestOpenDownloadPermissionSettings()
         },
     )
 
-    if (showPlaylistSheet && video.playlist != null) {
+    if (dialog == IntroDialog.PlaylistSheet && video.playlist != null) {
         PlaylistBottomSheet(
             playlist = video.playlist,
-            onDismiss = { showPlaylistSheet = false },
+            onDismiss = { dialog = null },
             onOpenVideo = {
-                showPlaylistSheet = false
+                dialog = null
                 onOpenVideo(it)
             },
         )
     }
 
-    if (showQuickCheckInDialog) {
+    if (dialog == IntroDialog.QuickCheckIn) {
         QuickCheckInDialog(
             video = video,
-            onDismiss = { showQuickCheckInDialog = false },
+            onDismiss = { dialog = null },
             onConfirm = {
                 onQuickCheckIn(it)
-                showQuickCheckInDialog = false
+                dialog = null
             },
         )
     }
 
-    if (showMyListDialog && video.myList != null) {
+    if (dialog == IntroDialog.MyList && video.myList != null) {
         MyListDialog(
             myList = video.myList,
-            onDismiss = { showMyListDialog = false },
+            onDismiss = { dialog = null },
             onConfirm = { selectedStates ->
                 onManageMyList(video.myList.titleArray.toList(), selectedStates)
-                showMyListDialog = false
+                dialog = null
             },
         )
     }
@@ -425,11 +432,11 @@ private fun VideoIntroductionContent(
                 ActionSection(
                     isFav = video.isFav,
                     hasOriginalComic = !video.originalComic.isNullOrBlank(),
-                    onQuickCheckIn = { showQuickCheckInDialog = true },
+                    onQuickCheckIn = { dialog = IntroDialog.QuickCheckIn },
                     onOpenOriginalComic = onOpenOriginalComic,
                     onToggleFavorite = onToggleFavorite,
-                    onManageMyList = { showMyListDialog = true },
-                    onDownload = { showDownloadQualityDialog = true },
+                    onManageMyList = { dialog = IntroDialog.MyList },
+                    onDownload = { dialog = IntroDialog.DownloadQuality },
                     onShare = onShare,
                     onCopyShareText = onCopyShareText,
                     onOpenWebPage = onOpenWebPage,
@@ -453,7 +460,7 @@ private fun VideoIntroductionContent(
                     initialIndex = playlistInitialIndex,
                     onOpenVideo = onOpenVideo,
                     onShowAllPlaylist = if (onShowAllPlaylist != null) {
-                        { showPlaylistSheet = true }
+                        { dialog = IntroDialog.PlaylistSheet }
                     } else {
                         null
                     },
@@ -481,10 +488,16 @@ private fun DownloadQualityDialog(
     onSelectQuality: (String) -> Unit,
 ) {
     val qualities = videoUrls.keys.toList()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.download)) },
-        text = {
+    ConfirmDialog(
+        visible = true,
+        title = stringResource(R.string.download),
+        message = null,
+        confirmText = null,
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {  },
+        onDismiss = { onDismiss() },
+        cancelable = true,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 qualities.forEach { quality ->
                     Row(
@@ -514,12 +527,6 @@ private fun DownloadQualityDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -624,16 +631,23 @@ private fun DownloadConfirmDialog(
     val existingGroup = groups.firstOrNull { it.name == trimmedGroupName }
     val suggestionsExpanded = groupNameExpanded && groupSuggestions.isNotEmpty()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (prompt.oldQuality != null) R.string.sure_to_redownload else R.string.sure_to_download
-                )
-            )
+    TripleButtonDialog(
+        visible = true,
+        title = stringResource(
+            if (prompt.oldQuality != null) R.string.sure_to_redownload else R.string.sure_to_download
+        ),
+        positiveText = stringResource(R.string.sure),
+        negativeText = stringResource(R.string.no),
+        neutralText = stringResource(R.string.go_to_official),
+        onPositive = {
+            val target = trimmedGroupName.takeIf { autoGroup && it.isNotEmpty() }
+            onConfirm(target)
         },
-        text = {
+        onNegative = onDismiss,
+        onNeutral = onOpenOfficial,
+        onDismiss = onDismiss,
+        positiveEnabled = !autoGroup || trimmedGroupName.isNotEmpty(),
+        content = {
             BoxWithConstraints {
                 Column(
                     modifier = Modifier
@@ -783,27 +797,6 @@ private fun DownloadConfirmDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val target = trimmedGroupName.takeIf { autoGroup && it.isNotEmpty() }
-                    onConfirm(target)
-                },
-                enabled = !autoGroup || trimmedGroupName.isNotEmpty(),
-            ) {
-                Text(stringResource(R.string.sure))
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onOpenOfficial) {
-                    Text(stringResource(R.string.go_to_official))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.no))
-                }
-            }
-        },
     )
 }
 
@@ -910,10 +903,16 @@ private fun MyListDialog(
         mutableStateOf(myList.myListInfo.map { it.isSelected })
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_to_playlist)) },
-        text = {
+    ConfirmDialog(
+        visible = true,
+        title = stringResource(R.string.add_to_playlist),
+        message = null,
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.back),
+        onConfirm = { onConfirm(selectedStates) },
+        onDismiss = { onDismiss() },
+        cancelable = true,
+        content = {
             LazyColumn(
                 modifier = Modifier.heightIn(max = 320.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -941,16 +940,6 @@ private fun MyListDialog(
                         Text(info.title)
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(selectedStates) }) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.back))
             }
         },
     )

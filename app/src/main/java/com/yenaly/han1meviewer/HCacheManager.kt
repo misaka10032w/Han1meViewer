@@ -5,8 +5,8 @@ import android.os.Looper
 import android.util.Log
 import androidx.annotation.WorkerThread
 import com.yenaly.han1meviewer.logic.DatabaseRepo
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.component.GlobalDialogs
 import com.yenaly.han1meviewer.util.SafFileManager
 import kotlinx.coroutines.CoroutineScope
@@ -116,6 +116,9 @@ object HCacheManager {
             }
         }
     }
+    /**
+     * 保存失败提示。文案较长，不适合 Toast；调用方是非 Composable 的工具类，没有页面可挂载对话框
+     */
     private fun showSwitchDialog(context: Context) {
         GlobalDialogs.show(
             GlobalDialogs.ConfirmRequest(

@@ -42,29 +42,14 @@ suspend fun Context.requestPostNotificationPermission(): Boolean {
     }
     return true
 }
-
-/**
- * 顯示發送通知權限對話框
- */
+/** 顯示發送通知權限對話框 */
 private suspend fun Context.showPostNotificationPermissionDialog(): Boolean =
-    suspendCancellableCoroutine { cont ->
-        val id = GlobalDialogs.show(
-            GlobalDialogs.ConfirmRequest(
-                title = getString(R.string.allow_post_notification),
-                message = getString(R.string.reason_for_download_notification),
-                confirmText = getString(R.string.allow),
-                dismissText = getString(R.string.deny),
-                onConfirm = { cont.resume(true) },
-                onCancel = { cont.resume(false) },
-                onDismissRequest = { cont.resume(false) },
-            )
-        )
-        cont.invokeOnCancellation { GlobalDialogs.dismiss(id) }
-    }
+    showPermissionRationaleDialog(
+        title = getString(R.string.allow_post_notification),
+        message = getString(R.string.reason_for_download_notification),
+        confirmText = getString(R.string.allow),
+    )
 
-/**
- * 请求安装权限
- */
 suspend fun Context.requestInstallPermission(): Boolean {
     if (packageManager.canRequestPackageInstalls()) return true
     val granted = requestPermission(Manifest.permission.REQUEST_INSTALL_PACKAGES)
@@ -82,22 +67,35 @@ suspend fun Context.requestInstallPermission(): Boolean {
     }
     return packageManager.canRequestPackageInstalls()
 }
-
-/**
- * 显示安装权限对话框
+/**
+ * 权限申请前的说明对话框，以挂起函数返回用户选择。
+ *
+ * 这是代码库中两处直接使用 GlobalDialogs 的地方之一（另一处是 HCacheManager 的保存失败提示）：调用方是非 Composable 的 Context 扩展（权限流程），
+ * 没有页面组合树可以挂载 ConfirmDialog，而 GlobalDialogs 的队列正好提供「先弹窗、再挂起等结果」的语义。
  */
-private suspend fun Context.showInstallPermissionDialog(): Boolean =
-    suspendCancellableCoroutine { cont ->
-        val id = GlobalDialogs.show(
-            GlobalDialogs.ConfirmRequest(
-                title = getString(R.string.allow_install_from_unknown_app_sources),
-                message = getString(R.string.reason_for_allow_install_from_unknown_app_sources),
-                confirmText = getString(R.string.go_to_settings),
-                dismissText = getString(R.string.deny),
-                onConfirm = { cont.resume(true) },
-                onCancel = { cont.resume(false) },
-                onDismissRequest = { cont.resume(false) },
-            )
+private suspend fun Context.showPermissionRationaleDialog(
+    title: String,
+    message: String,
+    confirmText: String,
+): Boolean = suspendCancellableCoroutine { cont ->
+    val id = GlobalDialogs.show(
+        GlobalDialogs.ConfirmRequest(
+            title = title,
+            message = message,
+            confirmText = confirmText,
+            dismissText = getString(R.string.deny),
+            onConfirm = { cont.resume(true) },
+            onCancel = { cont.resume(false) },
+            onDismissRequest = { cont.resume(false) },
         )
-        cont.invokeOnCancellation { GlobalDialogs.dismiss(id) }
-    }
+    )
+    cont.invokeOnCancellation { GlobalDialogs.dismiss(id) }
+}
+
+/** 显示安装权限对话框 */
+private suspend fun Context.showInstallPermissionDialog(): Boolean =
+    showPermissionRationaleDialog(
+        title = getString(R.string.allow_install_from_unknown_app_sources),
+        message = getString(R.string.reason_for_allow_install_from_unknown_app_sources),
+        confirmText = getString(R.string.go_to_settings),
+    )

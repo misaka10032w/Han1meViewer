@@ -66,7 +66,7 @@ fun AnnouncementCard(
     if (announcements.isEmpty()) return
 
     val pagerState = rememberPagerState(pageCount = { announcements.size })
-    var showAllDialog by remember { mutableStateOf(false) }
+    var allDialogVisible by remember { mutableStateOf(false) }
 
     AutoScrollEffect(
         pagerState = pagerState,
@@ -163,17 +163,17 @@ fun AnnouncementCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                    .clickable { showAllDialog = true }
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { allDialogVisible = true }
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
     }
 
-    if (showAllDialog) {
+    if (allDialogVisible) {
         AnnouncementListDialog(
             announcements = announcements,
-            onDismiss = { showAllDialog = false }
+            onDismiss = { allDialogVisible = false }
         )
     }
 }

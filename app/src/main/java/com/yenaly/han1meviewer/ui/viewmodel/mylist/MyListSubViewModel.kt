@@ -1,6 +1,7 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
@@ -9,10 +10,12 @@ import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
-import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
+import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -22,7 +25,12 @@ abstract class MyListSubViewModel(
     private val listType: MyListType,
 ) : ViewModel() {
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
+
     private val loader = PagedListLoader.ofItems(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
         fetch = { page -> NetworkRepo.getMyListItems(Preferences.savedUserId, listType, page) },

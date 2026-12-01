@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,12 +35,12 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -54,26 +53,27 @@ import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isLoadingNextPage
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PaginationPager
 import com.yenaly.han1meviewer.ui.component.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.TextInputField
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
+import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.screen.RetryableImage
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModel
 import kotlinx.coroutines.launch
-import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.state.isLoadingNextPage
-import com.yenaly.han1meviewer.logic.model.MyListItems
-import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 
 /**
  * 播放列表详情底部弹窗。
@@ -86,6 +86,14 @@ import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
  * @param vm 播放列表 ViewModel（弹窗内需要直接观察 ViewModel StateFlow）
  * @param context Android Context
  */
+
+/** 播放清单面板的对话框状态；同一时刻只会出现一个。 */
+private sealed interface PlaylistSheetDialog {
+    data object DeletePlaylistConfirm : PlaylistSheetDialog
+    data class DeleteItemConfirm(val itemId: String, val title: String, val index: Int) : PlaylistSheetDialog
+    data object EditPlaylist : PlaylistSheetDialog
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistBottomSheet(
@@ -229,9 +237,8 @@ private fun PlaylistSheetContent(
     vm: MyPlayListViewModel,
     context: Context,
 ) {
-    var showDeletePlaylistConfirm by remember { mutableStateOf(false) }
-    var showDeleteItemConfirm by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
-    var showEditPlaylistDialog by remember { mutableStateOf(false) }
+    // 播放清单面板的对话框互斥，用一个 sealed 状态代替一组布尔
+    var dialog by remember { mutableStateOf<PlaylistSheetDialog?>(null) }
     val desc by playlistDesc.collectAsState()
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
@@ -294,7 +301,7 @@ private fun PlaylistSheetContent(
                         )
                     }
                     Button(
-                        onClick = { showDeletePlaylistConfirm = true },
+                        onClick = { dialog = PlaylistSheetDialog.DeletePlaylistConfirm },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
                         modifier = Modifier.size(40.dp),
                         contentPadding = PaddingValues(0.dp)
@@ -307,7 +314,7 @@ private fun PlaylistSheetContent(
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { showEditPlaylistDialog = true },
+                        onClick = { dialog = PlaylistSheetDialog.EditPlaylist },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.7f)),
                         modifier = Modifier.size(40.dp),
                         contentPadding = PaddingValues(0.dp)
@@ -341,7 +348,7 @@ private fun PlaylistSheetContent(
                         onClickVideosItem = onClickItem
                     ) { _, _ ->
                         item.playlistItemId?.let { itemId ->
-                            showDeleteItemConfirm = Triple(itemId, item.title, index)
+                            dialog = PlaylistSheetDialog.DeleteItemConfirm(itemId, item.title, index)
                         }
                     }
                 }
@@ -379,7 +386,7 @@ private fun PlaylistSheetContent(
                 vm.loadMorePlaylistItems(listCode)
             }
 
-            showDeleteItemConfirm?.let { (itemId, title, index) ->
+            (dialog as? PlaylistSheetDialog.DeleteItemConfirm)?.let { (itemId, title, index) ->
                 ConfirmDialog(
                     visible = true,
                     title = context.getString(R.string.delete_playlist),
@@ -390,14 +397,14 @@ private fun PlaylistSheetContent(
                         vm.deleteFromPlaylist(
                             itemId,
                             index
-                        ); showDeleteItemConfirm = null
+                        ); dialog = null
                     },
-                    onDismiss = { showDeleteItemConfirm = null },
+                    onDismiss = { dialog = null },
                 )
             }
 
             ConfirmDialog(
-                visible = showDeletePlaylistConfirm,
+                visible = dialog == PlaylistSheetDialog.DeletePlaylistConfirm,
                 title = context.getString(R.string.delete_the_playlist),
                 message = context.getString(R.string.sure_to_delete),
                 confirmText = context.getString(R.string.confirm),
@@ -408,13 +415,13 @@ private fun PlaylistSheetContent(
                         playListTitle,
                         desc.orEmpty(),
                         true
-                    ); showDeletePlaylistConfirm = false
+                    ); dialog = null
                 },
-                onDismiss = { showDeletePlaylistConfirm = false },
+                onDismiss = { dialog = null },
             )
 
             TextInputDialog(
-                visible = showEditPlaylistDialog,
+                visible = dialog == PlaylistSheetDialog.EditPlaylist,
                 title = context.getString(R.string.modify_title_or_desc),
                 fields = listOf(
                     TextInputField(
@@ -429,7 +436,7 @@ private fun PlaylistSheetContent(
                 confirmText = context.getString(R.string.confirm),
                 dismissText = context.getString(R.string.cancel),
                 onConfirm = { values ->
-                    showEditPlaylistDialog = false
+                    dialog = null
                     vm.modifyPlaylist(
                         listCode,
                         values.getOrElse(0) { playListTitle },
@@ -437,7 +444,7 @@ private fun PlaylistSheetContent(
                         false
                     )
                 },
-                onDismiss = { showEditPlaylistDialog = false },
+                onDismiss = { dialog = null },
             )
         }
     }

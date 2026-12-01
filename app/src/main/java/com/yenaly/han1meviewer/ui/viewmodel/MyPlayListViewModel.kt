@@ -1,6 +1,4 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,10 +9,11 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.ModifiedPlaylistArgs
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.Playlists
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.screen.home.myplaylist.PlaylistUiState
-import com.yenaly.han1meviewer.logic.session.AppSession
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class PlaylistSheetScrollState(
     val firstVisibleItemIndex: Int = 0,
@@ -39,7 +39,12 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
 
     // ---------- 主列表：我的全部播放清单 ----------
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
+
     private val playlistsLoader = PagedListLoader.ofItems(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         key = Playlists.Playlist::listCode,
         fetch = { page -> NetworkRepo.getPlaylists(page, Preferences.savedUserId) },
@@ -63,6 +68,7 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
     val playlistDesc = _playlistDesc.asStateFlow()
 
     private val playlistLoader = PagedListLoader.ofItems(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
         fetch = { page -> NetworkRepo.getMyPlayListItems(page, currentListCode) },

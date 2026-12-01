@@ -1,14 +1,18 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * @project Han1meViewer
@@ -17,6 +21,9 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor() : ViewModel() {
+
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
 
     fun loadAllHKeyframes(keyword: String? = null) =
         DatabaseRepo.HKeyframe.loadAll(keyword).flowOn(Dispatchers.IO)
@@ -30,12 +37,14 @@ class SettingsViewModel @Inject constructor() : ViewModel() {
     fun updateHKeyframes(entity: HKeyframeEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.HKeyframe.update(entity)
+            _effects.tryEmit(UiEffect.Toast(R.string.modify_success, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 
     fun removeHKeyframe(videoCode: String, keyframe: HKeyframeEntity.Keyframe) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.HKeyframe.removeKeyframe(videoCode, keyframe)
+            _effects.tryEmit(UiEffect.Toast(R.string.delete_success, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 
@@ -46,6 +55,7 @@ class SettingsViewModel @Inject constructor() : ViewModel() {
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.HKeyframe.modifyKeyframe(videoCode, oldKeyframe, keyframe)
+            _effects.tryEmit(UiEffect.Toast(R.string.modify_success, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 

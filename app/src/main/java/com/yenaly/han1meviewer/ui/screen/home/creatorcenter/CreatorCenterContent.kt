@@ -30,6 +30,7 @@ import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
+import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PageContent
@@ -43,7 +44,6 @@ import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 
 /**
  * 创作者中心「已上传」tab。

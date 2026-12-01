@@ -5,6 +5,8 @@ import android.content.res.Resources
 import android.util.DisplayMetrics
 import androidx.annotation.StringRes
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.base.AppDisplayDensity.MIN_LOGICAL_WIDTH_DP
+import com.yenaly.han1meviewer.base.AppFontScale.Companion.MAX_SYSTEM_FONT_SCALE
 import kotlin.math.roundToInt
 
 /**

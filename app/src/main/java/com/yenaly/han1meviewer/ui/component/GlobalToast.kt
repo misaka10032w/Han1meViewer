@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -309,34 +311,48 @@ private fun AnimatedToastItem(
 
 @Composable
 private fun ToastItem(toast: GlobalToasts.Toast) {
-    val (container, content) = toastColors(toast.level)
+    ToastCard(level = toast.level) {
+        val customIcon = toast.icon
+        if (customIcon != null) {
+            customIcon()
+        } else {
+            Icon(imageVector = toast.level.defaultIcon, contentDescription = null)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = toast.message,
+            color = LocalContentColor.current,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 280.dp),
+        )
+    }
+}
+
+/**
+ * Toast 与 [ActionPrompts] 共用的胶囊卡片视觉；[content] 排布在一行内。
+ */
+@Composable
+internal fun ToastCard(
+    level: GlobalToasts.ToastLevel,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val (containerColor, foregroundColor) = toastColors(level)
 
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = container.copy(alpha = 0.8f),
-        contentColor = content,
+        color = containerColor.copy(alpha = 0.8f),
+        contentColor = foregroundColor,
         shadowElevation = 6.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val customIcon = toast.icon
-            if (customIcon != null) {
-                customIcon()
-            } else {
-                Icon(imageVector = toast.level.defaultIcon, contentDescription = null)
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = toast.message,
-                color = content,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 280.dp),
-            )
-        }
+            content = content,
+        )
     }
 }
 
@@ -349,7 +365,7 @@ private val GlobalToasts.ToastLevel.defaultIcon: ImageVector
     }
 
 @Composable
-private fun toastColors(level: GlobalToasts.ToastLevel): Pair<Color, Color> = when (level) {
+internal fun toastColors(level: GlobalToasts.ToastLevel): Pair<Color, Color> = when (level) {
     GlobalToasts.ToastLevel.INFO -> Color(0xFF1565C0) to Color.White
     GlobalToasts.ToastLevel.SUCCESS -> Color(0xFF2E7D32) to Color.White
     GlobalToasts.ToastLevel.WARNING -> Color(0xFFEF6C00) to Color.White

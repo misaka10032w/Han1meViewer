@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +33,6 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.activity.MainActivity
@@ -46,6 +44,15 @@ import com.yenaly.han1meviewer.ui.screen.settings.DownloadSettingsUiState
 import com.yenaly.han1meviewer.util.SafFileManager
 import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 
+/** 下载设置页的对话框状态；同一时刻只会出现一个。 */
+private sealed interface DownloadDialog {
+    data object DownloadPath : DownloadDialog
+    data object RestoreDefaultConfirm : DownloadDialog
+    data object StoragePermission : DownloadDialog
+    data object ImportConfirm : DownloadDialog
+    data object ImportPathHint : DownloadDialog
+}
+
 @Composable
 fun DownloadSettingsRouteScreen(
     activity: MainActivity,
@@ -53,15 +60,11 @@ fun DownloadSettingsRouteScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
-    var showDownloadPathDialog by remember { mutableStateOf(false) }
-    var showRestoreDefaultConfirm by remember { mutableStateOf(false) }
-    var showStoragePermissionDialog by remember { mutableStateOf(false) }
-    var showImportConfirm by remember { mutableStateOf(false) }
-    var showImportPathHint by remember { mutableStateOf(false) }
-    var showImportProgress by remember { mutableStateOf(false) }
+    // 本页对话框互斥，用一个 sealed 状态代替一组布尔；导入进度是独立的过程态
+    var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
+    var importInProgress by remember { mutableStateOf(false) }
     var importMigrated by remember { mutableIntStateOf(0) }
     var importTotal by remember { mutableIntStateOf(0) }
-    val dao = remember { DownloadDatabase.instance.hanimeDownloadDao }
     val uiState = remember(settings, context) { buildDownloadSettingsUiState(context) }
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
@@ -90,7 +93,7 @@ fun DownloadSettingsRouteScreen(
         if (activity.shouldShowRequestPermissionRationale(permission)) {
             GlobalToasts.show(storagePermissionDenied, level = GlobalToasts.ToastLevel.WARNING)
         } else {
-            showStoragePermissionDialog = true
+            dialog = DownloadDialog.StoragePermission
         }
     }
 
@@ -111,16 +114,16 @@ fun DownloadSettingsRouteScreen(
         state = uiState,
         maxDownloadCountLimit = 10,
         maxDownloadSpeedLimitIndex = SpeedLimitInterceptor.SPEED_BYTES.lastIndex,
-        onOpenDownloadPath = { showDownloadPathDialog = true },
+        onOpenDownloadPath = { dialog = DownloadDialog.DownloadPath },
         onRestoreDefaultPath = { },
         onImportDownloadedFiles = {
             if (!Preferences.isUsePrivateStorage &&
                 !Preferences.safDownloadPath.isNullOrBlank() &&
                 SafFileManager.checkSafPermissions(context)
             ) {
-                showImportConfirm = true
+                dialog = DownloadDialog.ImportConfirm
             } else {
-                showImportPathHint = true
+                dialog = DownloadDialog.ImportPathHint
             }
         },
         onDownloadCountLimitChange = { value ->
@@ -140,40 +143,40 @@ fun DownloadSettingsRouteScreen(
 
     if (!Preferences.isUsePrivateStorage) {
         TripleButtonDialog(
-            visible = showDownloadPathDialog,
+            visible = dialog == DownloadDialog.DownloadPath,
             title = stringResource(R.string.select_download_folder),
             message = stringResource(R.string.select_folder_message),
             negativeText = stringResource(R.string.cancel),
             neutralText = stringResource(R.string.restore_default_path),
             positiveText = stringResource(R.string.ok),
-            onNegative = { showDownloadPathDialog = false },
+            onNegative = { dialog = null },
             onNeutral = {
-                showDownloadPathDialog = false
-                showRestoreDefaultConfirm = true
+                dialog = null
+                dialog = DownloadDialog.RestoreDefaultConfirm
             },
             onPositive = {
-                showDownloadPathDialog = false
+                dialog = null
                 openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
             },
-            onDismiss = { showDownloadPathDialog = false },
+            onDismiss = { dialog = null },
         )
     } else {
         ConfirmDialog(
-            visible = showDownloadPathDialog,
+            visible = dialog == DownloadDialog.DownloadPath,
             title = stringResource(R.string.select_download_folder),
             message = stringResource(R.string.select_folder_message),
             confirmText = stringResource(R.string.ok),
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
-                showDownloadPathDialog = false
+                dialog = null
                 openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
             },
-            onDismiss = { showDownloadPathDialog = false },
+            onDismiss = { dialog = null },
         )
     }
 
     ConfirmDialog(
-        visible = showRestoreDefaultConfirm,
+        visible = dialog == DownloadDialog.RestoreDefaultConfirm,
         title = stringResource(R.string.restore_default_path),
         message = stringResource(R.string.restore_default_message),
         confirmText = stringResource(R.string.ok),
@@ -182,48 +185,48 @@ fun DownloadSettingsRouteScreen(
             AppDataStore.settings.set {
                 it.copy(download = it.download.copy(usePrivateStorage = true, safTreeUri = null))
             }
-            showRestoreDefaultConfirm = false
+            dialog = null
             GlobalToasts.show(defaultPathRestored, level = GlobalToasts.ToastLevel.SUCCESS)
         },
-        onDismiss = { showRestoreDefaultConfirm = false },
+        onDismiss = { dialog = null },
     )
 
     ConfirmDialog(
-        visible = showStoragePermissionDialog,
+        visible = dialog == DownloadDialog.StoragePermission,
         title = stringResource(R.string.permission_permanently_denied_title),
         message = stringResource(R.string.storage_permission_settings_message),
         confirmText = stringResource(R.string.go_to_settings),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            showStoragePermissionDialog = false
+            dialog = null
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = "package:${context.packageName}".toUri()
             }
             context.startActivity(intent)
         },
-        onDismiss = { showStoragePermissionDialog = false },
+        onDismiss = { dialog = null },
     )
 
     ConfirmDialog(
-        visible = showImportConfirm,
+        visible = dialog == DownloadDialog.ImportConfirm,
         title = stringResource(R.string.confirm_import),
         message = stringResource(R.string.import_warning),
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            showImportConfirm = false
-            showImportProgress = true
+            dialog = null
+            importInProgress = true
             importMigrated = 0
             importTotal = 0
-            SafFileManager.migratePrivateToSaf(context, dao) { migrated, total ->
+            SafFileManager.migratePrivateToSaf(context) { migrated, total ->
                 when (total) {
                     0 -> {
-                        showImportProgress = false
+                        importInProgress = false
                         GlobalToasts.show(noExportableFiles, level = GlobalToasts.ToastLevel.INFO)
                     }
 
                     -1 -> {
-                        showImportProgress = false
+                        importInProgress = false
                         GlobalToasts.show(permissionError, level = GlobalToasts.ToastLevel.ERROR)
                     }
 
@@ -231,30 +234,34 @@ fun DownloadSettingsRouteScreen(
                         importMigrated = migrated
                         importTotal = total
                         if (migrated == total) {
-                            showImportProgress = false
+                            importInProgress = false
                             GlobalToasts.show(resources.getString(R.string.import_complete, total), level = GlobalToasts.ToastLevel.SUCCESS)
                         }
                     }
                 }
             }
         },
-        onDismiss = { showImportConfirm = false },
+        onDismiss = { dialog = null },
     )
 
-    if (showImportPathHint) {
-        AlertDialog(
-            onDismissRequest = { showImportPathHint = false },
-            title = { Text(stringResource(R.string.specify_path_first)) },
-            text = { Text(stringResource(R.string.path_permission_message)) },
-            confirmButton = {
-                TextButton(onClick = { showImportPathHint = false }) {
-                    Text(stringResource(R.string.understood))
-                }
-            },
-        )
+    if (dialog == DownloadDialog.ImportPathHint) {
+        ConfirmDialog(
+            visible = true,
+        title = stringResource(R.string.specify_path_first),
+        message = null,
+        confirmText = stringResource(R.string.understood),
+        dismissText = null,
+        onConfirm = { dialog = null },
+        onDismiss = { dialog = null },
+        cancelable = true,
+        content = {
+            Text(stringResource(R.string.path_permission_message))
+        },
+    )
     }
 
-    if (showImportProgress) {
+    if (importInProgress) {
+        // 不可交互的进度弹窗（无按钮、不可取消），对话框原语均带确认按钮，故直接使用 AlertDialog
         AlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.import_progress)) },

@@ -2,14 +2,17 @@ package com.yenaly.han1meviewer.logic
 
 import android.util.Log
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
 import com.yenaly.han1meviewer.logic.dao.HistoryDatabase
 import com.yenaly.han1meviewer.logic.dao.MiscellanyDatabase
+import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.HKeyframeHeader
 import com.yenaly.han1meviewer.logic.entity.HKeyframeType
 import com.yenaly.han1meviewer.logic.entity.HanimeAdvancedSearchHistoryEntity
 import com.yenaly.han1meviewer.logic.entity.SearchHistoryEntity
+import com.yenaly.han1meviewer.logic.entity.SideDishEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
@@ -206,13 +209,47 @@ object DatabaseRepo {
 
         suspend fun getWatched(resultList: List<String>) =
             watchHistoryDao.getWatchedCodes(resultList)
+        suspend fun getRecentWatches(limit: Int) =
+            watchHistoryDao.getRecentWatches(limit)
+
+        suspend fun findByVideoCodes(videoCodes: List<String>) =
+            watchHistoryDao.findByVideoCodes(videoCodes)
 
         suspend fun markWatched(videoCode: String) =
             watchHistoryDao.markWatched(videoCode)
     }
 
+    /**
+     * 签到记录库。UI / ViewModel / Widget 只通过这里访问，不再直接持有 DAO。
+     */
+    object CheckInRecord {
+        private val database by lazy { CheckInRecordDatabase.getDatabase(applicationContext) }
+        private val checkInDao get() = database.checkInDao()
+        private val sideDishDao get() = database.sideDishDao()
+
+        suspend fun insert(record: CheckInRecordEntity) = checkInDao.insert(record)
+        suspend fun insertAll(records: List<CheckInRecordEntity>) = checkInDao.insertAll(records)
+        suspend fun delete(record: CheckInRecordEntity) = checkInDao.delete(record)
+        suspend fun deleteAll() = checkInDao.deleteAll()
+        suspend fun getRecordsByDate(date: String) = checkInDao.getRecordsByDate(date)
+        suspend fun getCountByDate(date: String) = checkInDao.getCountByDate(date)
+        suspend fun getMonthlyCheckedDates(yearMonth: String) = checkInDao.getMonthlyCheckedDates(yearMonth)
+        suspend fun getMonthlyCheckInTotal(yearMonth: String) = checkInDao.getMonthlyCheckInTotal(yearMonth)
+        suspend fun getRecordsBetween(start: String, end: String) = checkInDao.getRecordsBetween(start, end)
+        suspend fun getYearlyRecords(year: String) = checkInDao.getYearlyRecords(year)
+        suspend fun getRecentRecords(limit: Int) = checkInDao.getRecentRecords(limit)
+        suspend fun getRecentSideDishesTexts(limit: Int) = checkInDao.getRecentSideDishesTexts(limit)
+        suspend fun getAllRecords() = checkInDao.getAllRecords()
+
+        suspend fun insertSideDishes(sideDishes: List<SideDishEntity>) = sideDishDao.insertAll(sideDishes)
+        suspend fun findSideDishesByVideoCodes(videoCodes: List<String>) = sideDishDao.findByVideoCodes(videoCodes)
+        suspend fun findExistingSideDishCoverVideoCodes(videoCodes: List<String>) =
+            sideDishDao.findExistingCoverVideoCodes(videoCodes)
+    }
     object HanimeDownload {
         private val hanimeDownloadDao = DownloadDatabase.instance.hanimeDownloadDao
+        /** 供需要批量写入的导入流程使用 */
+        internal val dao get() = hanimeDownloadDao
         private val downloadGroupDao = DownloadDatabase.instance.downloadGroupDao
         fun loadAllDownloadingHanime() =
             hanimeDownloadDao.loadAllDownloadingHanime()

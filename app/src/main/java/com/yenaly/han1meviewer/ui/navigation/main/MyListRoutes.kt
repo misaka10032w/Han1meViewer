@@ -1,13 +1,14 @@
 package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.screen.home.VideoGridScreen
 import com.yenaly.han1meviewer.ui.viewmodel.mylist.FavSubViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.mylist.WatchLaterSubViewModel
-import androidx.compose.runtime.getValue
 
 @Composable
 fun FavVideoRouteScreen(
@@ -15,6 +16,7 @@ fun FavVideoRouteScreen(
     onNavigateToVideo: (String) -> Unit,
 ) {
     val fav: FavSubViewModel = hiltViewModel()
+    UiEffectHost(effects = fav.effects)
     val state by fav.favVideoStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(
@@ -38,6 +40,7 @@ fun WatchLaterRouteScreen(
     onNavigateToVideo: (String) -> Unit,
 ) {
     val wl: WatchLaterSubViewModel = hiltViewModel()
+    UiEffectHost(effects = wl.effects)
     val state by wl.watchLaterStateFlow.collectAsStateWithLifecycle()
 
     VideoGridScreen(

@@ -15,7 +15,7 @@ import java.time.YearMonth
  * @param monthlyStats 当月统计数据
  * @param today 今天的日期
  * @param todayCount 今天的打卡次数
- * @param showEasterEgg 当前展示的彩蛋文本，空字符串表示无彩蛋
+ * @param easterEggMessage 当前展示的彩蛋文本，空字符串表示无彩蛋
  * @param eggVisible 彩蛋是否可见
  */
 data class DailyCheckInUiState(

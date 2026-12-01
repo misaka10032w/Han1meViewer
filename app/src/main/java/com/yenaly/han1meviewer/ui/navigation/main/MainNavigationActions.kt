@@ -2,10 +2,10 @@ package com.yenaly.han1meviewer.ui.navigation.main
 
 import android.content.Intent
 import com.yenaly.han1meviewer.ui.navigation.Navigator
-import com.yenaly.han1meviewer.ui.navigation.topLevelKeyFor
+import com.yenaly.han1meviewer.ui.navigation.settings.HomeSettingsRoute
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsCategory
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsCategoryRoute
-import com.yenaly.han1meviewer.ui.navigation.settings.HomeSettingsRoute
+import com.yenaly.han1meviewer.ui.navigation.topLevelKeyFor
 import kotlinx.serialization.json.Json
 
 /**

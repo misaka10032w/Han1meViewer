@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer
 
+import com.yenaly.han1meviewer.Preferences.videoLanguage
 import com.yenaly.han1meviewer.base.AppDisplayDensity
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor

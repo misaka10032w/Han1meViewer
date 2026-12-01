@@ -12,6 +12,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore.init
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.time.Duration.Companion.milliseconds
@@ -69,8 +71,18 @@ object AppDataStore {
     /** 线程安全、幂等；非主进程直接跳过。 */
     @Synchronized
     fun init(context: Context) {
-        if (initialized || !context.isMainProcess()) return
+        if (initialized) return
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        // 非主进程（如崩溃查看器的 :crashx_error）不碰真实文件：给一份临时文件背书的 store，
+        // 让 Application 的依赖注入能完成，否则崩溃查看器自己会先崩掉
+        if (!context.isMainProcess()) {
+            val appContext: Context = context as? Application ?: context.applicationContext
+            settings = AppSettingsStore(inMemoryDataStore(appContext, AppSettings.serializer(), AppSettings()), scope)
+            session = SessionStore(inMemoryDataStore(appContext, SessionState.serializer(), SessionState()), scope)
+            initialized = true
+            _ready.value = true
+            return
+        }
         // attachBaseContext 阶段 getApplicationContext() 返回的可能是尚未 attach 的 Application（mBase 为 null，
         // 调 filesDir 直接 NPE）；传入的 context 若已是 Application 就直接用
         val appContext: Context = context as? Application ?: context.applicationContext
@@ -251,6 +263,15 @@ class SessionStore(dataStore: DataStore<SessionState>, scope: CoroutineScope) :
 
     fun logout() = set { it.copy(isLoggedIn = false, loginCookie = "") }
 }
+
+/** 以临时文件为后端的 DataStore，仅供非主进程占位使用。 */
+private fun <T : Any> inMemoryDataStore(context: Context, serializer: KSerializer<T>, default: T): DataStore<T> =
+    DataStoreFactory.create(
+        serializer = KotlinxSerializer(serializer, default),
+        corruptionHandler = ReplaceFileCorruptionHandler { default },
+        produceFile = { File.createTempFile("ds_placeholder", ".json", context.cacheDir) },
+    )
+
 
 internal fun Context.isMainProcess(): Boolean {
     val pid = Process.myPid()

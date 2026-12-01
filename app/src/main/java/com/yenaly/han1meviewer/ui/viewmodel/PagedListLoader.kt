@@ -1,13 +1,11 @@
 package com.yenaly.han1meviewer.ui.viewmodel
 
-import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isBusy
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.util.applicationContext
+import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader.Companion.ofItems
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,7 +24,7 @@ class PagedListLoader<P : Any>(
     private val fetch: suspend (page: Int) -> Flow<PageState<P>>,
     private val merge: (cached: P?, incoming: P) -> Merged<P>,
     private val onPageLoaded: (page: Int, payload: P) -> Unit = { _, _ -> },
-    private val onUserRefreshFinished: (Boolean) -> Unit = ::toastRefreshResult,
+    private val onUserRefreshFinished: (Boolean) -> Unit,
 ) {
     /** 一次合并的结果：累积后的载荷、是否还有下一页、服务端总页数。 */
     class Merged<P>(val payload: P, val hasMore: Boolean, val totalPages: Int)
@@ -155,7 +153,7 @@ class PagedListLoader<P : Any>(
             wrap: (accumulated: List<I>, incoming: P) -> P,
             totalPages: (P) -> Int,
             onPageLoaded: (page: Int, payload: P) -> Unit = { _, _ -> },
-            onUserRefreshFinished: (Boolean) -> Unit = ::toastRefreshResult,
+            onUserRefreshFinished: (Boolean) -> Unit = { },
             hasMore: (incoming: P, added: Boolean) -> Boolean = { _, added -> added },
         ): PagedListLoader<P> = PagedListLoader(
             scope = scope,
@@ -172,11 +170,3 @@ class PagedListLoader<P : Any>(
     }
 }
 
-// 刷新期间内容保持可见、指示器一闪而过，没有这条提示用户无法确认刷新是否发生
-internal fun toastRefreshResult(success: Boolean) {
-    if (success) {
-        GlobalToasts.show(applicationContext.getString(R.string.refresh_success), level = GlobalToasts.ToastLevel.SUCCESS)
-    } else {
-        GlobalToasts.show(applicationContext.getString(R.string.refresh_failed), level = GlobalToasts.ToastLevel.ERROR)
-    }
-}

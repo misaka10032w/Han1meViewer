@@ -6,8 +6,8 @@ import android.app.RemoteAction
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.os.Build
 import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,6 +40,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,23 +56,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.core.app.ShareCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.window.core.layout.WindowSizeClass
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.FirebaseAnalytics
@@ -84,7 +84,6 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeVideoLink
 import com.yenaly.han1meviewer.logic.DatabaseRepo
-import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.ParseException
@@ -93,9 +92,11 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.GlobalDialogs
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
+import com.yenaly.han1meviewer.ui.component.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.TextInputField
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.navigation.main.VideoRoute
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController
 import com.yenaly.han1meviewer.ui.player.PlayerState
@@ -119,7 +120,15 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import com.yenaly.han1meviewer.util.dp as dpToPx
-import com.yenaly.han1meviewer.ui.component.PermissionSettingsDialog
+
+/** 播放页宿主的对话框状态；同一时刻只会出现一个。 */
+private sealed interface HostDialog {
+    data class AddKeyframe(val positionMs: Long, val title: String) : HostDialog
+    data class EditKeyframe(val keyframe: HKeyframeEntity.Keyframe) : HostDialog
+    data class DeleteKeyframe(val keyframe: HKeyframeEntity.Keyframe) : HostDialog
+    data object DownloadPermission : HostDialog
+}
+
 
 /**
  * 播放页宿主（纯 Compose）。
@@ -176,9 +185,9 @@ fun VideoRouteHostScreen(
         mutableStateOf<DownloadPromptState?>(null)
     }
     var videoTitle by remember(route.videoCode, route.localUri) { mutableStateOf<String?>(null) }
-    var showAddHKeyframeDialog by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var unsubscribeArtist by remember { mutableStateOf<HanimeVideo.Artist?>(null) }
-    var showDownloadPermissionDialog by remember { mutableStateOf(false) }
+    // 页面级对话框互斥，用一个 sealed 状态代替一组布尔
+    var dialog by remember { mutableStateOf<HostDialog?>(null) }
 
     // ---------------- 播放器核心 ----------------
 
@@ -634,18 +643,9 @@ fun VideoRouteHostScreen(
     }
 
     // 写操作结果统一以 Effect 发出，页面只负责展示
-    LaunchedEffect(viewModel) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
-            viewModel.effects.collect { effect ->
-                when (effect) {
-                    is VideoViewModel.VideoEffect.Toast -> GlobalToasts.show(
-                        activity.getString(effect.resId, *effect.formatArgs.toTypedArray()),
-                        level = effect.level,
-                    )
-                }
-            }
-        }
-    }
+    UiEffectHost(effects = viewModel.effects)
+    // 评论的点赞 / 回复刷新反馈由 CommentViewModel 发出，这里一并收集
+    UiEffectHost(effects = commentViewModel.effects)
 
     val actions = remember(activity, scope, viewModel, genres) {
         VideoRouteActions(
@@ -666,7 +666,7 @@ fun VideoRouteHostScreen(
             setCheckedQuality = { checkedQuality = it },
             onStoragePermissionDenied = { activity.navigator.goBack() },
             onRequestUnsubscribeConfirm = { artist -> unsubscribeArtist = artist },
-            onRequestDownloadPermissionSettings = { showDownloadPermissionDialog = true },
+            onRequestDownloadPermissionSettings = { dialog = HostDialog.DownloadPermission },
         )
     }
 
@@ -703,7 +703,7 @@ fun VideoRouteHostScreen(
             onNoVideoUrl = { currentOnNoVideoUrl() },
             onAddHKeyframeAt = { positionMs ->
                 if (!controller.isPlaying) {
-                    showAddHKeyframeDialog = positionMs to (videoTitle ?: "Untitled")
+                    dialog = HostDialog.AddKeyframe(positionMs, videoTitle ?: "Untitled")
                 } else {
                     GlobalToasts.show(
                         activity.getString(R.string.pause_then_long_press),
@@ -711,59 +711,8 @@ fun VideoRouteHostScreen(
                     )
                 }
             },
-            onEditKeyframe = { keyframe ->
-                GlobalDialogs.show(
-                    GlobalDialogs.InputRequest(
-                        title = activity.getString(R.string.modify_h_keyframe),
-                        fields = listOf(
-                            TextInputField(
-                                label = activity.getString(R.string.position_ms),
-                                initialValue = keyframe.position.toString(),
-                                keyboardType = KeyboardType.Number,
-                                inputFilter = { it.isDigit() },
-                            ),
-                            TextInputField(
-                                label = activity.getString(R.string.prompt),
-                                initialValue = keyframe.prompt.orEmpty(),
-                            ),
-                        ),
-                        confirmText = activity.getString(R.string.confirm),
-                        dismissText = activity.getString(R.string.cancel),
-                        onConfirm = { values ->
-                            val pos = values.getOrElse(0) { keyframe.position.toString() }
-                                .toLongOrNull() ?: keyframe.position
-                            val prompt = values.getOrElse(1) { keyframe.prompt.orEmpty() }
-                            viewModel.modifyHKeyframe(
-                                route.videoCode,
-                                keyframe,
-                                HKeyframeEntity.Keyframe(position = pos, prompt = prompt),
-                            )
-                            GlobalToasts.show(
-                                activity.getString(R.string.modify_success),
-                                level = GlobalToasts.ToastLevel.SUCCESS,
-                            )
-                        },
-                    )
-                )
-            },
-            onDeleteKeyframe = { keyframe ->
-                GlobalDialogs.show(
-                    GlobalDialogs.ConfirmRequest(
-                        title = activity.getString(R.string.sure_to_delete),
-                        message = com.yenaly.han1meviewer.ui.player.PlayerUtils
-                            .stringForTime(keyframe.position),
-                        confirmText = activity.getString(R.string.confirm),
-                        dismissText = activity.getString(R.string.cancel),
-                        onConfirm = {
-                            viewModel.removeHKeyframe(route.videoCode, keyframe)
-                            GlobalToasts.show(
-                                activity.getString(R.string.delete_success),
-                                level = GlobalToasts.ToastLevel.SUCCESS,
-                            )
-                        },
-                    )
-                )
-            },
+            onEditKeyframe = { keyframe -> dialog = HostDialog.EditKeyframe(keyframe) },
+            onDeleteKeyframe = { keyframe -> dialog = HostDialog.DeleteKeyframe(keyframe) },
         )
     }
 
@@ -878,7 +827,7 @@ fun VideoRouteHostScreen(
                             pageHost = pageHost,
                             onCheckedQualityChange = { checkedQuality = it },
                             onPendingDownloadPromptChange = { pendingDownloadPrompt = it },
-                            onDownloadPermissionDialogRequest = { showDownloadPermissionDialog = true },
+                            onDownloadPermissionDialogRequest = { dialog = HostDialog.DownloadPermission },
                         )
                     },
                 )
@@ -985,7 +934,7 @@ fun VideoRouteHostScreen(
                                                 RelatedVideosSection(
                                                     videos = relatedItems,
                                                     onOpenVideo = { item ->
-                                                        activity.showVideoDetailFragment(item.videoCode)
+                                                        activity.navigateToVideoDetail(item.videoCode)
                                                     },
                                                 )
                                             }
@@ -1024,7 +973,7 @@ fun VideoRouteHostScreen(
                                         .fillMaxHeight(),
                                     onCheckedQualityChange = { checkedQuality = it },
                                     onPendingDownloadPromptChange = { pendingDownloadPrompt = it },
-                                    onDownloadPermissionDialogRequest = { showDownloadPermissionDialog = true },
+                                    onDownloadPermissionDialogRequest = { dialog = HostDialog.DownloadPermission },
                                 )
                             }
                         }
@@ -1081,19 +1030,69 @@ fun VideoRouteHostScreen(
         )
     }
 
+    (dialog as? HostDialog.EditKeyframe)?.let { state ->
+        val keyframe = state.keyframe
+        TextInputDialog(
+            visible = true,
+            title = activity.getString(R.string.modify_h_keyframe),
+            fields = listOf(
+                TextInputField(
+                    label = activity.getString(R.string.position_ms),
+                    initialValue = keyframe.position.toString(),
+                    keyboardType = KeyboardType.Number,
+                    inputFilter = { it.isDigit() },
+                ),
+                TextInputField(
+                    label = activity.getString(R.string.prompt),
+                    initialValue = keyframe.prompt.orEmpty(),
+                ),
+            ),
+            confirmText = activity.getString(R.string.confirm),
+            dismissText = activity.getString(R.string.cancel),
+            onConfirm = { values ->
+                val pos = values.getOrElse(0) { keyframe.position.toString() }
+                    .toLongOrNull() ?: keyframe.position
+                val prompt = values.getOrElse(1) { keyframe.prompt.orEmpty() }
+                viewModel.modifyHKeyframe(
+                    route.videoCode,
+                    keyframe,
+                    HKeyframeEntity.Keyframe(position = pos, prompt = prompt),
+                )
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+    }
+
+    (dialog as? HostDialog.DeleteKeyframe)?.let { state ->
+        ConfirmDialog(
+            visible = true,
+            title = activity.getString(R.string.sure_to_delete),
+            message = com.yenaly.han1meviewer.ui.player.PlayerUtils
+                .stringForTime(state.keyframe.position),
+            confirmText = activity.getString(R.string.confirm),
+            dismissText = activity.getString(R.string.cancel),
+            onConfirm = {
+                viewModel.removeHKeyframe(route.videoCode, state.keyframe)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+    }
+
     PermissionSettingsDialog(
-        visible = showDownloadPermissionDialog,
+        visible = dialog == HostDialog.DownloadPermission,
         onDismiss = {
-            showDownloadPermissionDialog = false
+            dialog = null
             activity.navigator.goBack()
         },
         onConfirm = {
-            showDownloadPermissionDialog = false
+            dialog = null
             actions.goToDownloadPermissionSettings()
         },
     )
 
-    showAddHKeyframeDialog?.let { (currentPosition, title) ->
+    (dialog as? HostDialog.AddKeyframe)?.let { (currentPosition, title) ->
         ConfirmDialog(
             visible = true,
             title = activity.getString(R.string.add_to_h_keyframe),
@@ -1114,9 +1113,9 @@ fun VideoRouteHostScreen(
                     param(FirebaseAnalytics.Param.ITEM_ID, FirebaseConstants.H_KEYFRAMES)
                     param(FirebaseAnalytics.Param.CONTENT_TYPE, FirebaseConstants.H_KEYFRAMES)
                 }
-                showAddHKeyframeDialog = null
+                dialog = null
             },
-            onDismiss = { showAddHKeyframeDialog = null },
+            onDismiss = { dialog = null },
         )
     }
 }
@@ -1153,30 +1152,14 @@ private fun VideoTabsHost(
         pendingDownloadPrompt = pendingDownloadPrompt,
         onPendingDownloadPromptChange = onPendingDownloadPromptChange,
         onRetry = { viewModel.getHanimeVideo(videoCode, localUri) },
-        onOpenVideo = { item -> activity.showVideoDetailFragment(item.videoCode) },
+        onOpenVideo = { item -> activity.navigateToVideoDetail(item.videoCode) },
         onOpenArtist = actions::openArtistSearch,
         onNavigateToSearch = actions::openTagSearch,
         onToggleSubscribe = actions::toggleArtistSubscription,
         onToggleFavorite = actions::toggleFavorite,
         onRateVideo = actions::rateVideo,
         onManageMyList = actions::updateMyListSelection,
-        onQuickCheckIn = { record ->
-            val normalizedRecord = if (record.sideDishes.contains("\u001E")) {
-                record
-            } else {
-                record.copy(sideDishes = "${record.sideDishes}\u001E${videoCode}")
-            }
-            scope.launch(Dispatchers.IO) {
-                CheckInRecordDatabase.getDatabase(activity).checkInDao()
-                    .insert(normalizedRecord)
-                withContext(Dispatchers.Main) {
-                    GlobalToasts.show(
-                        activity.getString(R.string.checkin),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                }
-            }
-        },
+        onQuickCheckIn = { record -> viewModel.quickCheckIn(videoCode, record) },
         onPrepareDownload = { quality, video ->
             onCheckedQualityChange(quality)
             video?.let(actions::startDownloadFlow)

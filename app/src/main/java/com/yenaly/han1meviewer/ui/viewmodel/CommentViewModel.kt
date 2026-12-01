@@ -1,10 +1,8 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.R
@@ -14,14 +12,16 @@ import com.yenaly.han1meviewer.logic.model.PostCommentResult
 import com.yenaly.han1meviewer.logic.model.ReportReason
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.video.CommentSortType
-import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.util.HAnalytics
-import com.yenaly.han1meviewer.util.applicationContext
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +29,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.dataOrNull
+import javax.inject.Inject
 
 /**
  * @project Han1meViewer
@@ -68,7 +67,11 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     var lastCommentCode: String? = null
         private set
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
     private val commentLoader = PagedListLoader.ofItems(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         key = { it.id },
         fetch = { page ->
@@ -192,11 +195,11 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                 when (state) {
                     is PageState.Success -> {
                         _videoReplyStateFlow.value = PageState.Success(state.info.videoComment.toList())
-                        if (userRefresh) toastRefreshResult(success = true)
+                        if (userRefresh) _effects.emitRefreshResult(true)
                     }
                     is PageState.Error -> {
                         _videoReplyStateFlow.value = PageState.Error(state.throwable)
-                        if (userRefresh) toastRefreshResult(success = false)
+                        if (userRefresh) _effects.emitRefreshResult(false)
                     }
                     else -> Unit
                 }
@@ -358,15 +361,15 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     fun handleCommentLike(args: VideoCommentArgs) {
         if (args.isPositive) {
             if (args.comment.post.likeCommentStatus) {
-                GlobalToasts.show(applicationContext.getString(R.string.cancel_thumb_up_success), level = GlobalToasts.ToastLevel.SUCCESS)
+                _effects.tryEmit(UiEffect.Toast(R.string.cancel_thumb_up_success, GlobalToasts.ToastLevel.SUCCESS))
             } else {
-                GlobalToasts.show(applicationContext.getString(R.string.thumb_up_success), level = GlobalToasts.ToastLevel.SUCCESS)
+                _effects.tryEmit(UiEffect.Toast(R.string.thumb_up_success, GlobalToasts.ToastLevel.SUCCESS))
             }
         } else {
             if (args.comment.post.unlikeCommentStatus) {
-                GlobalToasts.show(applicationContext.getString(R.string.cancel_thumb_down_success), level = GlobalToasts.ToastLevel.SUCCESS)
+                _effects.tryEmit(UiEffect.Toast(R.string.cancel_thumb_down_success, GlobalToasts.ToastLevel.SUCCESS))
             } else {
-                GlobalToasts.show(applicationContext.getString(R.string.thumb_down_success), level = GlobalToasts.ToastLevel.SUCCESS)
+                _effects.tryEmit(UiEffect.Toast(R.string.thumb_down_success, GlobalToasts.ToastLevel.SUCCESS))
             }
         }
     }

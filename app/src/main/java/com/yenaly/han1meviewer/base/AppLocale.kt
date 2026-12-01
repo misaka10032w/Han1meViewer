@@ -10,6 +10,8 @@ import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.base.AppLocale.applyRuntimeConfiguration
+import com.yenaly.han1meviewer.base.AppLocale.wrapForRuntime
 import com.yenaly.han1meviewer.util.findActivityOrNull
 import java.util.Locale
 

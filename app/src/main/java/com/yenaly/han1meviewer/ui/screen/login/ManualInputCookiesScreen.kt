@@ -27,8 +27,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.InfoDialog
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 
 @Composable
 fun ManualInputCookiesScreen(
@@ -49,15 +49,15 @@ private fun ScanCookieContent(
     onCookieScanned: (String) -> Unit,
 ) {
     val scannedText = remember { mutableStateOf("") }
-    var showGuide by remember { mutableStateOf(true) }
+    var guideVisible by remember { mutableStateOf(true) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding),
     ) {
-        if (showGuide) {
-            CookieGuideDialog { showGuide = false }
+        if (guideVisible) {
+            CookieGuideDialog { guideVisible = false }
         }
 
         Column(modifier = Modifier.padding(16.dp)) {

@@ -14,10 +14,11 @@ import com.yenaly.han1meviewer.HFileManager.createVideoCoverName
 import com.yenaly.han1meviewer.HFileManager.getAppDownloadFolder
 import com.yenaly.han1meviewer.HFileManager.getDownloadVideoCoverFile
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.dao.download.HanimeDownloadDao
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.DownloadState
+import com.yenaly.han1meviewer.util.SafFileManager.getDownloadVideoFolderSaf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

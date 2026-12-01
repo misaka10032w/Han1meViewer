@@ -1,9 +1,5 @@
 package com.yenaly.han1meviewer.ui.viewmodel
 
-import com.yenaly.han1meviewer.logic.session.AppSession
-import com.yenaly.han1meviewer.ui.screen.home.homepage.HomeData
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -14,20 +10,25 @@ import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.model.Announcement
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logout
+import com.yenaly.han1meviewer.ui.screen.home.homepage.HomeData
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
@@ -36,6 +37,9 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
         val message: String?,
         @param:StringRes val fallbackResId: Int,
     )
+
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
 
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()
@@ -87,7 +91,7 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                         }
                         val previousData = (_homePageFlow.value as? PageState.Success)?.info
                         _homePageFlow.value = PageState.Error(networkState.throwable, cachedInfo = previousData)
-                        if (userRefresh) toastRefreshResult(success = false)
+                        if (userRefresh) _effects.emitRefreshResult(false)
                     }
                     is PageState.Success -> {
                         val currentAnnouncements = announcementsDeferred.await()
@@ -97,7 +101,7 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                         }
                         val homeData = HomeData(page = networkState.info, announcements = currentAnnouncements)
                         _homePageFlow.value = PageState.Success(info = homeData, isRefreshing = false)
-                        if (userRefresh) toastRefreshResult(success = true)
+                        if (userRefresh) _effects.emitRefreshResult(true)
                     }
                     is PageState.Loading -> { }
                 }

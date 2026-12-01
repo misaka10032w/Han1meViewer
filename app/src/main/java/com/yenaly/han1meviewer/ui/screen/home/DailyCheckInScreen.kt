@@ -22,11 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.CheckInDialog
@@ -37,8 +37,8 @@ import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.DailyCheckInUiState
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.createCalendarEvent
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.updateReportWindowMode
 import com.yenaly.han1meviewer.ui.viewmodel.CheckInCalendarViewModel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -65,9 +65,9 @@ fun DailyCheckInScreen(
     onNavigateToVideo: (String) -> Unit,
     viewModel: CheckInCalendarViewModel = hiltViewModel(),
 ) {
-    var showReport by rememberSaveable { mutableStateOf(false) }
+    UiEffectHost(effects = viewModel.effects)
+    var reportVisible by rememberSaveable { mutableStateOf(false) }
     var isReportFullscreen by rememberSaveable { mutableStateOf(false) }
-    val suckBackDone = stringResource(R.string.suck_back_done)
 
     LaunchedEffect(activity, isReportFullscreen) {
         activity.updateReportWindowMode(isReportFullscreen)
@@ -89,7 +89,7 @@ fun DailyCheckInScreen(
     var suckBackDialogDate by remember { mutableStateOf<LocalDate?>(null) }
     var calendarDialogDate by remember { mutableStateOf<LocalDate?>(null) }
     var checkInDialogDate by remember { mutableStateOf<LocalDate?>(null) }
-    var showEasterEgg by remember { mutableStateOf("") }
+    var easterEggMessage by remember { mutableStateOf("") }
     var eggVisible by remember { mutableStateOf(false) }
 
     var reportSelectedYear by remember { mutableIntStateOf(today.year) }
@@ -120,8 +120,8 @@ fun DailyCheckInScreen(
             }
     }
 
-    LaunchedEffect(showEasterEgg) {
-        if (showEasterEgg.isNotEmpty()) {
+    LaunchedEffect(easterEggMessage) {
+        if (easterEggMessage.isNotEmpty()) {
             eggVisible = true
             kotlinx.coroutines.delay(1500.milliseconds)
             eggVisible = false
@@ -165,7 +165,7 @@ fun DailyCheckInScreen(
 
             DailyCheckInEvent.OnTodayClear -> viewModel.clearCheckIn(today)
             DailyCheckInEvent.OnShowReport -> {
-                showReport = true
+                reportVisible = true
             }
         }
     }
@@ -177,7 +177,7 @@ fun DailyCheckInScreen(
         onBack = onBack,
         scrollBehavior = scrollBehavior,
         actions = {
-            FilledIconButton(onClick = { showReport = true }) {
+            FilledIconButton(onClick = { reportVisible = true }) {
                 Icon(
                     imageVector = Icons.Filled.DateRange,
                     contentDescription = stringResource(R.string.checkin_report)
@@ -196,7 +196,7 @@ fun DailyCheckInScreen(
             uiState = uiState,
             onEvent = handleEvent,
             onNavigateToVideo = onNavigateToVideo,
-            showEasterEgg = showEasterEgg,
+            easterEggMessage = easterEggMessage,
             eggVisible = eggVisible,
             pagerState = pagerState,
             anchorMonth = anchorMonth,
@@ -255,7 +255,6 @@ fun DailyCheckInScreen(
         onConfirm = {
             suckBackDialogDate?.let {
                 viewModel.clearCheckIn(it)
-                GlobalToasts.show(suckBackDone, level = GlobalToasts.ToastLevel.SUCCESS)
             }
             suckBackDialogDate = null
         },
@@ -277,12 +276,12 @@ fun DailyCheckInScreen(
             },
             onDeleteRecord = { record, onDone -> dialogScope.launch { viewModel.deleteRecord(record); onDone() } },
             onNavigateToVideo = onNavigateToVideo,
-            onEasterEgg = { msg -> showEasterEgg = msg },
+            onEasterEgg = { msg -> easterEggMessage = msg },
             onDismiss = { checkInDialogDate = null },
         )
     }
 
-    if (showReport) {
+    if (reportVisible) {
         ContributionReportDialog(
             selectedYear = reportSelectedYear,
             viewMode = reportViewMode,
@@ -293,7 +292,7 @@ fun DailyCheckInScreen(
             onViewModeChange = { reportViewMode = it },
             onMonthChange = { reportSelectedMonth = it },
             onDismiss = {
-                showReport = false
+                reportVisible = false
                 isReportFullscreen = false
             },
             isFullscreen = isReportFullscreen,

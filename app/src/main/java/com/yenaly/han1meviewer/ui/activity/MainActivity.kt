@@ -19,9 +19,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,27 +27,28 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import dagger.hilt.android.AndroidEntryPoint
-import com.yenaly.han1meviewer.logic.session.AppSession
-import javax.inject.Inject
+import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.PermissionRequester
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
-import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.BaseFragmentActivity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
+import com.yenaly.han1meviewer.ui.component.ActionPrompts
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.navigation.main.VideoRoute
-import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.screen.main.MainActivityContent
+import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.util.ActivityManager
 import com.yenaly.han1meviewer.util.ClipboardVideoLinkGuard
 import com.yenaly.han1meviewer.util.HAnalytics
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * @project Hanime1
@@ -66,7 +64,6 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
     val viewModel by viewModels<HomePageViewModel>()
 
     lateinit var navigator: com.yenaly.han1meviewer.ui.navigation.Navigator
-    val snackbarHostState = SnackbarHostState()
     private var showAuthGuard by mutableStateOf(true)
     private val pendingNavigationRequests = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
     private var currentVideoHost: VideoPageHost? = null
@@ -109,7 +106,6 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
                 activity = this,
                 viewModel = viewModel,
                 pendingNavigationRequests = pendingNavigationRequests,
-                snackbarHostState = snackbarHostState,
                 showAuthGuard = showAuthGuard,
                 onLogoutClick = { requestLogout(false) },
                 onRequireLogin = { gotoLoginActivity() },
@@ -223,7 +219,7 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
         // 每次回到应用只检查一次，避免弹窗等焦点变化导致重复读取。
         if (hasFocus && pendingClipboardCheck) {
             pendingClipboardCheck = false
-            ClipboardVideoLinkGuard.findNewVideoCode()?.let(::showClipboardLinkSnackbar)
+            ClipboardVideoLinkGuard.findNewVideoCode()?.let(::showClipboardLinkPrompt)
         }
     }
 
@@ -247,23 +243,18 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
         unregisterReceiver(pipActionReceiver)
     }
 
-    private fun showClipboardLinkSnackbar(videoCode: String) {
-        lifecycleScope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = getString(R.string.detect_ha1_related_link_in_clipboard),
-                actionLabel = getString(R.string.enter),
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
+    /** 剪贴板里出现新的影片链接时，用带操作的底部提示询问是否打开。 */
+    private fun showClipboardLinkPrompt(videoCode: String) {
+        ActionPrompts.show(
+            message = getString(R.string.detect_ha1_related_link_in_clipboard),
+            actionLabel = getString(R.string.enter),
+        ) {
+            // 剪贴板链接跳转埋点
+            HAnalytics.logEvent(
+                FirebaseConstants.EVENT_CLIPBOARD_LINK_OPEN,
+                FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
             )
-            if (result == SnackbarResult.ActionPerformed) {
-                // 剪贴板链接跳转埋点
-                HAnalytics.logEvent(
-                    FirebaseConstants.EVENT_CLIPBOARD_LINK_OPEN,
-                    FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-                )
-                showVideoDetailFragment(videoCode)
-            }
+            navigateToVideoDetail(videoCode)
         }
     }
 
@@ -324,7 +315,7 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
         viewModel.getHomePage()
     }
 
-    fun showVideoDetailFragment(videoCode: String, fileUri: String? = null) {
+    fun navigateToVideoDetail(videoCode: String, fileUri: String? = null) {
         // 走节流 + 去重的安全导航：连点系列列表会叠加压栈并制造多页并存窗口
         navigator.navigateSafely(VideoRoute(videoCode, fileUri))
     }

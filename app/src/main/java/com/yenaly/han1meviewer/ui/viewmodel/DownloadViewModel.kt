@@ -1,22 +1,31 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
+import android.content.Context
+import android.util.Log
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.entity.download.VideoWithCategories
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.util.SafFileManager
+import com.yenaly.han1meviewer.util.SafFileManager.ImportResult
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * @project Han1meViewer
@@ -27,7 +36,19 @@ import kotlinx.coroutines.launch
  * 实现分组移动、重命名等
  */
 @HiltViewModel
-class DownloadViewModel @Inject constructor() : ViewModel() {
+class DownloadViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+
+    /** 扫描并导入已下载影片的流程状态。[Finished.result] 为 null 表示没有目录访问权限。 */
+    sealed interface ImportState {
+        data object Idle : ImportState
+        data class Running(val imported: Int, val total: Int, val currentName: String?) : ImportState
+        data class Finished(val result: ImportResult?) : ImportState
+    }
+
+    private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
+    val importState: StateFlow<ImportState> = _importState.asStateFlow()
 
     private val _downloaded = MutableStateFlow<List<VideoWithCategories>>(emptyList())
     val downloaded: StateFlow<List<VideoWithCategories>> = _downloaded.asStateFlow()
@@ -94,6 +115,7 @@ class DownloadViewModel @Inject constructor() : ViewModel() {
     fun createNewGroup(groupName: String){
         viewModelScope.launch {
             DatabaseRepo.HanimeDownload.createNewGroup(groupName)
+            _effects.tryEmit(UiEffect.Toast(R.string.create_group_success, GlobalToasts.ToastLevel.SUCCESS, listOf(groupName)))
         }
     }
 
@@ -116,6 +138,7 @@ class DownloadViewModel @Inject constructor() : ViewModel() {
                 if (oldGroupName != null){
                     val updatedGroup = oldGroupName.copy(name = newName)
                     DatabaseRepo.HanimeDownload.updateGroup(updatedGroup)
+                    _effects.tryEmit(UiEffect.Toast(R.string.group_renamed, GlobalToasts.ToastLevel.INFO, listOf(newName)))
                 }
             }catch (e: Exception){
                 e.printStackTrace()
@@ -125,6 +148,7 @@ class DownloadViewModel @Inject constructor() : ViewModel() {
     fun deleteGroup(group: DownloadGroupEntity){
         viewModelScope.launch {
             DatabaseRepo.HanimeDownload.deleteGroup(group)
+            _effects.tryEmit(UiEffect.Toast(R.string.delete_success, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 
@@ -134,9 +158,44 @@ class DownloadViewModel @Inject constructor() : ViewModel() {
         }
     }
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
+    /** 仅删除数据库记录，不动媒体文件。 */
     fun deleteDownloadHanimeBy(videoCode: String, quality: String) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.HanimeDownload.delete(videoCode, quality)
         }
+    }
+
+    /** 删除下载记录及其媒体目录（私有存储 / SAF 均在此处理）。 */
+    fun deleteDownload(videoCode: String, quality: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            SafFileManager.deleteDownloadVideoFolder(context, videoCode)
+            DatabaseRepo.HanimeDownload.delete(videoCode, quality)
+        }
+    }
+
+    /** 扫描下载目录并导入；进度与结果通过 [importState] 观察，页面用 [consumeImportResult] 结束。 */
+    fun importDownloaded() {
+        if (_importState.value is ImportState.Running) return
+        _importState.value = ImportState.Running(0, 0, null)
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = try {
+                if (!SafFileManager.checkSafPermissions(context)) null
+                else SafFileManager.scanAndImportHanimeDownloads(context, DatabaseRepo.HanimeDownload.dao) { imported, total, currentName ->
+                    _importState.value = ImportState.Running(imported, total, currentName)
+                }
+            } catch (e: Exception) {
+                Log.e("ImportHanime", "Failed to import downloaded videos", e)
+                null
+            }
+            if (result != null) loadAllDownloadedHanime(sortedBy = HanimeDownloadEntity.SortedBy.ID, ascending = false)
+            _importState.value = ImportState.Finished(result)
+        }
+    }
+
+    fun consumeImportResult() {
+        _importState.value = ImportState.Idle
     }
 }

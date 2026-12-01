@@ -65,7 +65,7 @@ fun AnnouncementPanel(
     if (announcements.isEmpty()) return
 
     val pagerState = rememberPagerState(pageCount = { announcements.size })
-    var showAllDialog by remember { mutableStateOf(false) }
+    var allDialogVisible by remember { mutableStateOf(false) }
 
     AutoScrollEffect(
         pagerState = pagerState,
@@ -154,7 +154,7 @@ fun AnnouncementPanel(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { showAllDialog = true }
+                    .clickable { allDialogVisible = true }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
@@ -174,10 +174,10 @@ fun AnnouncementPanel(
         }
     }
 
-    if (showAllDialog) {
+    if (allDialogVisible) {
         AnnouncementListDialog(
             announcements = announcements,
-            onDismiss = { showAllDialog = false }
+            onDismiss = { allDialogVisible = false }
         )
     }
 }

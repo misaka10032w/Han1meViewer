@@ -117,7 +117,7 @@ fun DownloadScreen(
         LazyListState()
     }
     val scope = rememberCoroutineScope()
-    var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var createGroupDialogVisible by remember { mutableStateOf(false) }
     var downloadedHeaderNodes by remember { mutableStateOf<List<DownloadHeaderNode>>(emptyList()) }
     var multiSelectMode by remember { mutableStateOf(false) }
     var selectedVideoIds by remember { mutableStateOf(setOf<Int>()) }
@@ -125,8 +125,8 @@ fun DownloadScreen(
     var pendingBatchMoveConfirm by remember { mutableStateOf<Pair<List<VideoWithCategories>, Int>?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(DownloadSort.DATE_DESC) }
-    var showSearchBar by rememberSaveable { mutableStateOf(false) }
-    var showSortMenu by remember { mutableStateOf(false) }
+    var searchBarVisible by rememberSaveable { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val displayGroups = downloadedGroups.toDisplayGroups()
 
@@ -178,7 +178,7 @@ fun DownloadScreen(
         downloadedNodes = downloadedNodes,
         displayGroups = displayGroups,
         currentPage = pagerState.currentPage,
-        showCreateGroupDialog = showCreateGroupDialog,
+        showCreateGroupDialog = createGroupDialogVisible,
         multiSelectMode = multiSelectMode,
         selectedVideoIds = selectedVideoIds,
     )
@@ -197,7 +197,7 @@ fun DownloadScreen(
                     }
                 }
             }
-            is DownloadEvent.OnCreateGroupDialogChange -> showCreateGroupDialog = event.visible
+            is DownloadEvent.OnCreateGroupDialogChange -> createGroupDialogVisible = event.visible
             is DownloadEvent.OnPageChange -> {
                 scope.launch { pagerState.animateScrollToPage(event.page) }
             }
@@ -258,7 +258,7 @@ fun DownloadScreen(
             } else {
                 if (!uiState.multiSelectMode) {
                     FilledIconButton(
-                        onClick = { showSearchBar = !showSearchBar }
+                        onClick = { searchBarVisible = !searchBarVisible }
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_baseline_search_24),
@@ -267,7 +267,7 @@ fun DownloadScreen(
                     }
                     Box {
                         FilledIconButton(
-                            onClick = { showSortMenu = true }
+                            onClick = { sortMenuExpanded = true }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.baseline_sort_24),
@@ -275,15 +275,15 @@ fun DownloadScreen(
                             )
                         }
                         DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false },
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false },
                         ) {
                             DownloadSort.entries.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(option.labelRes)) },
                                     onClick = {
                                         sort = option
-                                        showSortMenu = false
+                                        sortMenuExpanded = false
                                     },
                                 )
                             }
@@ -335,7 +335,7 @@ fun DownloadScreen(
                 )
             }
 
-            AnimatedVisibility(visible = showSearchBar && uiState.currentPage == 1) {
+            AnimatedVisibility(visible = searchBarVisible && uiState.currentPage == 1) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },

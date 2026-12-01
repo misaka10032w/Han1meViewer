@@ -13,34 +13,46 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 
+/**
+ * 通用三按钮对话框：正向（确认）/ 反向（取消）/ 中性（第三种操作，例如「转到官方」「重置」）。
+ *
+ * 任一按钮文案为 null 即不显示该按钮；[content] 为自定义正文（自行决定滚动），
+ * 为空时展示 [message]。
+ */
 @Composable
 fun TripleButtonDialog(
     visible: Boolean,
     title: String,
     message: String? = null,
-    negativeText: String,
-    neutralText: String,
-    positiveText: String,
-    onNegative: () -> Unit,
-    onNeutral: () -> Unit,
-    onPositive: () -> Unit,
+    positiveText: String? = null,
+    negativeText: String? = null,
+    neutralText: String? = null,
+    onPositive: () -> Unit = {},
+    onNegative: () -> Unit = {},
+    onNeutral: () -> Unit = {},
     onDismiss: () -> Unit,
+    cancelable: Boolean = true,
+    positiveEnabled: Boolean = true,
+    content: (@Composable () -> Unit)? = null,
 ) {
     if (!visible) return
+    val body: (@Composable () -> Unit) = content ?: message?.let { { Text(text = it) } } ?: {}
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (cancelable) onDismiss() },
         title = { Text(title) },
-        text = message?.let { { Text(it) } },
+        text = body,
         confirmButton = {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TextButton(onClick = onNegative) { DialogButtonText(negativeText) }
-                TextButton(onClick = onNeutral) { DialogButtonText(neutralText) }
-                TextButton(onClick = onPositive) { DialogButtonText(positiveText) }
+                neutralText?.let { TextButton(onClick = onNeutral) { DialogButtonText(it) } }
+                negativeText?.let { TextButton(onClick = onNegative) { DialogButtonText(it) } }
+                positiveText?.let {
+                    TextButton(onClick = onPositive, enabled = positiveEnabled) { DialogButtonText(it) }
+                }
             }
         },
     )
@@ -57,7 +69,7 @@ private fun DialogButtonText(text: String) {
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun TripleButtonDialogPreview(){
+private fun TripleButtonDialogPreview() {
     ComponentPreview {
         TripleButtonDialog(
             visible = true,
@@ -69,6 +81,7 @@ private fun TripleButtonDialogPreview(){
             onNegative = { },
             onNeutral = { },
             onPositive = { },
-        ) { }
+            onDismiss = { },
+        )
     }
 }

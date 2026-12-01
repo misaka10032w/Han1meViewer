@@ -43,7 +43,7 @@ fun HomeRouteScreen(
     val checkoutExit = stringResource(R.string.checkout_exit)
     val exit = stringResource(R.string.exit)
     val copied = stringResource(R.string.copy_to_clipboard)
-    var showExitDialog by remember { mutableStateOf(false) }
+    var exitDialogVisible by remember { mutableStateOf(false) }
     var announcement by remember { mutableStateOf<Announcement?>(null) }
     CompositionLocalProvider(
         LocalSearchHistoryQuery provides { keyword: String ->
@@ -63,13 +63,13 @@ fun HomeRouteScreen(
                         GlobalToasts.show(copied, level = GlobalToasts.ToastLevel.INFO)
                     }
                     is HomeUiEvent.ShowAnnouncementDialog -> { announcement = event.announcement }
-                    is HomeUiEvent.ShowExitDialog -> { showExitDialog = true }
+                    is HomeUiEvent.ShowExitDialog -> { exitDialogVisible = true }
                 }
             }
         )
     }
 
-    if (showExitDialog) {
+    if (exitDialogVisible) {
         TripleButtonDialog(
             visible = true,
             title = confirmToExit,
@@ -77,7 +77,7 @@ fun HomeRouteScreen(
             negativeText = doMore,
             neutralText = checkoutExit,
             positiveText = exit,
-            onNegative = { showExitDialog = false },
+            onNegative = { exitDialogVisible = false },
             onNeutral = {
                 checkInViewModel.addRecord(
                     LocalDate.now(),
@@ -87,7 +87,7 @@ fun HomeRouteScreen(
                 activity.finish()
             },
             onPositive = { activity.finish() },
-            onDismiss = { showExitDialog = false },
+            onDismiss = { exitDialogVisible = false },
         )
     }
 

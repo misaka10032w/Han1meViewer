@@ -12,7 +12,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,14 +24,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.PREVIEW_COMMENT_PREFIX
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.screen.home.preview.shiftMonthCode
@@ -46,7 +48,6 @@ import com.yenaly.han1meviewer.util.application
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.ui.screen.home.preview.currentDateCode as currentMonthCode
-import com.yenaly.han1meviewer.logic.state.dataOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +57,8 @@ fun PreviewCommentRouteScreen(
     onBack: () -> Unit,
 ) {
     val viewModel: CommentViewModel = hiltViewModel(viewModelStoreOwner = activity)
+
+    UiEffectHost(effects = viewModel.effects)
     val commentState = viewModel.videoCommentStateFlow
     val currentMonth = remember { currentMonthCode() }
     var currentDateCode by rememberSaveable { mutableStateOf(route.dateCode) }

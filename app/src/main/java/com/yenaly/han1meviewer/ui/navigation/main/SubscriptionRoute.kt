@@ -7,6 +7,7 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.getHanimeSearchShareText
 import com.yenaly.han1meviewer.getHanimeShareText
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.screen.home.SubscriptionScreen
 import com.yenaly.han1meviewer.ui.viewmodel.MySubscriptionsViewModel
 import com.yenaly.han1meviewer.util.copyTextToClipboard
@@ -18,6 +19,8 @@ fun SubscriptionRouteScreen(
     onNavigateToVideo: (String) -> Unit,
 ) {
     val viewModel: MySubscriptionsViewModel = hiltViewModel()
+
+    UiEffectHost(effects = viewModel.effects)
     val copied = stringResource(R.string.copy_to_clipboard)
     SubscriptionScreen(
         navigateBack = onBack,

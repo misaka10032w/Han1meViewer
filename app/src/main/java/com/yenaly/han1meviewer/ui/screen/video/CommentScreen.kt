@@ -28,21 +28,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,10 +52,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.ReportReason
+import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.canLoadMore
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.ui.component.CommentReplyBar
 import com.yenaly.han1meviewer.ui.component.CommentReportDialog
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.VideoCommentCard
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
@@ -72,12 +76,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
-import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.state.canLoadMore
-import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -85,6 +83,9 @@ fun CommentScreen(
     modifier: Modifier = Modifier,
     commentStateFlow: StateFlow<PageState<PagedList<VideoComments>>>,
     reportMessageFlow: Flow<CommentMessage>,
+    // 主评论的点赞结果：成功后由页面决定反馈（此前只有子评论面板接了这条流）
+    commentLikeStateFlow: Flow<PageState<VideoCommentArgs>>? = null,
+    onCommentLikeSuccess: (VideoCommentArgs) -> Unit = {},
     currentSortType: StateFlow<CommentSortType>,
     reportReasons: List<ReportReason>,
     isPreviewCommentPrefetched: Boolean,
@@ -110,28 +111,32 @@ fun CommentScreen(
     val containerSize = LocalWindowInfo.current.containerSize
     val maxScreenWidth = containerSize.width.dp
 
-    var showSortSheet by rememberSaveable { mutableStateOf(false) }
+    var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     var replyingComment by remember { mutableStateOf<VideoComments.VideoComment?>(null) }
     var reportComment by remember { mutableStateOf<VideoComments.VideoComment?>(null) }
-    var showCommentBar by rememberSaveable { mutableStateOf(false) }
+    var commentBarVisible by rememberSaveable { mutableStateOf(false) }
     var replyText by remember { mutableStateOf(TextFieldValue("")) }
     var composeText by remember { mutableStateOf(TextFieldValue("")) }
     var selectedReasonIndex by remember { mutableIntStateOf(-1) }
     var latestReportMessage by remember { mutableStateOf<String?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
     val refreshingState = rememberPullToRefreshState()
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialFirstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset,
     )
-    val scope = rememberCoroutineScope()
     val loginFirstText = stringResource(R.string.login_first)
     val commentTooShortText = stringResource(R.string.comment_too_short)
+    LaunchedEffect(commentLikeStateFlow) {
+        commentLikeStateFlow?.collect { likeState ->
+            if (likeState is PageState.Success) onCommentLikeSuccess(likeState.info)
+        }
+    }
+
     LaunchedEffect(reportMessageFlow) {
         reportMessageFlow.collect {
             latestReportMessage = it.text
             if (it.text.isNotBlank()) {
-                snackbarHostState.showSnackbar(it.text)
+                GlobalToasts.show(it.text)
             }
         }
     }
@@ -167,15 +172,15 @@ fun CommentScreen(
         }
     }
 
-    BackHandler(enabled = replyingComment != null || showCommentBar) {
+    BackHandler(enabled = replyingComment != null || commentBarVisible) {
         replyingComment = null
         replyText = TextFieldValue("")
-        showCommentBar = false
+        commentBarVisible = false
         composeText = TextFieldValue("")
     }
 
-    if (showSortSheet) {
-        ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
+    if (sortSheetVisible) {
+        ModalBottomSheet(onDismissRequest = { sortSheetVisible = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -191,7 +196,7 @@ fun CommentScreen(
                     FilledTonalButton(
                         onClick = {
                             onSortChange(type)
-                            showSortSheet = false
+                            sortSheetVisible = false
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -227,11 +232,10 @@ fun CommentScreen(
 
     Scaffold(
         modifier = modifier.widthIn(max = maxScreenWidth),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (isAlreadyLogin) {
                 AnimatedVisibility(
-                    visible = showCommentFab && replyingComment == null && !showCommentBar,
+                    visible = showCommentFab && replyingComment == null && !commentBarVisible,
                     enter = fadeIn() + slideInVertically { it / 2 },
                     exit = fadeOut() + slideOutVertically { it / 2 },
                 ) {
@@ -243,7 +247,7 @@ fun CommentScreen(
                                 contentDescription = null,
                             )
                         },
-                        onClick = { showCommentBar = true },
+                        onClick = { commentBarVisible = true },
                     )
                 }
             }
@@ -307,7 +311,7 @@ fun CommentScreen(
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
                                         horizontalArrangement = Arrangement.End,
                                     ) {
-                                        FilledTonalButton(onClick = { showSortSheet = true }) {
+                                        FilledTonalButton(onClick = { sortSheetVisible = true }) {
                                             Text(sortText(sortType))
                                         }
                                     }
@@ -319,44 +323,28 @@ fun CommentScreen(
                                     comment = comment,
                                     onReply = {
                                         if (!isAlreadyLogin) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    loginFirstText
-                                                )
-                                            }
+                                            GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                         } else {
                                             replyingComment = comment
                                         }
                                     },
                                     onThumbUp = {
                                         if (!isAlreadyLogin) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    loginFirstText
-                                                )
-                                            }
+                                            GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                         } else {
                                             onThumbUp(comment)
                                         }
                                     },
                                     onThumbDown = {
                                         if (!isAlreadyLogin) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    loginFirstText
-                                                )
-                                            }
+                                            GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                         } else {
                                             onThumbDown(comment)
                                         }
                                     },
                                     onReport = {
                                         if (!isAlreadyLogin) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    loginFirstText
-                                                )
-                                            }
+                                            GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                         } else {
                                             reportComment = comment
                                         }
@@ -382,7 +370,7 @@ fun CommentScreen(
                 }
             }
             AnimatedVisibility(
-                visible = replyingComment != null || showCommentBar,
+                visible = replyingComment != null || commentBarVisible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter),
                 enter = slideInVertically { it } + fadeIn(),
@@ -395,7 +383,7 @@ fun CommentScreen(
                         onSend = {
                             val text = replyText.text.trim()
                             if (text.length < 5) {
-                                scope.launch { snackbarHostState.showSnackbar(commentTooShortText) }
+                                GlobalToasts.show(commentTooShortText, level = GlobalToasts.ToastLevel.WARNING)
                             } else {
                                 replyingComment?.let { onReply(it, replyText.text) }
                                 replyingComment = null
@@ -411,10 +399,10 @@ fun CommentScreen(
                         onSend = {
                             val text = composeText.text.trim()
                             if (text.length < 5) {
-                                scope.launch { snackbarHostState.showSnackbar(commentTooShortText) }
+                                GlobalToasts.show(commentTooShortText, level = GlobalToasts.ToastLevel.WARNING)
                             } else {
                                 onComposeComment(text)
-                                showCommentBar = false
+                                commentBarVisible = false
                                 composeText = TextFieldValue("")
                             }
                         },

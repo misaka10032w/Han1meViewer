@@ -16,16 +16,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -42,22 +39,22 @@ import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.CommentReplyBar
 import com.yenaly.han1meviewer.ui.component.CommentReportDialog
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.VideoCommentCard
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeCommentList
-import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.util.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.safeSortedBy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,8 +82,6 @@ fun ChildCommentScreen(
     var replyText by remember { mutableStateOf(TextFieldValue("")) }
     var reportComment by remember { mutableStateOf<VideoComments.VideoComment?>(null) }
     var selectedReasonIndex by remember { mutableIntStateOf(-1) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     val loginFirstText = stringResource(R.string.login_first)
     val sendFailedText = stringResource(R.string.send_failed)
@@ -96,7 +91,7 @@ fun ChildCommentScreen(
     LaunchedEffect(reportMessageFlow) {
         reportMessageFlow.collect { message ->
             if (message.text.isNotBlank()) {
-                snackbarHostState.showSnackbar(message.text)
+                GlobalToasts.show(message.text)
             }
         }
     }
@@ -105,8 +100,8 @@ fun ChildCommentScreen(
         postReplyStateFlow.collect { replyState ->
             when (replyState) {
                 PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> snackbarHostState.showSnackbar(sendFailedText)
-                PageState.Loading -> snackbarHostState.showSnackbar(sendingReplyText)
+                is PageState.Error -> GlobalToasts.show(sendFailedText, level = GlobalToasts.ToastLevel.ERROR)
+                PageState.Loading -> GlobalToasts.show(sendingReplyText)
                 // 成功提示由外層統一以 GlobalToasts 展示；這裡刷新子評論列表
                 is PageState.Success -> {
                     onRefresh()
@@ -120,7 +115,7 @@ fun ChildCommentScreen(
             when (likeState) {
                 PageState.NoMoreData, PageState.Empty -> Unit
                 is PageState.Error -> {
-                    snackbarHostState.showSnackbar(likeState.throwable.message ?: "unknown")
+                    GlobalToasts.show(likeState.throwable.message ?: "unknown", level = GlobalToasts.ToastLevel.ERROR)
                 }
 
                 PageState.Loading -> Unit
@@ -147,7 +142,6 @@ fun ChildCommentScreen(
 
     Scaffold(
         modifier = Modifier.widthIn(max = maxScreenWidth),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             AnimatedVisibility(
                 visible = replyingComment != null,
@@ -163,7 +157,7 @@ fun ChildCommentScreen(
                             val contentLength =
                                 replyText.text.trim().removePrefix(prefix).trimStart().length
                             if (contentLength < 5) {
-                                scope.launch { snackbarHostState.showSnackbar(commentTooShortText) }
+                                GlobalToasts.show(commentTooShortText, level = GlobalToasts.ToastLevel.WARNING)
                             } else {
                                 onReply(target, replyText.text)
                                 replyingComment = null
@@ -238,7 +232,7 @@ fun ChildCommentScreen(
                             comment = comment,
                             onReply = {
                                 if (!isAlreadyLogin) {
-                                    scope.launch { snackbarHostState.showSnackbar(loginFirstText) }
+                                    GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                 } else {
                                     replyingComment = comment
                                     replyText = TextFieldValue("@${comment.username} ")
@@ -246,21 +240,21 @@ fun ChildCommentScreen(
                             },
                             onThumbUp = {
                                 if (!isAlreadyLogin) {
-                                    scope.launch { snackbarHostState.showSnackbar(loginFirstText) }
+                                    GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                 } else {
                                     onThumbUp(comment)
                                 }
                             },
                             onThumbDown = {
                                 if (!isAlreadyLogin) {
-                                    scope.launch { snackbarHostState.showSnackbar(loginFirstText) }
+                                    GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                 } else {
                                     onThumbDown(comment)
                                 }
                             },
                             onReport = {
                                 if (!isAlreadyLogin) {
-                                    scope.launch { snackbarHostState.showSnackbar(loginFirstText) }
+                                    GlobalToasts.show(loginFirstText, level = GlobalToasts.ToastLevel.WARNING)
                                 } else {
                                     reportComment = comment
                                 }

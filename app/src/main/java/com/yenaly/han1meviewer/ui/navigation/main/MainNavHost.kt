@@ -27,8 +27,8 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.navigation.Navigator
 import com.yenaly.han1meviewer.ui.navigation.NavigationState
+import com.yenaly.han1meviewer.ui.navigation.Navigator
 import com.yenaly.han1meviewer.ui.navigation.SanitizedPredictiveBackOwner
 import com.yenaly.han1meviewer.ui.navigation.settings.AboutAppRoute
 import com.yenaly.han1meviewer.ui.navigation.settings.DownloadSettingsRoute
@@ -310,18 +310,18 @@ fun MainNavHost(
             }
         }
         screen<HKeyframesRoute> {
-            var showImportDialog by remember { mutableStateOf(false) }
+            var importDialogVisible by remember { mutableStateOf(false) }
             SettingsScaffold(
                 navigator = navigator,
                 fallbackDestination = HKeyframeSettingsRoute,
                 actions = {
-                    HKeyframesTopBarActions(onImportClick = { showImportDialog = true })
+                    HKeyframesTopBarActions(onImportClick = { importDialogVisible = true })
                 },
             ) {
                 HKeyframesRouteScreen(
                     onOpenVideo = onNavigateToVideo,
-                    showImportDialog = showImportDialog,
-                    onImportDialogDismiss = { showImportDialog = false },
+                    importDialogVisible = importDialogVisible,
+                    onImportDialogDismiss = { importDialogVisible = false },
                 )
             }
         }

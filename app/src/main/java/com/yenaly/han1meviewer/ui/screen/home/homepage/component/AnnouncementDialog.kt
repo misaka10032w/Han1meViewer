@@ -60,8 +60,8 @@ fun AnnouncementDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showFullScreenImage by remember { mutableStateOf(false) }
-    var showSaveImageConfirm by remember { mutableStateOf(false) }
+    var fullScreenImageVisible by remember { mutableStateOf(false) }
+    var saveImageConfirmVisible by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -125,8 +125,8 @@ fun AnnouncementDialog(
                                 .height(180.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(
-                                    onClick = { showFullScreenImage = true },
-                                    onLongClick = { showSaveImageConfirm = true },
+                                    onClick = { fullScreenImageVisible = true },
+                                    onLongClick = { saveImageConfirmVisible = true },
                                 ),
                         )
                     }
@@ -160,9 +160,9 @@ fun AnnouncementDialog(
         }
     }
 
-    if (showFullScreenImage && !announcementData.imageUrl.isNullOrBlank()) {
+    if (fullScreenImageVisible && !announcementData.imageUrl.isNullOrBlank()) {
         Dialog(
-            onDismissRequest = { showFullScreenImage = false },
+            onDismissRequest = { fullScreenImageVisible = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             AsyncImage(
@@ -172,14 +172,14 @@ fun AnnouncementDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .combinedClickable(
-                        onClick = { showFullScreenImage = false },
-                        onLongClick = { showSaveImageConfirm = true },
+                        onClick = { fullScreenImageVisible = false },
+                        onLongClick = { saveImageConfirmVisible = true },
                     ),
             )
         }
     }
 
-    if (showSaveImageConfirm && !announcementData.imageUrl.isNullOrBlank()) {
+    if (saveImageConfirmVisible && !announcementData.imageUrl.isNullOrBlank()) {
         val imageUrl = announcementData.imageUrl
         ConfirmDialog(
             visible = true,
@@ -188,12 +188,12 @@ fun AnnouncementDialog(
             confirmText = stringResource(R.string.sure),
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
-                showSaveImageConfirm = false
+                saveImageConfirmVisible = false
                 scope.launch(Dispatchers.IO) {
                     saveImageToGallery(context, imageUrl)
                 }
             },
-            onDismiss = { showSaveImageConfirm = false },
+            onDismiss = { saveImageConfirmVisible = false },
         )
     }
 }

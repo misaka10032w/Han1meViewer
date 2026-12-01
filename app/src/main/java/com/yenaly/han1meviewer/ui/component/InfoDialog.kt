@@ -34,7 +34,8 @@ fun InfoDialog(
     AlertDialog(
         onDismissRequest = { if (cancelable) onDismiss() },
         title = { Text(text = title) },
-        text = (content ?: message?.let { { Text(text = it) } })?.let { { DialogBody(windowHeightPx, it) } },
+        // 自定义 content 自行决定滚动，不能再套一层 DialogBody
+        text = content ?: message?.let { { DialogBody(windowHeightPx) { Text(text = it) } } },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(text = confirmText)

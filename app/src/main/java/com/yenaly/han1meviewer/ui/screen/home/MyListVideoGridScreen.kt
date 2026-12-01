@@ -7,8 +7,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -32,17 +30,18 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.content.EmptyContent
+import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeHomePageVideos
 import com.yenaly.han1meviewer.ui.screen.home.videogrid.VideoGridContent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import com.yenaly.han1meviewer.ui.component.content.EmptyContent
-import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -78,9 +77,8 @@ fun VideoGridScreen(
     onGoToPage: (Int) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
-    val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    var helpDialogVisible by rememberSaveable { mutableStateOf(false) }
     val deleteFailedText = stringResource(R.string.delete_failed)
     val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
@@ -94,8 +92,8 @@ fun VideoGridScreen(
         deleteStateFlow.collect { deleteState ->
             when (deleteState) {
                 PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> snackbarHostState.showSnackbar(message = deleteFailedText)
-                is PageState.Success -> snackbarHostState.showSnackbar(message = deleteSuccessText)
+                is PageState.Error -> GlobalToasts.show(deleteFailedText, level = GlobalToasts.ToastLevel.ERROR)
+                is PageState.Success -> GlobalToasts.show(deleteSuccessText, level = GlobalToasts.ToastLevel.SUCCESS)
                 PageState.Loading -> Unit
             }
         }
@@ -117,13 +115,13 @@ fun VideoGridScreen(
     )
 
     ConfirmDialog(
-        visible = showHelpDialog,
+        visible = helpDialogVisible,
         title = stringResource(R.string.help),
         message = stringResource(helpMessageRes),
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.close),
-        onConfirm = { showHelpDialog = false },
-        onDismiss = { showHelpDialog = false },
+        onConfirm = { helpDialogVisible = false },
+        onDismiss = { helpDialogVisible = false },
     )
 
     HanimeScaffold(
@@ -137,14 +135,13 @@ fun VideoGridScreen(
         },
         onBack = onBack,
         actions = {
-            FilledIconButton(onClick = { showHelpDialog = true }) {
+            FilledIconButton(onClick = { helpDialogVisible = true }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_baseline_help_24),
                     contentDescription = stringResource(R.string.help),
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         HanimePullToRefreshBox(
             isRefreshing = state.isPullRefreshing,

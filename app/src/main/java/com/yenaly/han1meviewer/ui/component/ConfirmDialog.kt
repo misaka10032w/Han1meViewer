@@ -29,11 +29,13 @@ fun ConfirmDialog(
     visible: Boolean,
     title: String,
     message: String?,
-    confirmText: String,
-    dismissText: String,
+    // 任一按钮文案为 null 时不显示该按钮，用于只有「取消」的选择列表类对话框
+    confirmText: String?,
+    dismissText: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     cancelable: Boolean = true,
+    confirmEnabled: Boolean = true,
     content: (@Composable () -> Unit)? = null,
 ) {
     if (!visible) return
@@ -43,16 +45,13 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = { if (cancelable) onDismiss() },
         title = { Text(text = title) },
-        text = (content ?: message?.let { { Text(text = it) } })?.let { { DialogBody(windowHeightPx, it) } },
+        // 自定义 content 自行决定滚动（多数已带 verticalScroll），不能再套一层 DialogBody，否则无限高约束崩溃
+        text = content ?: message?.let { { DialogBody(windowHeightPx) { Text(text = it) } } },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmText)
-            }
+            confirmText?.let { TextButton(onClick = onConfirm, enabled = confirmEnabled) { Text(it) } }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(dismissText)
-            }
+            dismissText?.let { TextButton(onClick = onDismiss) { Text(it) } }
         },
     )
 }

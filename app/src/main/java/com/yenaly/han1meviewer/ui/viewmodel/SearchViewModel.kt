@@ -1,11 +1,9 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
 import android.util.Log
 import android.util.SparseArray
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.yenaly.han1meviewer.FirebaseConstants
@@ -24,8 +22,10 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.loadAssetAs
 import com.yenaly.han1meviewer.util.unsafeLazy
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * @project Hanime1
@@ -295,12 +296,12 @@ class SearchViewModel @Inject constructor(
         }
     }
     /** 一次性 UI 效果：新搜索已由 VM 发起，页面只需同步输入框并回到顶部。 */
-    sealed interface SearchEffect {
+    sealed interface SearchEffect : UiEffect {
         data object NewSearchStarted : SearchEffect
     }
 
-    private val _effects = MutableSharedFlow<SearchEffect>(extraBufferCapacity = 1)
-    val effects = _effects.asSharedFlow()
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 
     /** 高级搜索面板触发：由 VM 直接用当前条件发起首页请求，不再经页面转一圈。 */
     fun triggerNewSearch() {

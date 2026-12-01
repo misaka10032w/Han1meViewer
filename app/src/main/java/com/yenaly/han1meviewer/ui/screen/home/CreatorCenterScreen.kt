@@ -12,10 +12,10 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -28,6 +28,7 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.screen.home.creatorcenter.CreatorCenterEvent
 import com.yenaly.han1meviewer.ui.screen.home.creatorcenter.CreatorUploadedPage
@@ -48,10 +49,11 @@ fun CreatorCenterScreen(
     onOpenUploadedVideo: (HanimeInfo) -> Unit,
     onOpenUploadingVideo: (CreatorUploadingItem) -> Unit,
 ) {
+    UiEffectHost(effects = viewModel.effects)
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 2 })
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    var helpDialogVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(pagerState.currentPage) {
         viewModel.selectTab(if (pagerState.currentPage == 0) CreatorTab.Uploaded else CreatorTab.Uploading)
@@ -105,20 +107,20 @@ fun CreatorCenterScreen(
     }
 
     ConfirmDialog(
-        visible = showHelpDialog,
+        visible = helpDialogVisible,
         title = stringResource(R.string.help),
         message = stringResource(R.string.creator_center_help),
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.close),
-        onConfirm = { showHelpDialog = false },
-        onDismiss = { showHelpDialog = false },
+        onConfirm = { helpDialogVisible = false },
+        onDismiss = { helpDialogVisible = false },
     )
 
     HanimeScaffold(
         title = stringResource(R.string.creator_center),
         onBack = onBack,
         actions = {
-            FilledIconButton(onClick = { showHelpDialog = true }) {
+            FilledIconButton(onClick = { helpDialogVisible = true }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_baseline_help_24),
                     contentDescription = stringResource(R.string.help),

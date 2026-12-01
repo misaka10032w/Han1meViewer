@@ -30,7 +30,6 @@ fun HanimeScaffold(
     // Settings 根页这类不需要顶栏的页面置为 false；content 的 innerPadding.top 退化为状态栏高度
     showTopBar: Boolean = true,
     floatingActionButton: @Composable () -> Unit = {},
-    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -48,7 +47,6 @@ fun HanimeScaffold(
             }
         },
         floatingActionButton = floatingActionButton,
-        snackbarHost = snackbarHost,
         content = content,
     )
 }

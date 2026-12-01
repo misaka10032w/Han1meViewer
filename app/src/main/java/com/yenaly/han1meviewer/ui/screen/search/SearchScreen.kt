@@ -86,6 +86,7 @@ import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PaginationPager
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
@@ -227,17 +228,15 @@ fun SearchScreen(
             doSearch()
         }
     }
-    // 高级搜索面板发起的新搜索：请求已由 VM 发出，这里只同步页面自身状态
-    LaunchedEffect(Unit) {
-        viewModel.effects.collect {
-            if (it !is SearchViewModel.SearchEffect.NewSearchStarted) return@collect
-            hasSearched = true
-            searchQuery = viewModel.query.orEmpty()
-            // 回到顶部；不再调用 VM（请求已由 triggerNewSearch 发出）
-            viewModel.gridFirstVisibleItemIndex = 0
-            viewModel.gridFirstVisibleItemScrollOffset = 0
-            scope.launch { gridState.scrollToItem(0) }
-        }
+    // 高级搜索面板发起的新搜索：请求已由 VM 发出，这里只同步页面自身状态；Toast 由 UiEffectHost 统一展示
+    UiEffectHost(effects = viewModel.effects) { effect ->
+        if (effect !is SearchViewModel.SearchEffect.NewSearchStarted) return@UiEffectHost
+        hasSearched = true
+        searchQuery = viewModel.query.orEmpty()
+        // 回到顶部；不再调用 VM（请求已由 triggerNewSearch 发出）
+        viewModel.gridFirstVisibleItemIndex = 0
+        viewModel.gridFirstVisibleItemScrollOffset = 0
+        gridState.scrollToItem(0)
     }
 
     LaunchedEffect(gridState) {

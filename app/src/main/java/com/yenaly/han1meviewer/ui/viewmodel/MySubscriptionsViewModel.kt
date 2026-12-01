@@ -1,6 +1,4 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,7 +6,11 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.MySubscriptions
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import javax.inject.Inject
 
 /**
  * 我的订阅。载荷同时带侧栏作者列表和视频列表，两者都按页累积，所以直接给 [PagedListLoader] 提供 merge。
@@ -16,7 +18,11 @@ import kotlinx.coroutines.flow.StateFlow
 @HiltViewModel
 class MySubscriptionsViewModel @Inject constructor() : ViewModel() {
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
     private val loader = PagedListLoader(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         fetch = { page -> NetworkRepo.getMySubscriptions(page = page) },
         merge = { cached, incoming ->

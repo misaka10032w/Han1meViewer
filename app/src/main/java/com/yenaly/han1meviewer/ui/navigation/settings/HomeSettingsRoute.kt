@@ -20,12 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.analytics
@@ -46,15 +45,15 @@ import com.yenaly.han1meviewer.HA1_GITHUB_ISSUE_URL
 import com.yenaly.han1meviewer.HanimeApplication
 import com.yenaly.han1meviewer.HanimeConstants
 import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.BackupManager
-import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.base.AppLocale
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.screen.home.homepage.defaultHomeCategoryPreferenceItems
 import com.yenaly.han1meviewer.ui.screen.home.homepage.hiddenHomeCategoryKeys
 import com.yenaly.han1meviewer.ui.screen.home.homepage.homeCategoryOrder
@@ -64,16 +63,22 @@ import com.yenaly.han1meviewer.ui.screen.settings.HomeSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.dialog.LicenseDialog
 import com.yenaly.han1meviewer.ui.screen.settings.model.HomeSettingsUiState
 import com.yenaly.han1meviewer.ui.theme.ThemeColorPreset
+import com.yenaly.han1meviewer.ui.viewmodel.HomeSettingsViewModel
 import com.yenaly.han1meviewer.util.ActivityManager
 import com.yenaly.han1meviewer.util.ThemeUtils
 import com.yenaly.han1meviewer.util.browse
-import com.yenaly.han1meviewer.util.folderSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @OptIn(ExperimentalMaterial3Api::class)
+/** 本页对话框互斥，用一个 sealed 状态代替一组布尔 */
+private sealed interface HomeSettingsDialog {
+    data object ClearCacheConfirm : HomeSettingsDialog
+    data object LicenseScreen : HomeSettingsDialog
+    data object RestartConfirm : HomeSettingsDialog
+    data object Analytics : HomeSettingsDialog
+    data object LauncherPicker : HomeSettingsDialog
+}
+
 @Composable
 fun SettingsCategoryRouteScreen(
     category: SettingsCategory,
@@ -109,34 +114,21 @@ fun SettingsCategoryRouteScreen(
     val coroutineScope = rememberCoroutineScope()
     val versionState by activity.appSession.versionFlow.collectAsStateWithLifecycle()
     val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
-    var cacheKey by remember { mutableIntStateOf(0) }
-    var showClearCacheConfirm by remember { mutableStateOf(false) }
-    var showLicenseScreen by remember { mutableStateOf(false) }
-    var showRestartConfirmDialog by remember { mutableStateOf(false) }
-    var showAnalyticsDialog by remember { mutableStateOf(false) }
-    var showLauncherPicker by remember { mutableStateOf(false) }
+    val viewModel: HomeSettingsViewModel = hiltViewModel()
+    // 本页对话框互斥，用一个 sealed 状态代替一组布尔
+    var dialog by remember { mutableStateOf<HomeSettingsDialog?>(null) }
     var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
-    val backupExportSuccess = stringResource(R.string.backup_export_success)
-    val backupExportFailed = stringResource(R.string.backup_export_failed)
     val requestPipAlert = stringResource(R.string.request_pip_alert)
     val notSetSysLock = stringResource(R.string.not_set_sys_lock)
     val cacheEmpty = stringResource(R.string.cache_empty)
-    val backupImportSuccess = stringResource(R.string.backup_import_success)
-    val backupImportFailed = stringResource(R.string.backup_import_failed)
-    val clearSuccess = stringResource(R.string.clear_success)
-    val clearFailed = stringResource(R.string.clear_failed)
     val fakeIconHint = stringResource(R.string.fake_icon_hint)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        coroutineScope.launch(Dispatchers.IO) {
-            runCatching { BackupManager.exportTo(context, uri) }
-                .onSuccess { withContext(Dispatchers.Main) { GlobalToasts.show(backupExportSuccess, level = GlobalToasts.ToastLevel.SUCCESS) } }
-                .onFailure { withContext(Dispatchers.Main) { GlobalToasts.show(backupExportFailed, level = GlobalToasts.ToastLevel.ERROR) } }
-        }
+        viewModel.exportBackup(uri)
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -174,12 +166,10 @@ fun SettingsCategoryRouteScreen(
         )
     }
 
-    var cacheSummary by remember { mutableStateOf("") }
+    val cacheSummary by viewModel.cacheSummary.collectAsStateWithLifecycle()
 
-    LaunchedEffect(cacheKey) {
-        cacheSummary = withContext(Dispatchers.IO) {
-            generateClearCacheSummary(context, context.cacheDir?.folderSize ?: 0L).toString()
-        }
+    UiEffectHost(effects = viewModel.effects) { effect ->
+        if (effect is HomeSettingsViewModel.Effect.BackupImported) activity.recreate()
     }
 
     val updateSummary = remember(versionState, context) {
@@ -221,7 +211,7 @@ fun SettingsCategoryRouteScreen(
         onVideoLanguageChange = { value ->
             if (value != Preferences.videoLanguage) {
                 AppDataStore.settings.set { it.copy(player = it.player.copy(videoLanguage = value)) }
-                showRestartConfirmDialog = true
+                dialog = HomeSettingsDialog.RestartConfirm
             }
         },
         onVideoQualityChange = { value ->
@@ -300,7 +290,7 @@ fun SettingsCategoryRouteScreen(
         },
         onUseAnalyticsChange = { value ->
             if (!value) {
-                showAnalyticsDialog = true
+                dialog = HomeSettingsDialog.Analytics
                 return@HomeSettingsScreen
             }
             AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = true)) }
@@ -344,17 +334,15 @@ fun SettingsCategoryRouteScreen(
         onUpdatePopupIntervalDaysChange = { days ->
             AppDataStore.settings.set { it.copy(update = it.update.copy(popupIntervalDays = days)) }
         },
-        onOpenFakeLauncherIcon = { showLauncherPicker = true },
-        onOpenOpenSourceLicense = { showLicenseScreen = true },
+        onOpenFakeLauncherIcon = { dialog = HomeSettingsDialog.LauncherPicker },
+        onOpenOpenSourceLicense = { dialog = HomeSettingsDialog.LicenseScreen },
         onOpenAboutPage = onNavigateToAboutPage,
         onClearCache = {
-            val cacheDir = context.cacheDir
-            val folderSize = cacheDir?.folderSize ?: 0L
-            if (folderSize == 0L) {
+            if (viewModel.cacheSize.value == 0L) {
                 GlobalToasts.show(cacheEmpty, level = GlobalToasts.ToastLevel.INFO)
                 return@HomeSettingsScreen
             }
-            showClearCacheConfirm = true
+            dialog = HomeSettingsDialog.ClearCacheConfirm
         },
         onExportBackup = {
             exportLauncher.launch("Han1meViewer-backup-${System.currentTimeMillis()}.json")
@@ -375,55 +363,31 @@ fun SettingsCategoryRouteScreen(
         onConfirm = {
             val uri = pendingImportUri ?: return@ConfirmDialog
             pendingImportUri = null
-            coroutineScope.launch(Dispatchers.IO) {
-                runCatching { BackupManager.importFrom(context, uri) }
-                    .onSuccess {
-                        withContext(Dispatchers.Main) {
-                            GlobalToasts.show(backupImportSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                            activity.recreate()
-                        }
-                    }
-                    .onFailure {
-                        withContext(Dispatchers.Main) {
-                            GlobalToasts.show(backupImportFailed, level = GlobalToasts.ToastLevel.ERROR)
-                        }
-                    }
-            }
+            viewModel.importBackup(uri)
         },
         onDismiss = { pendingImportUri = null },
     )
 
     ConfirmDialog(
-        visible = showClearCacheConfirm,
+        visible = dialog == HomeSettingsDialog.ClearCacheConfirm,
         title = stringResource(R.string.sure_to_clear),
         message = stringResource(R.string.sure_to_clear_cache),
         confirmText = stringResource(R.string.confirm),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            showClearCacheConfirm = false
-            coroutineScope.launch(Dispatchers.IO) {
-                val cacheDir = context.cacheDir
-                val success = cacheDir?.deleteRecursively() == true
-                withContext(Dispatchers.Main) {
-                    cacheKey++
-                    if (success) {
-                        GlobalToasts.show(clearSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    } else {
-                        GlobalToasts.show(clearFailed, level = GlobalToasts.ToastLevel.ERROR)
-                    }
-                }
-            }
+            dialog = null
+            viewModel.clearCache()
         },
-        onDismiss = { showClearCacheConfirm = false },
+        onDismiss = { dialog = null },
     )
 
-    if (showLicenseScreen) {
+    if (dialog == HomeSettingsDialog.LicenseScreen) {
         LicenseDialog(
-            onDismiss = { showLicenseScreen = false }
+            onDismiss = { dialog = null }
         )
     }
 
-    if (showAnalyticsDialog) {
+    if (dialog == HomeSettingsDialog.Analytics) {
         val analyticsHtml = stringResource(R.string.about_analytics_summary)
         val analyticsMessage = remember(analyticsHtml) {
             AnnotatedString.fromHtml(analyticsHtml)
@@ -437,34 +401,34 @@ fun SettingsCategoryRouteScreen(
             dismissText = stringResource(R.string.deny),
             cancelable = false,
             content = { Text(text = analyticsMessage) },
-            onConfirm = { showAnalyticsDialog = false },
+            onConfirm = { dialog = null },
             onDismiss = {
                 AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = false)) }
                 Firebase.analytics.setAnalyticsCollectionEnabled(false)
-                showAnalyticsDialog = false
+                dialog = null
             },
         )
     }
 
     ConfirmDialog(
-        visible = showRestartConfirmDialog,
+        visible = dialog == HomeSettingsDialog.RestartConfirm,
         title = stringResource(R.string.attention),
         message = stringResource(R.string.restart_needed),
         confirmText = stringResource(R.string.confirm),
         dismissText = stringResource(R.string.cancel),
         cancelable = false,
         onConfirm = {
-            showRestartConfirmDialog = false
+            dialog = null
             coroutineScope.runAfterUiSettles {
                 ActivityManager.restart(killProcess = true)
             }
         },
-        onDismiss = { showRestartConfirmDialog = false },
+        onDismiss = { dialog = null },
     )
 
-    if (showLauncherPicker) {
+    if (dialog == HomeSettingsDialog.LauncherPicker) {
         Dialog(
-            onDismissRequest = { showLauncherPicker = false },
+            onDismissRequest = { dialog = null },
         ) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
@@ -486,7 +450,7 @@ fun SettingsCategoryRouteScreen(
                                     item.alias
                                 )
                                 GlobalToasts.show(fakeIconHint, level = GlobalToasts.ToastLevel.INFO)
-                                showLauncherPicker = false
+                                dialog = null
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {

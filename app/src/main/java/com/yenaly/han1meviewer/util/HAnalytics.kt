@@ -18,6 +18,7 @@ import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.util.HAnalytics.isBugSignal
 import javax.net.ssl.SSLHandshakeException
 
 /**

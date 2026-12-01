@@ -1,10 +1,7 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
+import android.content.Context
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
@@ -12,16 +9,19 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.session.AppSession
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * 在线观看记录。刷新 / 加载下一页的进度都在 [state] 的 Success 字段里。
@@ -38,7 +38,12 @@ class OnlineWatchHistoryViewModel @Inject constructor(
     private val _deleteFlow = MutableSharedFlow<PageState<Boolean>>()
     val deleteFlow = _deleteFlow.asSharedFlow()
 
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
+
+
     private val loader = PagedListLoader.ofItems(
+        onUserRefreshFinished = { _effects.emitRefreshResult(it) },
         scope = viewModelScope,
         key = HanimeInfo::videoCode,
         fetch = { page ->

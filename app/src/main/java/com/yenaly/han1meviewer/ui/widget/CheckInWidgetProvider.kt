@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
+import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.CheckInType
 import kotlinx.coroutines.CoroutineScope
@@ -38,11 +38,10 @@ class CheckInWidgetProvider : AppWidgetProvider() {
             val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
             if (id != -1) scope.launch {
                 withContext(Dispatchers.IO) {
-                    val dao = CheckInRecordDatabase.getDatabase(context).checkInDao()
                     val t = LocalDate.now().toString()
-                    val curCount = dao.getCountByDate(t)
+                    val curCount = DatabaseRepo.CheckInRecord.getCountByDate(t)
                     if (curCount < 20) {
-                        dao.insert(
+                        DatabaseRepo.CheckInRecord.insert(
                             CheckInRecordEntity(
                                 date = t,
                                 time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
@@ -60,14 +59,13 @@ class CheckInWidgetProvider : AppWidgetProvider() {
 
     private suspend fun refresh(c: Context, mgr: AppWidgetManager, id: Int) {
         val (today, days, total, best) = withContext(Dispatchers.IO) {
-            val dao = CheckInRecordDatabase.getDatabase(c).checkInDao()
             val m = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyy-MM"))
-            val t = dao.getCountByDate(LocalDate.now().toString())
-            val dDates = dao.getMonthlyCheckedDates(m)
+            val t = DatabaseRepo.CheckInRecord.getCountByDate(LocalDate.now().toString())
+            val dDates = DatabaseRepo.CheckInRecord.getMonthlyCheckedDates(m)
             val d = dDates.size
-            val tot = dao.getMonthlyCheckInTotal(m)
+            val tot = DatabaseRepo.CheckInRecord.getMonthlyCheckInTotal(m)
             var s = 0; var cur = 0
-            val recs = dao.getRecordsBetween(
+            val recs = DatabaseRepo.CheckInRecord.getRecordsBetween(
                 YearMonth.now().atDay(1).toString(),
                 YearMonth.now().atEndOfMonth().toString()
             )

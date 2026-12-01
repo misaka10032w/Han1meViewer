@@ -1,10 +1,7 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
+import android.content.Context
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
@@ -13,12 +10,15 @@ import com.yenaly.han1meviewer.logic.model.UserAccountAction
 import com.yenaly.han1meviewer.logic.model.UserAccountActionEvent
 import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
 import com.yenaly.han1meviewer.logic.state.PageState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import javax.inject.Inject
 
 @HiltViewModel
 class UserAccountViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {

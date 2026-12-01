@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +27,9 @@ import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
+import com.yenaly.han1meviewer.ui.component.ActionPromptHost
 import com.yenaly.han1meviewer.ui.component.ChoiceDialog
+import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalDialogHost
 import com.yenaly.han1meviewer.ui.component.GlobalToastHost
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
@@ -45,8 +46,8 @@ import com.yenaly.han1meviewer.ui.navigation.main.handleMainIntent
 import com.yenaly.han1meviewer.ui.navigation.main.navigateTopLevelDestination
 import com.yenaly.han1meviewer.ui.navigation.rememberNavigationState
 import com.yenaly.han1meviewer.ui.navigation.settings.buildDomainOptions
-import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
+import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.getUpdateIfExists
 import com.yenaly.han1meviewer.util.installApkPackage
@@ -55,7 +56,6 @@ import com.yenaly.han1meviewer.worker.HUpdateWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlin.time.ExperimentalTime
-import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -63,7 +63,6 @@ fun MainActivityContent(
     activity: MainActivity,
     viewModel: HomePageViewModel,
     pendingNavigationRequests: Flow<Intent>,
-    snackbarHostState: SnackbarHostState,
     showAuthGuard: Boolean,
     onLogoutClick: () -> Unit,
     onRequireLogin: () -> Unit,
@@ -90,7 +89,7 @@ fun MainActivityContent(
         val scope = rememberCoroutineScope()
         var currentMainDestination by remember { mutableStateOf(MainDestinationSpec.Home) }
         var pendingUpdate by remember { mutableStateOf<Latest?>(null) }
-        var showUsageNotice by remember { mutableStateOf(!Preferences.usageNoticeAccepted) }
+        var usageNoticeVisible by remember { mutableStateOf(!Preferences.usageNoticeAccepted) }
         val updateDownloadBackground = stringResource(R.string.update_download_background)
 
         val homeState by viewModel.homePageFlow.collectAsStateWithLifecycle()
@@ -142,7 +141,6 @@ fun MainActivityContent(
         MainActivityScaffold(
             selectedDestination = selectedTopLevelDestination,
             showNavigationSuite = currentMainDestination.showNavigationSuite,
-            snackbarHostState = snackbarHostState,
             onDestinationSelected = { destination ->
                 appNavigator.navigateTopLevelDestination(
                     destination = destination,
@@ -201,10 +199,10 @@ fun MainActivityContent(
                     )
                 }
                 UsageNoticeDialog(
-                    visible = showUsageNotice,
+                    visible = usageNoticeVisible,
                     onAccepted = {
                         AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
-                        showUsageNotice = false
+                        usageNoticeVisible = false
                     },
                     onDeclined = { activity.finish() },
                 )
@@ -235,5 +233,6 @@ fun MainActivityContent(
 
         GlobalDialogHost()
         GlobalToastHost()
+        ActionPromptHost()
     }
 }

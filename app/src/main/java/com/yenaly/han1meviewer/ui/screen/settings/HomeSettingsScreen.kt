@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.screen.settings
 
+import android.os.Parcelable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import com.yenaly.han1meviewer.ui.screen.settings.dialog.SearchGridColumnsDialog
 import com.yenaly.han1meviewer.ui.screen.settings.dialog.ThemeColorPresetDialog
 import com.yenaly.han1meviewer.ui.screen.settings.model.HomeSettingsUiState
 import com.yenaly.han1meviewer.ui.theme.ThemeColorPreset
+import kotlinx.parcelize.Parcelize
 
 private enum class HomeSettingsChoiceDialog {
     VideoLanguage,
@@ -43,6 +45,14 @@ private enum class HomeSettingsChoiceDialog {
  *
  * 手机和双栏模式的右侧面板共用该页面，仅根据 [category] 展示对应设置项。
  */
+/** 首页外观设置的编辑对话框互斥，可随配置变更保存 */
+@Parcelize
+private sealed interface HomeEditDialog : Parcelable {
+    @Parcelize data object SearchGridColumns : HomeEditDialog
+    @Parcelize data object HorizontalCardCount : HomeEditDialog
+    @Parcelize data object HomeCategory : HomeEditDialog
+}
+
 @Composable
 fun HomeSettingsScreen(
     category: SettingsCategory,
@@ -85,9 +95,8 @@ fun HomeSettingsScreen(
     onOpenForum: () -> Unit,
 ) {
     var activeDialog by rememberSaveable { mutableStateOf<HomeSettingsChoiceDialog?>(null) }
-    var showSearchGridColumnsDialog by rememberSaveable { mutableStateOf(false) }
-    var showHorizontalCardCountDialog by rememberSaveable { mutableStateOf(false) }
-    var showHomeCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    // 首页外观设置的编辑对话框互斥，可随配置变更保存
+    var dialog by rememberSaveable { mutableStateOf<HomeEditDialog?>(null) }
 
     ChoiceDialog(
         visible = activeDialog == HomeSettingsChoiceDialog.VideoLanguage,
@@ -176,34 +185,34 @@ fun HomeSettingsScreen(
         },
     )
 
-    if (showSearchGridColumnsDialog) {
+    if (dialog == HomeEditDialog.SearchGridColumns) {
         SearchGridColumnsDialog(
             initialConfig = state.searchGridColumnsConfig,
-            onDismiss = { showSearchGridColumnsDialog = false },
+            onDismiss = { dialog = null },
             onConfirm = {
-                showSearchGridColumnsDialog = false
+                dialog = null
                 onSearchGridColumnsConfigChange(it)
             },
         )
     }
 
-    if (showHorizontalCardCountDialog) {
+    if (dialog == HomeEditDialog.HorizontalCardCount) {
         HorizontalCardCountDialog(
             initialConfig = state.horizontalCardCountConfig,
-            onDismiss = { showHorizontalCardCountDialog = false },
+            onDismiss = { dialog = null },
             onConfirm = {
-                showHorizontalCardCountDialog = false
+                dialog = null
                 onHorizontalCardCountConfigChange(it)
             },
         )
     }
 
-    if (showHomeCategoryDialog) {
+    if (dialog == HomeEditDialog.HomeCategory) {
         HomeCategoryLayoutDialog(
             state = state,
-            onDismiss = { showHomeCategoryDialog = false },
+            onDismiss = { dialog = null },
             onConfirm = { order, hiddenKeys ->
-                showHomeCategoryDialog = false
+                dialog = null
                 onHomeCategoryPreferencesChange(order, hiddenKeys)
             },
         )
@@ -271,7 +280,7 @@ fun HomeSettingsScreen(
                             state.homeCategoryItems.size,
                         ),
                         iconRes = R.drawable.baseline_sort_24,
-                        onClick = { showHomeCategoryDialog = true },
+                        onClick = { dialog = HomeEditDialog.HomeCategory },
                     )
                 }
                 item {
@@ -280,7 +289,7 @@ fun HomeSettingsScreen(
                         summary = stringResource(R.string.search_grid_columns_summary),
                         valueText = state.searchGridColumnsSummary,
                         iconRes = R.drawable.baseline_grid_24,
-                        onClick = { showSearchGridColumnsDialog = true },
+                        onClick = { dialog = HomeEditDialog.SearchGridColumns },
                     )
                 }
                 item {
@@ -289,7 +298,7 @@ fun HomeSettingsScreen(
                         summary = stringResource(R.string.horizontal_card_count_summary),
                         valueText = state.horizontalCardCountSummary,
                         iconRes = R.drawable.baseline_row_24,
-                        onClick = { showHorizontalCardCountDialog = true },
+                        onClick = { dialog = HomeEditDialog.HorizontalCardCount },
                     )
                 }
                 item {

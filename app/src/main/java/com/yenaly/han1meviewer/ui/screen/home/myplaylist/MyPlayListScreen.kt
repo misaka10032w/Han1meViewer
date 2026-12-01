@@ -14,9 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -27,15 +27,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.TextInputField
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.viewmodel.MyPlayListViewModel
-import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 
 /**
  * 播放列表页面 Screen 层。
@@ -56,6 +57,7 @@ fun PlaylistScreen(
     onClickItem: (String) -> Unit,
     onLongClickItem: (String, String) -> Unit,
 ) {
+    UiEffectHost(effects = viewModel.effects)
     val state by viewModel.myPlaylistsFlow.collectAsState()
     val uiState by viewModel.mainUiState.collectAsState()
     val scrollBehavior = rememberPinnedAppBarScrollBehavior()
@@ -63,7 +65,7 @@ fun PlaylistScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var temporarilyHideSheetForNavigation by rememberSaveable { mutableStateOf(false) }
-    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var createPlaylistDialogVisible by rememberSaveable { mutableStateOf(false) }
     val addFailed = stringResource(R.string.add_failed)
     val addSuccess = stringResource(R.string.add_success)
 
@@ -120,7 +122,7 @@ fun PlaylistScreen(
         onBack = navigateBack,
         scrollBehavior = scrollBehavior,
         actions = {
-            FilledIconButton(onClick = { showCreatePlaylistDialog = true }) {
+            FilledIconButton(onClick = { createPlaylistDialogVisible = true }) {
                 Icon(
                     Icons.Default.Add,
                     contentDescription = stringResource(R.string.create_new_playlist)
@@ -157,7 +159,7 @@ fun PlaylistScreen(
         }
 
         TextInputDialog(
-            visible = showCreatePlaylistDialog,
+            visible = createPlaylistDialogVisible,
             title = stringResource(R.string.create_new_playlist),
             fields = listOf(
                 TextInputField(label = stringResource(R.string.playlist_title)),
@@ -166,7 +168,7 @@ fun PlaylistScreen(
             confirmText = stringResource(R.string.confirm),
             dismissText = stringResource(R.string.cancel),
             onConfirm = { values ->
-                showCreatePlaylistDialog = false
+                createPlaylistDialogVisible = false
                 handleEvent(
                     PlaylistEvent.OnCreatePlaylist(
                         values.getOrElse(0) { "" },
@@ -174,7 +176,7 @@ fun PlaylistScreen(
                     )
                 )
             },
-            onDismiss = { showCreatePlaylistDialog = false },
+            onDismiss = { createPlaylistDialogVisible = false },
         )
     }
 }

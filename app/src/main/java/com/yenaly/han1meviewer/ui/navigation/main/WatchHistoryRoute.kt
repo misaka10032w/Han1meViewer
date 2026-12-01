@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.navigation.main
 
 import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.screen.home.WatchHistoryTabScreen
 import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.OnlineWatchHistoryViewModel
@@ -13,6 +14,8 @@ fun WatchHistoryRouteScreen(
 ) {
     val localViewModel: HomePageViewModel = hiltViewModel()
     val onlineViewModel: OnlineWatchHistoryViewModel = hiltViewModel()
+
+    UiEffectHost(effects = onlineViewModel.effects)
     WatchHistoryTabScreen(
         localHistoriesFlow = localViewModel.loadAllWatchHistories(),
         onlineState = onlineViewModel.state,

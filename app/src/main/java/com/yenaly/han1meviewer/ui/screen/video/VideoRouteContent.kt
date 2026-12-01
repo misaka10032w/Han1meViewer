@@ -3,8 +3,8 @@ package com.yenaly.han1meviewer.ui.screen.video
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
@@ -13,6 +13,7 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.VideoViewModel
 import com.yenaly.han1meviewer.util.application
@@ -97,9 +98,14 @@ fun VideoRouteContent(
     // 響應裏的 comment_count 實測不是總數（會返回 2），不能直接用
     LaunchedEffect(videoCode) {
         commentViewModel.postCommentFlow.collect { state ->
-            val inserted = (state as? PageState.Success)?.info?.comment != null
-            if (inserted) {
-                videoViewModel.setCommentBadgeCount(videoViewModel.commentBadgeCount.value + 1)
+            if (state is PageState.Success) {
+                GlobalToasts.show(
+                    application.getString(R.string.comment_post_success),
+                    level = GlobalToasts.ToastLevel.SUCCESS,
+                )
+                if (state.info.comment != null) {
+                    videoViewModel.setCommentBadgeCount(videoViewModel.commentBadgeCount.value + 1)
+                }
             }
         }
     }

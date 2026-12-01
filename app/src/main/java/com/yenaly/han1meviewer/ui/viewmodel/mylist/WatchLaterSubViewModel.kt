@@ -1,19 +1,19 @@
 package com.yenaly.han1meviewer.ui.viewmodel.mylist
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
 
+import android.content.Context
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.session.AppSession
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import javax.inject.Inject
 
 @HiltViewModel
 class WatchLaterSubViewModel @Inject constructor(

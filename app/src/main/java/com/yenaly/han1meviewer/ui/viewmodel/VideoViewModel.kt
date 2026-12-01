@@ -2,7 +2,6 @@ package com.yenaly.han1meviewer.ui.viewmodel
 
 import android.content.Context
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +12,7 @@ import com.yenaly.han1meviewer.HanimeResolution
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
+import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
@@ -31,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -78,16 +79,9 @@ class VideoViewModel @Inject constructor(
         val scrollState: IntroScrollState = IntroScrollState(),
     )
 
-    /** 页面一次性消费的效果；Toast 由 VM 决定文案资源，页面负责展示。 */
-    sealed interface VideoEffect {
-        data class Toast(
-            @StringRes val resId: Int,
-            val level: GlobalToasts.ToastLevel,
-            val formatArgs: List<Any> = emptyList(),
-        ) : VideoEffect
-    }
-
     companion object {
+        /** 侧车字段以该分隔符记录来源影片 code */
+        private const val SELF_SIDE_DISH_SEPARATOR = "\u001E"
         /**
          * 最小的 HKeyframe 保存間隔，暫定 5s
          */
@@ -106,8 +100,8 @@ class VideoViewModel @Inject constructor(
     private val _videoHostUiStateFlow = MutableStateFlow(VideoHostUiState())
     val videoHostUiStateFlow = _videoHostUiStateFlow.asStateFlow()
 
-    private val _effects = MutableSharedFlow<VideoEffect>(extraBufferCapacity = 8)
-    val effects = _effects.asSharedFlow()
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 
     /**
      * 评论数角标独立成流：评论数据在进场后异步到达，若放在
@@ -381,8 +375,8 @@ class VideoViewModel @Inject constructor(
         viewModelScope.launch {
             NetworkRepo.addToMyList(listCode, videoCode, isChecked, appSession.csrfToken.value).collect { state ->
                 when (state) {
-                    is PageState.Success -> _effects.emit(VideoEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
-                    is PageState.Error -> _effects.emit(VideoEffect.Toast(R.string.add_failed, GlobalToasts.ToastLevel.ERROR))
+                    is PageState.Success -> _effects.emit(UiEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
+                    is PageState.Error -> _effects.emit(UiEffect.Toast(R.string.add_failed, GlobalToasts.ToastLevel.ERROR))
                     else -> Unit
                 }
                 _hanimeVideoFlow.update { prev ->
@@ -399,6 +393,19 @@ class VideoViewModel @Inject constructor(
     fun insertWatchHistory(history: WatchHistoryEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             DatabaseRepo.WatchHistory.insert(history)
+        }
+    }
+
+    /** 快速打卡：把当前影片记入侧车字段后落库，成功后以 Toast 反馈。 */
+    fun quickCheckIn(videoCode: String, record: CheckInRecordEntity) {
+        val normalized = if (record.sideDishes.contains(SELF_SIDE_DISH_SEPARATOR)) {
+            record
+        } else {
+            record.copy(sideDishes = "${record.sideDishes}$SELF_SIDE_DISH_SEPARATOR$videoCode")
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            DatabaseRepo.CheckInRecord.insert(normalized)
+            _effects.tryEmit(UiEffect.Toast(R.string.checkin, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 
@@ -458,7 +465,7 @@ class VideoViewModel @Inject constructor(
             if (conflict) {
                 Log.d("HKeyframe", "append_hkeyframe:time conflict: $hKeyframe")
                 _effects.emit(
-                    VideoEffect.Toast(
+                    UiEffect.Toast(
                         R.string.interval_must_greater_than_d,
                         GlobalToasts.ToastLevel.ERROR,
                         listOf(MIN_H_KEYFRAME_SAVE_INTERVAL / 1_000L),
@@ -468,7 +475,7 @@ class VideoViewModel @Inject constructor(
             }
             DatabaseRepo.HKeyframe.appendKeyframe(videoCode, title, hKeyframe)
             Log.d("HKeyframe", "append_hkeyframe:$hKeyframe DONE!")
-            _effects.emit(VideoEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
+            _effects.emit(UiEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
             _forceRefresh.emit(Unit)
         }
     }

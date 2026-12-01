@@ -1,21 +1,22 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.FirebaseConstants
-import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
-import com.yenaly.han1meviewer.logic.dao.HistoryDatabase
+import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.SideDishEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.DailyCheckInUiState
 import com.yenaly.han1meviewer.util.HAnalytics
-import com.yenaly.han1meviewer.util.application
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 
 @HiltViewModel
 class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
@@ -73,9 +75,8 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
     val yearRecords: StateFlow<Map<LocalDate, Int>> = _yearRecords.asStateFlow()
     val yearStats: StateFlow<MonthlyStats> = _yearStats.asStateFlow()
 
-    private val database = CheckInRecordDatabase.getDatabase(application)
-    private val dao = database.checkInDao()
-    private val sideDishDao = database.sideDishDao()
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
 
     init {
         upgradeSideDishesFromHistory()
@@ -107,7 +108,7 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
                 sideDishes = sideDishes,
                 feeling = feeling
             )
-            dao.insert(record)
+            DatabaseRepo.CheckInRecord.insert(record)
             // 签到打卡埋点：只记录打卡类型，不记录自由文本备注
             HAnalytics.logEvent(
                 FirebaseConstants.EVENT_DAILY_CHECKIN,
@@ -119,41 +120,42 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
     }
 
     suspend fun deleteRecord(record: CheckInRecordEntity) {
-        dao.delete(record)
+        DatabaseRepo.CheckInRecord.delete(record)
         val date = LocalDate.parse(record.date, DateTimeFormatter.ISO_LOCAL_DATE)
         reloadDateAndStats(date)
     }
 
     suspend fun getRecordsByDate(date: LocalDate): List<CheckInRecordEntity> =
-        dao.getRecordsByDate(date.toString())
+        DatabaseRepo.CheckInRecord.getRecordsByDate(date.toString())
 
     suspend fun getRecentWatchHistory(limit: Int): List<WatchHistoryEntity> =
-        HistoryDatabase.instance.watchHistory.getRecentWatches(limit)
+        DatabaseRepo.WatchHistory.getRecentWatches(limit)
 
     suspend fun getSideDishCoverMap(records: List<CheckInRecordEntity>): Map<String, String> {
         upgradeSideDishesForRecords(records)
         val videoCodes = records.extractSideDishVideoCodes()
         if (videoCodes.isEmpty()) return emptyMap()
         return videoCodes.chunked(SQLITE_QUERY_CHUNK_SIZE).flatMap { codes ->
-            sideDishDao.findByVideoCodes(codes)
+            DatabaseRepo.CheckInRecord.findSideDishesByVideoCodes(codes)
         }
             .filter { it.coverUrl.isNotBlank() }
             .associate { it.videoCode to it.coverUrl }
     }
 
-    suspend fun getCountByDate(date: LocalDate): Int = dao.getCountByDate(date.toString())
+    suspend fun getCountByDate(date: LocalDate): Int = DatabaseRepo.CheckInRecord.getCountByDate(date.toString())
 
     fun clearCheckIn(date: LocalDate) {
         viewModelScope.launch {
-            val records = dao.getRecordsByDate(date.toString())
-            records.forEach { dao.delete(it) }
+            val records = DatabaseRepo.CheckInRecord.getRecordsByDate(date.toString())
+            records.forEach { DatabaseRepo.CheckInRecord.delete(it) }
             reloadDateAndStats(date)
+            _effects.tryEmit(UiEffect.Toast(R.string.suck_back_done, GlobalToasts.ToastLevel.SUCCESS))
         }
     }
 
     fun loadYearRecords(year: Int) {
         viewModelScope.launch {
-            val allRecords = dao.getYearlyRecords(year.toString())
+            val allRecords = DatabaseRepo.CheckInRecord.getYearlyRecords(year.toString())
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE
             val countMap = mutableMapOf<LocalDate, Int>()
             allRecords.forEach {
@@ -167,17 +169,17 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
 
     private fun reloadDateAndStats(date: LocalDate) {
         viewModelScope.launch {
-            val count = dao.getCountByDate(date.toString())
+            val count = DatabaseRepo.CheckInRecord.getCountByDate(date.toString())
             _records.value = _records.value.toMutableMap().apply { this[date] = count }
             val month = _currentMonth.value
             val dates =
-                dao.getMonthlyCheckedDates(month.format(DateTimeFormatter.ofPattern("yyyy-MM")))
+                DatabaseRepo.CheckInRecord.getMonthlyCheckedDates(month.format(DateTimeFormatter.ofPattern("yyyy-MM")))
             _checkedDays.value = dates.size
             val totalCheckIns =
-                dao.getMonthlyCheckInTotal(month.format(DateTimeFormatter.ofPattern("yyyy-MM")))
+                DatabaseRepo.CheckInRecord.getMonthlyCheckInTotal(month.format(DateTimeFormatter.ofPattern("yyyy-MM")))
             _monthTotal.value = totalCheckIns
             val allRecords =
-                dao.getRecordsBetween(month.atDay(1).toString(), month.atEndOfMonth().toString())
+                DatabaseRepo.CheckInRecord.getRecordsBetween(month.atDay(1).toString(), month.atEndOfMonth().toString())
             _monthRecords.value = allRecords
             _monthlyStats.value = computeStats(allRecords)
         }
@@ -187,7 +189,7 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
         viewModelScope.launch {
             val start = month.atDay(1)
             val end = month.atEndOfMonth()
-            val allRecords = dao.getRecordsBetween(start.toString(), end.toString())
+            val allRecords = DatabaseRepo.CheckInRecord.getRecordsBetween(start.toString(), end.toString())
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE
             _monthRecords.value = allRecords
             val countMap = mutableMapOf<LocalDate, Int>()
@@ -204,7 +206,7 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
 
     private fun upgradeSideDishesFromHistory() {
         viewModelScope.launch {
-            upgradeSideDishesForRecords(dao.getAllRecords())
+            upgradeSideDishesForRecords(DatabaseRepo.CheckInRecord.getAllRecords())
         }
     }
 
@@ -213,12 +215,12 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
         val videoCodes = sideDishTitles.keys.toList()
         if (videoCodes.isEmpty()) return
         val existingCodes = videoCodes.chunked(SQLITE_QUERY_CHUNK_SIZE).flatMap { codes ->
-            sideDishDao.findExistingCoverVideoCodes(codes)
+            DatabaseRepo.CheckInRecord.findExistingSideDishCoverVideoCodes(codes)
         }.toSet()
         val missingCodes = videoCodes.filterNot { it in existingCodes }
         if (missingCodes.isEmpty()) return
         val histories = missingCodes.chunked(SQLITE_QUERY_CHUNK_SIZE).flatMap { codes ->
-            HistoryDatabase.instance.watchHistory.findByVideoCodes(codes)
+            DatabaseRepo.WatchHistory.findByVideoCodes(codes)
         }
             .associateBy { it.videoCode }
         val sideDishes = missingCodes.map { videoCode ->
@@ -229,7 +231,7 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
                 coverUrl = history?.coverUrl.orEmpty(),
             )
         }
-        sideDishDao.insertAll(sideDishes)
+        DatabaseRepo.CheckInRecord.insertSideDishes(sideDishes)
     }
 
     private fun List<CheckInRecordEntity>.extractSideDishTitles(): Map<String, String> {

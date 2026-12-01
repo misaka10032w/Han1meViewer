@@ -47,7 +47,7 @@ import java.time.format.DateTimeFormatter
  * @param paddingValues 从 Scaffold 传入的内边距
  * @param uiState 页面 UI 状态
  * @param onEvent 用户交互事件回调
- * @param showEasterEgg 彩蛋文本（空字符串表示无彩蛋）
+ * @param easterEggMessage 彩蛋文本（空字符串表示无彩蛋）
  * @param eggVisible 彩蛋是否当前可见
  * @param pagerState 月份翻页状态（UI 框架层，不属于业务状态）
  * @param anchorMonth 翻页锚点月份
@@ -61,7 +61,7 @@ fun DailyCheckInContent(
     uiState: DailyCheckInUiState,
     onEvent: (DailyCheckInEvent) -> Unit,
     onNavigateToVideo: (String) -> Unit = {},
-    showEasterEgg: String = "",
+    easterEggMessage: String = "",
     eggVisible: Boolean = false,
     pagerState: PagerState,
     anchorMonth: YearMonth,
@@ -162,7 +162,7 @@ fun DailyCheckInContent(
                 )
             ) {
                 Text(
-                    text = showEasterEgg,
+                    text = easterEggMessage,
                     modifier = Modifier.padding(8.dp),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,

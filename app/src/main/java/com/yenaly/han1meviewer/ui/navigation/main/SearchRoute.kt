@@ -24,7 +24,7 @@ fun SearchRouteScreen(
     onNavigateToVideo: (String) -> Unit,
 ) {
     val viewModel: SearchViewModel = hiltViewModel()
-    var showAdvancedSearchSheet by remember { mutableStateOf(false) }
+    var advancedSearchSheetVisible by remember { mutableStateOf(false) }
     val copied = stringResource(R.string.copy_to_clipboard)
 
     LaunchedEffect(route.advancedSearchJson) {
@@ -45,10 +45,10 @@ fun SearchRouteScreen(
         }
     }
 
-    if (showAdvancedSearchSheet) {
+    if (advancedSearchSheetVisible) {
         AdvancedSearchSheet(
             viewModel = viewModel,
-            onDismiss = { showAdvancedSearchSheet = false },
+            onDismiss = { advancedSearchSheetVisible = false },
         )
     }
 
@@ -61,6 +61,6 @@ fun SearchRouteScreen(
             copyTextToClipboard(getHanimeShareText(title, videoCode))
             GlobalToasts.show(copied, level = GlobalToasts.ToastLevel.INFO)
         },
-        onOpenAdvancedSearch = { showAdvancedSearchSheet = true },
+        onOpenAdvancedSearch = { advancedSearchSheetVisible = true },
     )
 }

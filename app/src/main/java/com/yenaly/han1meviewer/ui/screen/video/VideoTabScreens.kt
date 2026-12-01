@@ -12,10 +12,10 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +40,7 @@ import com.yenaly.han1meviewer.ui.viewmodel.VideoViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 @Composable
@@ -207,6 +208,10 @@ fun RenderVideoCommentContent(
     val commentUiState = remember(videoCode) {
         viewModel.getCommentUiState(videoCode)
     }
+    // 举报结果文案：主列表与子评论面板共用同一份 VM 流
+    val vmReportFlow = remember(viewModel.reportMessage) {
+        viewModel.reportMessage.map { message -> CommentMessage(getMessageText(message)) }
+    }
     var childCommentId by remember { mutableStateOf(commentUiState.childCommentId) }
     val childSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -288,22 +293,9 @@ fun RenderVideoCommentContent(
                     viewModel.getCommentReply(currentCommentId)
                 }
                 BottomSheetHandler()
-                val childReportFlow = remember(viewModel.reportMessage) {
-                    viewModel.reportMessage.map { message ->
-                        val text = if (message.args.isNotEmpty()) {
-                            com.yenaly.han1meviewer.util.application.getString(
-                                message.resId,
-                                *message.args.toTypedArray()
-                            )
-                        } else {
-                            com.yenaly.han1meviewer.util.application.getString(message.resId)
-                        }
-                        CommentMessage(text)
-                    }
-                }
                 ChildCommentScreen(
                     commentStateFlow = viewModel.videoReplyStateFlow,
-                    reportMessageFlow = childReportFlow,
+                    reportMessageFlow = vmReportFlow,
                     postReplyStateFlow = viewModel.postReplyFlow,
                     commentLikeStateFlow = viewModel.commentLikeFlow,
                     reportReasons = viewModel.reportReason,
@@ -347,10 +339,15 @@ fun RenderVideoCommentContent(
             }
         }
 
-        val sharedReportFlow = remember(reportMessages) { reportMessages.asSharedFlow() }
+        // 页面本地的"有点问题"提示与 VM 的举报结果合并，主列表此前只接了前者
+        val sharedReportFlow = remember(reportMessages, vmReportFlow) {
+            merge(reportMessages.asSharedFlow(), vmReportFlow)
+        }
         CommentScreen(
             commentStateFlow = viewModel.videoCommentStateFlow,
             reportMessageFlow = sharedReportFlow,
+            commentLikeStateFlow = viewModel.commentLikeFlow,
+            onCommentLikeSuccess = viewModel::handleCommentLike,
             currentSortType = viewModel.currentSortType,
             reportReasons = viewModel.reportReason,
             isPreviewCommentPrefetched = false,

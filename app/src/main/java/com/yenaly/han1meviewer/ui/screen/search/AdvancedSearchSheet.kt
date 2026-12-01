@@ -18,7 +18,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -58,9 +57,11 @@ import com.yenaly.han1meviewer.logic.entity.HanimeAdvancedSearchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.SearchOption
 import com.yenaly.han1meviewer.logic.model.SearchOption.Companion.flatten
 import com.yenaly.han1meviewer.logic.model.SearchOption.Companion.get
+import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.PawSwitch
 import com.yenaly.han1meviewer.ui.component.SelectableTag
 import com.yenaly.han1meviewer.ui.component.SettingChoiceItem
+import com.yenaly.han1meviewer.ui.component.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.model.AdvancedSearchDialogState
@@ -348,10 +349,18 @@ private fun AdvancedSearchSingleChoiceDialog(
     onDismiss: () -> Unit,
     updateSelection: (block: () -> Unit) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(state.titleRes)) },
-        text = {
+    TripleButtonDialog(
+        visible = true,
+        title = stringResource(state.titleRes),
+        negativeText = stringResource(R.string.cancel),
+        neutralText = stringResource(R.string.reset),
+        onNegative = onDismiss,
+        onNeutral = {
+            updateSelection(state.onReset)
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+        content = {
             Column(
                 modifier = Modifier
                     .heightIn(max = rememberDialogContentMaxHeight())
@@ -370,16 +379,6 @@ private fun AdvancedSearchSingleChoiceDialog(
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            AdvancedSearchDialogDismissButtons(
-                onReset = {
-                    updateSelection(state.onReset)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-            )
-        },
     )
 }
 
@@ -396,10 +395,23 @@ private fun AdvancedSearchMultiChoiceDialog(
     var broad by remember(state.key) { mutableStateOf(state.broad) }
     val pagerState = rememberPagerState(pageCount = { state.scopes.size })
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(state.titleRes)) },
-        text = {
+    TripleButtonDialog(
+        visible = true,
+        title = stringResource(state.titleRes),
+        positiveText = stringResource(R.string.save),
+        negativeText = stringResource(R.string.cancel),
+        neutralText = stringResource(R.string.reset),
+        onPositive = {
+            updateSelection { state.onSave(selected.toSet(), broad) }
+            onDismiss()
+        },
+        onNegative = onDismiss,
+        onNeutral = {
+            updateSelection(state.onReset)
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+        content = {
             Column(
                 modifier = Modifier.heightIn(max = rememberDialogContentMaxHeight()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -474,23 +486,6 @@ private fun AdvancedSearchMultiChoiceDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                updateSelection { state.onSave(selected.toSet(), broad) }
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            AdvancedSearchDialogDismissButtons(
-                onReset = {
-                    updateSelection(state.onReset)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-            )
-        },
     )
 }
 
@@ -516,10 +511,25 @@ private fun AdvancedSearchReleaseDateDialog(
         mutableStateOf(state.initialApproximate)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.release_date)) },
-        text = {
+    ConfirmDialog(
+        visible = true,
+        title = stringResource(R.string.release_date),
+        message = null,
+        confirmText = stringResource(R.string.save),
+        dismissText = null,
+        onConfirm = {
+                if (selectedTab == 0) {
+                    updateSelection {
+                        state.onSaveSpecific(selectedYear, if (yearOnly) null else selectedMonth)
+                    }
+                } else {
+                    updateSelection { state.onSaveApproximate(selectedApproximate) }
+                }
+                onDismiss()
+            },
+        onDismiss = { onDismiss() },
+        cancelable = true,
+        content = {
             Column(
                 modifier = Modifier.heightIn(max = rememberDialogContentMaxHeight()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -591,45 +601,7 @@ private fun AdvancedSearchReleaseDateDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                if (selectedTab == 0) {
-                    updateSelection {
-                        state.onSaveSpecific(selectedYear, if (yearOnly) null else selectedMonth)
-                    }
-                } else {
-                    updateSelection { state.onSaveApproximate(selectedApproximate) }
-                }
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            AdvancedSearchDialogDismissButtons(
-                onReset = {
-                    updateSelection(state.onReset)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-            )
-        },
     )
-}
-
-@Composable
-private fun AdvancedSearchDialogDismissButtons(
-    onReset: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onReset) {
-            Text(stringResource(R.string.reset))
-        }
-        TextButton(onClick = onDismiss) {
-            Text(stringResource(R.string.cancel))
-        }
-    }
 }
 
 @Composable

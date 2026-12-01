@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.screen.home
 
+import android.os.Parcelable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -38,13 +38,13 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -62,18 +63,27 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isPullRefreshing
+import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.PageContent
 import com.yenaly.han1meviewer.ui.component.PaginationPager
+import com.yenaly.han1meviewer.ui.component.SelectableTag
 import com.yenaly.han1meviewer.ui.component.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.lazy.LazyVerticalGrid
+import com.yenaly.han1meviewer.ui.component.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.preview.fakeHomePageVideos
 import com.yenaly.han1meviewer.ui.screen.rememberVideoGridColumns
@@ -83,18 +93,24 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.parcelize.Parcelize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.ui.component.SelectableTag
-import com.yenaly.han1meviewer.logic.state.PagedList
-import com.yenaly.han1meviewer.logic.state.dataOrNull
-import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.logic.model.MyListItems
-import com.yenaly.han1meviewer.ui.component.CollapsingHeaderBox
-import androidx.compose.ui.unit.Dp
+
+/** 观看历史主屏的对话框状态；同一时刻只会出现一个。 */
+@Parcelize
+private sealed interface WatchHistoryDialog : Parcelable {
+    @Parcelize data object Help : WatchHistoryDialog
+    @Parcelize data object DeleteAllLocal : WatchHistoryDialog
+}
+
+/** 观看历史列表区的对话框状态；同一时刻只会出现一个。 */
+@Parcelize
+private sealed interface HistoryListDialog : Parcelable {
+    @Parcelize data object Help : HistoryListDialog
+    @Parcelize data object DeleteAll : HistoryListDialog
+}
 
 @Composable
 fun WatchHistoryTabScreen(
@@ -118,8 +134,8 @@ fun WatchHistoryTabScreen(
     val currentOnlineState by onlineState.collectAsState()
     val currentOnlineSort by onlineSort.collectAsState()
     val currentOnlineItems = currentOnlineState.dataOrNull?.items?.hanimeInfo.orEmpty()
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
-    var showDeleteAllLocalDialog by rememberSaveable { mutableStateOf(false) }
+    // 本页对话框互斥，可随配置变更保存
+    var dialog by rememberSaveable { mutableStateOf<WatchHistoryDialog?>(null) }
 
     val helpMessage = if (pagerState.currentPage == 1) {
         stringResource(R.string.watch_history_online_help)
@@ -134,33 +150,33 @@ fun WatchHistoryTabScreen(
     }
 
     ConfirmDialog(
-        visible = showHelpDialog,
+        visible = dialog == WatchHistoryDialog.Help,
         title = stringResource(R.string.help),
         message = helpMessage,
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.close),
-        onConfirm = { showHelpDialog = false },
-        onDismiss = { showHelpDialog = false },
+        onConfirm = { dialog = null },
+        onDismiss = { dialog = null },
     )
 
     ConfirmDialog(
-        visible = showDeleteAllLocalDialog,
+        visible = dialog == WatchHistoryDialog.DeleteAllLocal,
         title = stringResource(R.string.watch_history_delete_all_title),
         message = stringResource(R.string.sure_to_delete_all_histories),
         confirmText = stringResource(R.string.watch_history_clear_all),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             onDeleteAllLocalHistories()
-            showDeleteAllLocalDialog = false
+            dialog = null
         },
-        onDismiss = { showDeleteAllLocalDialog = false },
+        onDismiss = { dialog = null },
     )
 
     HanimeScaffold(
         title = stringResource(R.string.watch_history),
         onBack = onBack,
         actions = {
-            FilledIconButton(onClick = { showHelpDialog = true }) {
+            FilledIconButton(onClick = { dialog = WatchHistoryDialog.Help }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_baseline_help_24),
                     contentDescription = stringResource(R.string.help),
@@ -168,7 +184,7 @@ fun WatchHistoryTabScreen(
             }
             if (pagerState.currentPage == 0) {
                 FilledIconButton(
-                    onClick = { showDeleteAllLocalDialog = true },
+                    onClick = { dialog = WatchHistoryDialog.DeleteAllLocal },
                     enabled = localHistories.isNotEmpty(),
                 ) {
                     Icon(
@@ -265,8 +281,8 @@ private fun WatchHistoryScreen(
     showDeleteAllAction: Boolean,
 ) {
     var pendingDelete by remember { mutableStateOf<WatchHistoryEntity?>(null) }
-    var showDeleteAllDialog by rememberSaveable { mutableStateOf(false) }
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    // 列表区的对话框互斥，可随配置变更保存
+    var dialog by rememberSaveable { mutableStateOf<HistoryListDialog?>(null) }
 
     ConfirmDialog(
         visible = pendingDelete != null,
@@ -282,26 +298,26 @@ private fun WatchHistoryScreen(
     )
 
     ConfirmDialog(
-        visible = showDeleteAllDialog,
+        visible = dialog == HistoryListDialog.DeleteAll,
         title = stringResource(R.string.watch_history_delete_all_title),
         message = stringResource(R.string.sure_to_delete_all_histories),
         confirmText = stringResource(R.string.watch_history_clear_all),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             onDeleteAllHistories()
-            showDeleteAllDialog = false
+            dialog = null
         },
-        onDismiss = { showDeleteAllDialog = false },
+        onDismiss = { dialog = null },
     )
 
     ConfirmDialog(
-        visible = showHelpDialog,
+        visible = dialog == HistoryListDialog.Help,
         title = stringResource(R.string.help),
         message = stringResource(R.string.long_press_to_delete_all_histories),
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.close),
-        onConfirm = { showHelpDialog = false },
-        onDismiss = { showHelpDialog = false },
+        onConfirm = { dialog = null },
+        onDismiss = { dialog = null },
     )
 
     val content: @Composable (PaddingValues) -> Unit = { paddingValues ->
@@ -349,7 +365,7 @@ private fun WatchHistoryScreen(
             onBack = onBack,
             actions = {
                 if (showHelpAction) {
-                    FilledIconButton(onClick = { showHelpDialog = true }) {
+                    FilledIconButton(onClick = { dialog = HistoryListDialog.Help }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_baseline_help_24),
                             contentDescription = stringResource(R.string.help),
@@ -358,7 +374,7 @@ private fun WatchHistoryScreen(
                 }
                 if (showDeleteAllAction) {
                     FilledIconButton(
-                        onClick = { showDeleteAllDialog = true },
+                        onClick = { dialog = HistoryListDialog.DeleteAll },
                         enabled = histories.isNotEmpty()
                     ) {
                         Icon(

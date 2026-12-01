@@ -4,12 +4,10 @@ import android.content.Context
 import android.util.Base64
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,14 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.component.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.UiEffectHost
 import com.yenaly.han1meviewer.ui.screen.settings.HKeyframeSettingsScreen
 import com.yenaly.han1meviewer.ui.screen.settings.HKeyframeSettingsUiState
 import com.yenaly.han1meviewer.ui.screen.settings.HKeyframesScreen
@@ -46,20 +45,19 @@ fun HKeyframesTopBarActions(onImportClick: () -> Unit) {
 @Composable
 fun HKeyframesRouteScreen(
     onOpenVideo: (String) -> Unit,
-    showImportDialog: Boolean,
+    importDialogVisible: Boolean,
     onImportDialogDismiss: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
+    UiEffectHost(effects = viewModel.effects)
     val items by viewModel.loadAllHKeyframes()
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var sharedHKeyframeEntity by remember { mutableStateOf<HKeyframeEntity?>(null) }
 
     val notDetected = stringResource(R.string.h_keyframes_shared_by_other_not_detected)
-    val modifySuccess = stringResource(R.string.modify_success)
-    val deleteSuccess = stringResource(R.string.delete_success)
     val copied = stringResource(R.string.copy_to_clipboard)
 
-    if (showImportDialog) {
+    if (importDialogVisible) {
         ImportSharedHKeyframeDialog(
             onDismiss = onImportDialogDismiss,
             onConfirm = { content ->
@@ -82,15 +80,12 @@ fun HKeyframesRouteScreen(
         },
         onUpdateEntityTitle = { entity, newTitle ->
             viewModel.updateHKeyframes(entity.copy(title = newTitle))
-            GlobalToasts.show(modifySuccess, level = GlobalToasts.ToastLevel.SUCCESS)
         },
         onDeleteKeyframe = { videoCode, keyframe ->
             viewModel.removeHKeyframe(videoCode, keyframe)
-            GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
         },
         onUpdateKeyframe = { videoCode, oldKeyframe, newKeyframe ->
             viewModel.modifyHKeyframe(videoCode, oldKeyframe, newKeyframe)
-            GlobalToasts.show(modifySuccess, level = GlobalToasts.ToastLevel.SUCCESS)
         },
         onCopyShareContent = {
             it.copyToClipboard()
@@ -136,25 +131,21 @@ private fun ImportSharedHKeyframeDialog(
     onConfirm: (String) -> Unit,
 ) {
     var content by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.h_keyframes_import_shared)) },
-        text = {
+    ConfirmDialog(
+        visible = true,
+        title = stringResource(R.string.h_keyframes_import_shared),
+        message = null,
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = { onConfirm(content) },
+        onDismiss = { onDismiss() },
+        cancelable = true,
+        content = {
             OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
                 label = { Text(stringResource(R.string.h_keyframes_import_shared_hint)) },
             )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(content) }) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
         },
     )
 }
