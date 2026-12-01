@@ -2,103 +2,125 @@
 
 本文档面向维护者和贡献者，描述当前项目的技术架构、关键模块、数据流和开发约定。用户侧介绍请看 [README.md](README.md)。
 
+读完 §3、§4、§17、§18、§19、§21 之后，任何新页面都应该能找到唯一的正规写法；写法不在这几节里的，先在这里补约定再写代码。
+
 ## 1. 技术概览
 
-Han1meViewer 当前是以 Kotlin + Jetpack Compose 为主的 Android 应用，整体采用 MVVM 风格组织。
+Han1meViewer 是以 Kotlin + Jetpack Compose 为主的 Android 应用，整体采用 MVVM 风格组织。
 
 核心技术：
 
-- Kotlin 2.3.x，Java 21。
-- Android Gradle Plugin 9.2.x。
+- Kotlin 2.4.x，Java 21；Android Gradle Plugin 9.3.x；KSP。
 - Jetpack Compose + Material 3。
-- Navigation Compose typed routes。
-- ViewModel + StateFlow + SharedFlow。
-- Retrofit 3 + OkHttp + kotlinx.serialization converter。
-- Jsoup 解析 HTML DOM。
-- Room + KSP。
-- WorkManager 后台下载和更新任务。
-- Coil 3 Compose 图片加载。
-- Media3 ExoPlayer、MPV Android 播放链路。
+- Navigation 3（`NavDisplay` + `Nav3Navigator`），路由为 `@Serializable` 数据类。
+- Hilt 构造注入（ViewModel / Worker / Application）。
+- ViewModel：`StateFlow` 承载页面状态，`SharedFlow<UiEffect>` 承载一次性效果。
+- 偏好存储：Serialization DataStore（类型化 `AppSettings` / `SessionState`）。
+- Retrofit 3 + OkHttp 5 + kotlinx.serialization converter；Jsoup 解析 HTML。
+- Room + KSP；WorkManager 后台下载与更新（按需初始化）。
+- Coil 3 Compose 图片加载；Media3 ExoPlayer、MPV Android 播放链路。
 - Firebase Analytics、Crashlytics、Performance、Remote Config、Realtime Database。
 
-当前主业务页面与播放器均为 Compose 实现，不再保留 JZVD 或其它播放器相关 View/XML 组件。
+所有页面与播放器均为 Compose 实现，不保留任何 View/XML 播放器组件。
 
 ## 2. 模块结构
 
 Gradle 模块：
 
 - `:app`：主应用模块，包含 UI、业务状态、网络解析、本地数据库、播放器、下载、更新和资源。
-- `buildSrc`：构建辅助逻辑，维护版本号、构建来源、提交 SHA 等 Gradle 侧配置。
+- `buildSrc`：构建辅助逻辑，维护版本号、构建来源、提交 SHA 等 Gradle 侧配置（`buildSrc/src/main/java/Config.kt`）。
 
 主应用关键目录：
 
 ```text
 app/src/main/java/com/yenaly/han1meviewer/
+├── HanimeApplication.kt   @HiltAndroidApp；WorkManager Configuration.Provider
+├── HInitializer.kt        androidx.startup：预加载 DataStore 快照
+├── Preferences.kt         设置只读门面（getter 读同步快照）
+├── di/AppModule.kt        提供 AppSettingsStore / SessionStore / @ApplicationScope 协程域
 ├── logic/                 数据、网络、解析、数据库、状态
 │   ├── network/           Retrofit Service、OkHttp、DNS、Cookie、更新服务
 │   ├── model/             业务模型和解析后的页面模型
 │   ├── dao/               Room DAO 和 Database
 │   ├── entity/            Room 实体和本地实体
-│   ├── state/             PageState、PagedList、DownloadState
+│   ├── state/             PageState、PagedList、PageStateCache、DownloadState
+│   ├── prefs/             AppDataStore、AppSettings、SessionState、旧 SP 迁移
+│   ├── session/           AppSession（进程级运行时状态，@Singleton）
 │   ├── NetworkRepo.kt     网络仓库入口
-│   ├── DatabaseRepo.kt    本地仓库入口
+│   ├── DatabaseRepo.kt    本地仓库入口（含 CheckInRecord / WatchHistory / HanimeDownload 等子对象）
+│   ├── AnnouncementRepo.kt 公告读取（Firebase Realtime Database）
+│   ├── BackupManager.kt   备份导出 / 导入（v2，含登录态）
 │   └── Parser.kt          HTML/JSON 解析入口
 ├── ui/
 │   ├── activity/          MainActivity、登录、Cloudflare、手动 Cookie 页面
 │   ├── navigation/        主导航、设置导航、路由和安全跳转
 │   ├── screen/            Compose 页面
-│   ├── component/         Compose 组件
-│   ├── viewmodel/         页面 ViewModel
+│   ├── component/         Compose 组件、对话框原语、GlobalToasts、ActionPrompts、UiEffectHost
+│   ├── viewmodel/         页面 ViewModel、UiEffect、PagedListLoader
 │   ├── player/            Compose 播放器（内核抽象、控制器、Surface、控件）
 │   └── theme/             Compose 主题、颜色、尺寸
-├── util/                  文件、网络、权限、主题、Cookie、Toast 等工具
+├── util/                  文件、网络、权限、主题、Cookie、埋点等工具
 ├── worker/                下载 Worker、更新 Worker、下载管理器
-└── HanimeApplication.kt   应用入口
+└── HCacheManager.kt       视频信息离线缓存
 ```
 
 ## 3. 分层职责
 
+```text
+Composable ──collectAsState──▶ StateFlow<UiState>     ◀── ViewModel ──▶ Repo（NetworkRepo / DatabaseRepo / AnnouncementRepo）
+Composable ◀──collect───────── SharedFlow<UiEffect>   ◀──   ▲
+Composable ──回调 / VM 方法─────────────────────────────────┘   │ 构造注入（Hilt）
+                                                                  SettingsStore / SessionStore / AppSession
+```
+
 ### UI 层
 
-UI 层主要由 Compose 页面和组件组成。
+UI 层由 Compose 页面、`*Route.kt` 和组件组成。
 
-关键职责：
-
-- 只消费 ViewModel 暴露的状态。
-- 通过回调触发导航和业务动作。
-- 不直接访问 Retrofit Service 或 Room DAO。
+- `*Route.kt` 只做四件事：取 ViewModel（`hiltViewModel()`）、收集状态、把回调接到 VM 方法、导航。IO 协程、业务编排不写在 Route 里（下载删除 / 导入在 `DownloadViewModel`，备份与清缓存在 `HomeSettingsViewModel`）。
+- 页面只消费 ViewModel 暴露的状态；写操作通过 VM 方法发起，结果经 `UiEffectHost` 回来，页面不自己发请求。
+- 页面一次性消费 VM 效果统一用 `UiEffectHost(effects = viewModel.effects)`，需要页面专属处理时传 `onEffect` lambda。
+- 对话框可见性用每页一个 sealed 状态，不用布尔开关（见 §18）。
+- 不直接访问 Retrofit Service 或 Room DAO；数据经 `NetworkRepo` / `DatabaseRepo`。
 - `LazyColumn`、`LazyRow`、`LazyVerticalGrid` 使用稳定 key 时，数据源必须提前保证唯一。
 
 典型文件：
 
-- `ui/screen/home/HomePageScreen.kt`
+- `ui/screen/home/homepage/HomePageScreen.kt`
 - `ui/screen/search/SearchScreen.kt`
 - `ui/screen/video/VideoIntroductionScreen.kt`
 - `ui/screen/video/VideoRouteHostScreen.kt`
-- `ui/screen/home/download/DownloadScreen.kt`
+- `ui/screen/home/DownloadScreen.kt`
 - `ui/screen/home/myplaylist/MyPlayListScreen.kt`
 - `ui/component/VideoCardItem.kt`
 - `ui/component/lazy/AnimatedLazy.kt`
+- `ui/navigation/main/SearchRoute.kt`
+- `ui/navigation/main/DownloadRoute.kt`
 
 ### ViewModel 层
 
-ViewModel 是页面状态和业务动作的入口。
+ViewModel 是页面状态和业务动作的入口，全部位于 `ui/viewmodel/`，`@HiltViewModel` + `@Inject constructor`。
 
 约定：
 
-- 持久页面状态使用 `MutableStateFlow`。
-- 一次性事件使用 `MutableSharedFlow` 或 UI 回调。
-- 不让 Compose 页面直接处理分页合并、去重、登录态判断等业务细节。
-- 网络列表分页追加时应按稳定业务键去重，例如 `videoCode`、`listCode`、`id`。
-- 登录用户相关页面要先检查 `Preferences.isAlreadyLogin` 和 `Preferences.savedUserId`。
+- 持久页面状态使用 `StateFlow`（内部 `MutableStateFlow` 对外 `asStateFlow()`）。
+- 一次性效果使用 `SharedFlow<UiEffect>`；VM 不直接调用 `GlobalToasts.show` / `ActionPrompts.show`（§17）。
+- 分页列表统一用 `PagedListLoader`（§6），不手写「刷新 / 加载更多 / 翻页」状态机。
+- 写操作按模板：`submitting: StateFlow<Submitting>` + 结果经 effects 或结果流交给发起页面（参考 `UserAccountViewModel`）。
+- 需要 Context 时注入 `@ApplicationContext context: Context`；需要进程级状态时注入 `AppSession`（如 `appSession.csrfToken.value`）。
+- 需要 Context 的 Route 层 IO（如 `DownloadRoute` 删除 SAF 目录）下沉到 VM，由 VM 持有 `@ApplicationContext`。
+- 网络列表分页追加时应按稳定业务键去重，例如 `videoCode`、`listCode`、`id`（`PagedListLoader.ofItems` 的 `key` 参数已内置）。
+- 登录用户相关页面先检查 `Preferences.isAlreadyLogin` 和 `Preferences.savedUserId`。
+- 先赋值再调用式的可变字段（如 `viewModel.code = xxx` 后再调方法）改为方法参数；页面级可观察状态放 `StateFlow`，派生值用 `get()` 从状态计算（如 `CommentViewModel.currentUserId`）。
+- 缓存按 key 存 `PageStateCache`（LRU），不用裸 `LinkedHashMap`。
 
 依赖注入（Hilt）：
 
-- ViewModel 一律 `@HiltViewModel` + `@Inject constructor`，依赖走构造注入（`AppSession`、`@ApplicationContext Context`、`SavedStateHandle`）；页面用 `hiltViewModel()` 获取，共享给另一页面时传 `viewModelStoreOwner = activity`。
-- 进程级状态在 `logic/session/AppSession`（`@Singleton`），页面经 `MainActivity.appSession` 访问；`AppSettingsStore` / `SessionState` 由 `di/AppModule` 提供。
-- 不要把 `@HiltViewModel` 注入到别的类里；子 ViewModel 直接由页面各自获取。
+- ViewModel 一律 `@HiltViewModel` + `@Inject constructor`，依赖走构造注入；页面用 `hiltViewModel()` 获取，跨页面共享时传 `viewModelStoreOwner = activity`（如预览页与评论页共用 `CommentViewModel`）。
+- 进程级状态在 `logic/session/AppSession`（`@Singleton`），页面经 `MainActivity.appSession` 访问；`AppSettingsStore` / `SessionStore` 由 `di/AppModule` 提供。
+- 不要把 `@HiltViewModel` 注入到别的类里；子 ViewModel 直接由页面各自获取（`FavSubViewModel` / `WatchLaterSubViewModel`）。
 - Gradle：KSP 与 Hilt 插件必须在根项目同一作用域声明；`hilt.enableAggregatingTask=false`、`ksp.incremental=false` 是 Windows 跨盘符下的必要设置。
-- WorkManager 已改为按需初始化（Manifest 移除默认初始化器），`@HiltWorker` 需配合 `HanimeApplication` 的 `Configuration.Provider`；Application 注入期间不要触碰 `WorkManager.getInstance`。
+- WorkManager 为按需初始化（Manifest 移除默认初始化器），`@HiltWorker` 配合 `HanimeApplication` 的 `Configuration.Provider`；Application 注入期间不要触碰 `WorkManager.getInstance`（`AppSession.init` 已延后到下一条主线程消息）。
 
 典型文件：
 
@@ -106,14 +128,17 @@ ViewModel 是页面状态和业务动作的入口。
 - `ui/viewmodel/VideoViewModel.kt`
 - `ui/viewmodel/CommentViewModel.kt`
 - `ui/viewmodel/DownloadViewModel.kt`
+- `ui/viewmodel/HomeSettingsViewModel.kt`
 - `ui/viewmodel/MyPlayListViewModel.kt`
 - `ui/viewmodel/OnlineWatchHistoryViewModel.kt`
 - `ui/viewmodel/CreatorCenterViewModel.kt`
 - `ui/viewmodel/UserAccountViewModel.kt`
+- `ui/viewmodel/UiEffect.kt`
+- `ui/viewmodel/PagedListLoader.kt`
 
 ### 数据层
 
-数据层由 `NetworkRepo`、`DatabaseRepo`、`Parser`、Retrofit Service 和 Room DAO 组成。
+数据层由 `NetworkRepo`、`DatabaseRepo`、`AnnouncementRepo`、`Parser`、Retrofit Service 和 Room DAO 组成。
 
 网络数据流：
 
@@ -124,13 +149,14 @@ ViewModel -> NetworkRepo -> HanimeNetwork Service -> Parser -> PageState -> View
 本地数据流：
 
 ```text
-ViewModel/Worker -> DatabaseRepo -> Room DAO -> Flow / suspend result -> ViewModel/UI
+ViewModel / Worker / Widget -> DatabaseRepo -> Room DAO -> Flow / suspend result
 ```
 
 关键文件：
 
 - `logic/NetworkRepo.kt`
 - `logic/DatabaseRepo.kt`
+- `logic/AnnouncementRepo.kt`
 - `logic/Parser.kt`
 - `logic/network/HanimeNetwork.kt`
 - `logic/network/ServiceCreator.kt`
@@ -140,8 +166,9 @@ ViewModel/Worker -> DatabaseRepo -> Room DAO -> Flow / suspend result -> ViewMod
 - `logic/dao/HistoryDatabase.kt`
 - `logic/dao/DownloadDatabase.kt`
 - `logic/dao/MiscellanyDatabase.kt`
+- `logic/dao/CheckInRecordDatabase.kt`
 
-## 4. 状态模型
+## 4. 状态模型与状态载体白名单
 
 页面状态统一为 `PageState<T>`（`logic/state/PageState.kt`），分页列表的载荷为 `PagedList<T>`（`logic/state/PagedList.kt`）：
 
@@ -151,11 +178,25 @@ ViewModel/Worker -> DatabaseRepo -> Room DAO -> Flow / suspend result -> ViewMod
 - `Empty`：加载成功但没有内容。
 - `Error`：加载失败；`cachedInfo` 非空表示仍可展示旧数据。
 
-UI 统一经 `ui/component/PageContent` 消费，分页页脚用 `LoadMoreFooter`。UI 层不要根据异常类型硬编码网络逻辑，异常映射应尽量在 `NetworkRepo` 或 Parser 侧完成。
+UI 统一经 `ui/component/PageContent` 消费，分页页脚用 `ui/component/LoadMoreFooter`。UI 层不要根据异常类型硬编码网络逻辑，异常映射应在 `NetworkRepo` 或 Parser 侧完成。
+
+允许的状态载体（白名单）：
+
+| 载体 | 用途 | 禁止用于 |
+|---|---|---|
+| `StateFlow<UiState>` / `StateFlow<PageState<PagedList<T>>>` | 页面可观察状态 | — |
+| `SharedFlow<UiEffect>`（VM 内 `MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)`） | 一次性 UI 效果：Toast 文案、带操作提示、页面重建、滚动复位 | 承载网络请求结果供页面渲染 |
+| 结果流 `SharedFlow<PageState<R>>`（`UserAccountViewModel` / `CommentViewModel` 模板） | 写操作结果交给发起页面消费 | 跨页面传递 |
+| `suspend fun` 返回值 | 写操作 / 查询结果直接交给调用方（如 `VideoViewModel.findDownloadedHanime`） | 跨页面 |
+| `remember` / `rememberSaveable` | 纯 UI 临时状态：输入框、折叠、滚动、对话框 sealed 状态 | 业务数据、登录态、偏好副本、`var showXxx by remember` 布尔开关 |
+| `SavedStateHandle` | 进程重建后需要保留的页面参数（如 `SearchViewModel.hideWatched`） | 持久化 |
+| `AppSettingsStore` / `SessionStore` | 设置与登录态的唯一持久化入口 | 直接 `DataStore` 文件读写 |
+| `AppSession` | 进程级运行时状态：`csrfToken: StateFlow<String?>`、`versionFlow`、`runningWorkInfoCountFlow` | 页面 UI 状态 |
+| `PageStateCache<K, V>`（`logic/state/PageStateCache.kt`） | 按 key 的页结果缓存，LRU 上限 32 | 跨进程 |
 
 ## 5. 导航架构
 
-主导航基于 Navigation Compose typed routes。
+主导航基于 Navigation 3：`ui/navigation/main/MainNavHost.kt` 用 `NavDisplay` 承载 `MainRoutes.kt` 中的 typed routes；`ui/navigation/Nav3Navigator.kt` 定义 `Navigator`（`navigate` / `navigateSafely` / `goBack`）与 `NavigationState`，`navigateTopLevelDestination` 是 `MainNavigationActions.kt` 上的扩展。
 
 关键文件：
 
@@ -184,10 +225,11 @@ data class VideoRoute(
 
 导航约定：
 
-- 普通跳转使用 `navController.navigateSafely(...)`，避免快速点击重复入栈。
+- 普通跳转使用 `navigator.navigateSafely(...)`，避免快速点击重复入栈。
 - 页面间只传递路由必要参数，不传大对象。
 - 复杂搜索参数通过 JSON 字符串承载，进入 `SearchRouteScreen` 后再灌入 `SearchViewModel`。
 - 视频本地文件播放使用 `VideoRoute(videoCode = "-1", localUri = uri)` 这一路径。
+- 每个 `*Route.kt` 自取 ViewModel；需要跨路由共享的 VM 用 `hiltViewModel(viewModelStoreOwner = activity)`。
 
 ## 6. 搜索和分页列表
 
@@ -200,17 +242,43 @@ data class VideoRoute(
 
 `SearchScreen` 支持：
 
-- `initialQuery` 自动填充。
-- 初始关键词自动搜索。
-- 高级搜索条件自动搜索。
-- 搜索历史建议。
-- 下拉刷新和加载更多。
+- `initialQuery` 自动填充、初始关键词自动搜索、高级搜索条件自动搜索。
+- 高级搜索面板触发的新搜索由 `SearchViewModel.triggerNewSearch()` 直接发起请求，页面只响应 `SearchEffect.NewSearchStarted` 同步输入框并回到顶部。
+- 搜索历史建议、下拉刷新和加载更多；`hideWatched` 保存在 `SavedStateHandle` 并以 `StateFlow` 暴露。
+
+### 分页列表：`PagedListLoader`
+
+`ui/viewmodel/PagedListLoader.kt` 是全项目唯一的分页状态机。列表型载荷用工厂 `PagedListLoader.ofItems(...)`：
+
+```kotlin
+private val loader = PagedListLoader.ofItems(
+    scope = viewModelScope,
+    key = HanimeInfo::videoCode,                         // 翻页边界重叠时按此去重
+    fetch = { page -> NetworkRepo.getMyListItems(userId, listType, page) },
+    items = { it.hanimeInfo },
+    wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
+    totalPages = { it.maxPage },
+    onPageLoaded = { _, info -> onPageLoaded(info) },     // 例如记录 csrfToken
+    onUserRefreshFinished = { _effects.emitRefreshResult(it) }, // 用户主动刷新的 Toast 反馈
+)
+val itemsState: StateFlow<PageState<PagedList<...>>> get() = loader.state
+```
+
+行为约定：
+
+- `refresh(keepCache = true)`：已有数据时保留内容并置 `isRefreshing`，有请求在飞则忽略；`keepCache = false` 丢弃现有内容重来（换了查询条件或目标），即使有请求在飞也直接打断。
+- `loadMore()`：按 `PagedList.page + 1` 追加，`canLoadMore` 为 false 时忽略。
+- `goToPage(page, keepVisible)`：分页模式翻页，`keepVisible = true` 时旧页保持可见直到新页到达。
+- `clear()`：清空状态（登出 / 切换账号）。
+- 刷新 / 翻页 / 追加的合并、去重、`hasMore`、`totalPages` 只在 loader 内实现，VM 不手写。
+- 「用户主动刷新」的反馈通过 `onUserRefreshFinished(Boolean)` 回调交给 VM 发 `UiEffect`，loader 不弹 Toast。
+- 非列表型载荷（如评论回复）直接用构造函数并提供自定义 `merge`。
 
 分页列表去重规则：
 
 - 视频列表按 `HanimeInfo.videoCode` 去重。
 - 播放列表按 `Playlists.Playlist.listCode` 去重。
-- 上传中/已上传列表按各自 `videoCode` 去重。
+- 上传中 / 已上传列表按各自 `videoCode` 去重。
 - 评论列表使用评论模型提供的 `stableKey`。
 
 原因：Compose `Lazy*` 使用 `key = { ... }` 时，数据源中出现重复 key 会直接抛出：
@@ -219,11 +287,9 @@ data class VideoRoute(
 java.lang.IllegalArgumentException: Key "xxxx" was already used.
 ```
 
-因此分页合并应优先在 ViewModel 层处理：
+### 页结果缓存
 
-```kotlin
-(previous + incoming).distinctBy(HanimeInfo::videoCode)
-```
+按 key 缓存页结果用 `PageStateCache<K, V>`（`logic/state/PageStateCache.kt`，LRU 32），如 `GetchuPreviewViewModel` 的预览 / 详情缓存与 `PreviewViewModel` 的月预览缓存。派生流按 key 复用，不要在组合中每次新建 `stateIn`。
 
 ## 7. 视频页架构
 
@@ -246,8 +312,10 @@ java.lang.IllegalArgumentException: Key "xxxx" was already used.
 
 - `hanimeVideoStateFlow`：视频加载状态。
 - `hanimeVideoFlow`：当前视频数据。
-- `videoHostUiStateFlow`：Tab、AppBar、PIP、播放器高度、评论角标等 UI 状态。
-- `videoIntroUiStateMap`：按 `videoCode` 缓存详情页滚动位置、系列横向列表位置和已恢复数据。
+- `videoHostUiStateFlow`（`VideoViewModel.VideoHostUiState`）：Tab、AppBar、PIP、播放器高度、评论角标、是否内嵌相关影片等 UI 状态。
+- `videoIntroUiStateMap`：按 `videoCode` 记录系列列表与简介列表的滚动位置。
+- `effects`：写操作结果（清单 / 关键帧 / 快速打卡）以 `UiEffect.Toast` 发出，由 `VideoRouteHostScreen` 的 `UiEffectHost` 展示；`CommentViewModel.effects` 同样在宿主收集。
+- 宿主对话框统一为 `HostDialog` sealed 状态（添加 / 编辑 / 删除关键帧、下载权限设置）。
 
 视频详情加载：
 
@@ -266,6 +334,12 @@ VideoRoute(videoCode = "-1", localUri) -> VideoViewModel.buildLocalPlayInfo -> H
 - `VideoIntroductionScreen` 的 `ArtistSection` 触发 `onOpenArtist`。
 - `VideoRouteActions.openArtistSearch` 构造 `SearchRoute`。
 - 搜索页通过 `route.query` 自动填充作者名并发起搜索。
+
+评论：
+
+- 评论目标 `videoCode` 由页面传入 `CommentViewModel` 方法，VM 不保存「当前 code」字段。
+- 主评论列表的举报结果流为 `merge(页面本地流, viewModel.reportMessage)`；点赞结果经 `commentLikeStateFlow` 回到页面后再发 `UiEffect`。
+- 新番预告与评论页通过 `PreviewCommentPrefetcher` 共享一个 Activity 作用域的 `CommentViewModel`，预取器默认走 `getCommentIfNeeded`，只有用户主动重试才强制刷新。
 
 ## 8. 播放器架构
 
@@ -327,7 +401,7 @@ ui/screen/video/
 
 - **双流状态**：`uiState: StateFlow<PlayerUiState>`（低频：状态机、清晰度列表、倍速、循环、视频尺寸等）与 `progress: StateFlow<PlayerProgress>`（约 100ms 高频：position/duration/buffered）分离，避免高频进度引发整树重组。
 - **进度 ticker**：播放中以 100ms 周期轮询内核位置，保证关键帧倒计时 0.1s 精度；缓冲/暂停即停。
-- 收编音频焦点（`AUDIOFOCUS_GAIN_TRANSIENT`，丢失暂停、恢复续播）、非 WiFi 流量确认（事件流交页面弹框）、观看历史进度恢复（>5s 且允许恢复时自动 seek 并提示「从头开始」）、长按倍速（临时 ×N，抬起恢复）。
+- 收编音频焦点（`AUDIOFOCUS_GAIN_TRANSIENT`，丢失暂停、恢复续播）、非 WiFi 流量确认（`RequestWifiConfirmation` 事件交页面，由 `HanimeVideoPlayer` 内的 `ConfirmDialog` 状态驱动）、观看历史进度恢复（>5s 且允许恢复时自动 seek 并提示「从头开始」）、长按倍速（临时 ×N，抬起恢复）。
 - 换清晰度 = 释放重建内核 + `startPositionMs` 保持进度；旧值 `MediaPlayer` 内核回落 ExoPlayer。
 
 ### 8.4 视频 Surface（surface/PlayerSurface.kt）
@@ -408,7 +482,7 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 
 关键文件：
 
-- `ui/screen/home/download/DownloadScreen.kt`
+- `ui/screen/home/DownloadScreen.kt`
 - `ui/screen/home/download/DownloadingScreen.kt`
 - `ui/screen/home/download/DownloadedScreen.kt`
 - `ui/viewmodel/DownloadViewModel.kt`
@@ -422,21 +496,23 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 下载数据流：
 
 ```text
-DownloadScreen -> DownloadViewModel -> HanimeDownloadManager -> WorkManager -> HanimeDownloadWorker -> DownloadDatabase -> Flow -> UI
+DownloadScreen -> DownloadViewModel -> HanimeDownloadManager -> WorkManager -> HanimeDownloadWorker(@HiltWorker) -> DownloadDatabase -> Flow -> UI
 ```
 
 设计要点：
 
-- 长任务交给 WorkManager，避免 Activity 生命周期影响下载。
+- 长任务交给 WorkManager，避免 Activity 生命周期影响下载；Worker 为 `@HiltWorker`，由 `HanimeApplication` 的 `HiltWorkerFactory` 创建。
 - 下载进度落库，UI 通过数据库 Flow 获得刷新。
 - 前台服务通知由 Worker 维护。
 - 下载目录通过 SAF 相关工具处理，避免直接依赖旧外部存储权限。
 - 下载完成后可走本地播放路径进入视频页。
+- 删除下载项（含 SAF / 私有目录的媒体文件）与「扫描下载目录并导入」的编排在 `DownloadViewModel`（`deleteDownload` / `importDownloaded` + `ImportState`），`DownloadRoute` 只消费状态并弹出进度 / 结果对话框。
+- 下载分组增删改的 Toast 由 VM 在落库后发 `UiEffect`，页面不做乐观提示。
 
 性能注意：
 
 - 下载进度不应过于频繁落库，否则多个任务同时下载时会造成数据库和 UI 刷新压力。
-- 更新间隔应在“进度实时性”和“数据库写入频率”之间折中。
+- 更新间隔应在「进度实时性」和「数据库写入频率」之间折中。
 
 ## 10. 本地数据库
 
@@ -451,7 +527,7 @@ Room 主要用于：
 
 关键入口：
 
-- `logic/DatabaseRepo.kt`
+- `logic/DatabaseRepo.kt`（子对象：`HKeyframe`、`SearchHistory`、`HanimeAdvancedSearchRepo`、`WatchHistory`、`CheckInRecord`、`HanimeDownload`）
 - `logic/dao/HistoryDatabase.kt`
 - `logic/dao/DownloadDatabase.kt`
 - `logic/dao/MiscellanyDatabase.kt`
@@ -459,7 +535,7 @@ Room 主要用于：
 
 约定：
 
-- UI 不直接访问 DAO。
+- UI 与 ViewModel 都不直接访问 DAO，统一经 `DatabaseRepo` 的子对象（签到库为 `DatabaseRepo.CheckInRecord`，Widget 亦然）；需要批量写入的导入流程通过 `DatabaseRepo.HanimeDownload.dao` 取 DAO。
 - 跨页面复用的数据库操作集中到 `DatabaseRepo`。
 - 高频写入要评估 Flow 回调频率和 UI 刷新成本。
 
@@ -469,7 +545,7 @@ Room 主要用于：
 
 - `NetworkRepo`：业务方法入口，统一包装状态。
 - `HanimeNetwork`：Retrofit Service 聚合。
-- `ServiceCreator`：OkHttp/Retrofit 创建。
+- `ServiceCreator`：OkHttp/Retrofit 创建（仍读取 `Preferences` 同步快照，`HANIME_BASE_URL` 等顶层常量为启动时快照，切换域名后依赖重启生效）。
 - `Parser`：HTML/JSON 转领域模型。
 
 拦截器和辅助：
@@ -481,7 +557,7 @@ Room 主要用于：
 - `HCookieJar`
 - `HDns`
 - `GitHubDns`
-- `HProxySelector`
+- `HProxySelector`（`@Inject constructor(AppSettingsStore)`，随设置变化重建网络栈时调用 `HProxySelector.rebuildNetwork()`）
 
 异常类型：
 
@@ -498,6 +574,7 @@ Room 主要用于：
 - `NetworkRepo` 应保留 `CancellationException` 语义，不吞掉协程取消。
 - 登录态过期、Cloudflare、IP blocked 等应映射成可被 UI 理解的异常或状态。
 - 解析列表时优先保证 `videoCode`、`listCode` 等业务键非空和稳定。
+- 写操作的埋点用 `HAnalytics.logResult(eventName, state, params...)`：成功记 `success`，失败记 `failure` 并附带原因，不要手写两份 `logEvent`。
 
 ### 更新链路（GitHub）
 
@@ -509,8 +586,9 @@ Room 主要用于：
 - `logic/network/HUpdater.kt`：版本检查与安装包下载。
 - `logic/network/GitHubErrorMapper.kt`：HTTP 响应 → `HUpdaterException` 的分类映射。
 - `logic/exception/HUpdaterException.kt`：分类异常 + 对应的可展示文案。
-- `worker/HUpdateWorker.kt`：下载通知与失败提示。
+- `worker/HUpdateWorker.kt`：下载通知与失败提示（`@HiltWorker`）。
 - `util/Versions.kt`：版本比较与安装包落盘位置。
+- `logic/session/AppSession.kt`：`versionFlow`、`showUpdateDialogIfAvailable()`，页面经 `MainActivity.appSession` 读取。
 
 约定：
 
@@ -542,10 +620,10 @@ Room 主要用于：
 
 关键点：
 
-- 登录态和 Cookie 由 `Preferences`、`HCookieJar` 和相关工具共同维护。
+- 登录态（cookie / userId）保存在 `SessionState`（`logic/prefs/SessionState.kt`），经 `AppDataStore.session` 读写；登出调用 `AppDataStore.logout()` 整体清空。同步读取走 `Preferences.isAlreadyLogin` / `Preferences.savedUserId`。
 - 手动 Cookie 输入用于绕过无法自动登录或 WebView 登录失败的情况。
 - Cloudflare 页面和拦截器用于处理访问保护导致的请求失败。
-- 账号信息修改、密码修改、头像上传都通过 `HanimeMyListService` 和 `NetworkRepo` 包装。
+- 账号信息修改、密码修改、头像上传都通过 `HanimeMyListService` 和 `NetworkRepo` 包装，结果经 `UserAccountViewModel` 的 `actionFlow` 模板交给页面。
 
 ## 13. 公告系统与管理端
 
@@ -553,20 +631,22 @@ Room 主要用于：
 
 关键文件：
 
-- `ui/screen/home/homepage/HomePageViewModel.kt`
-- `ui/component/AnnouncementDialog.kt`
-- `ui/screen/home/HomePageScreen.kt`
+- `logic/AnnouncementRepo.kt`
 - `logic/model/Announcement.kt`
+- `ui/viewmodel/HomePageViewModel.kt`
+- `ui/screen/home/homepage/HomePageScreen.kt`
+- `ui/screen/home/homepage/component/AnnouncementCard.kt`
+- `ui/screen/home/homepage/component/AnnouncementDialog.kt`
 - `docs/HanimeAnnouncementManagerWebUI/HanimeAnnouncementManager.html`
 - `docs/HanimeAnnouncementManagerWebUI/PermitAdmin.py`
 
 应用侧链路：
 
-- `HomePageViewModel.fetchAnnouncementsFromFirebase()` 从 Firebase Realtime Database 的 `announcements` 节点读取公告。
-- 只有 `isActive = true` 的公告会参与展示。
-- 首页通过公告卡片展示公告列表。
-- 点击公告后进入 `AnnouncementDialog`，可查看标题、正文、时间、图片和按钮文案。
-- 用户关闭公告后，会记录 `last_dismiss_time`，24 小时内不会再次自动弹出。
+- `AnnouncementRepo.fetchActiveAnnouncements()` 从 Firebase Realtime Database 的 `announcements` 节点读取公告；用户关闭公告后 24 小时内（`AppSettings.misc.announcementDismissTime`）直接返回空列表，读取失败也容错返回空列表。
+- 只有 `isActive = true` 的公告会参与展示，按 `priority` 排序。
+- `HomePageViewModel.fetchAnnouncementsFromFirebase()` 只是带超时地调用上面的仓库，不再直接持有 `FirebaseDatabase`。
+- 首页通过公告卡片展示公告列表；点击公告后进入 `AnnouncementDialog`，可查看标题、正文、时间、图片和按钮文案。
+- 用户关闭公告后，`HomePageViewModel.dismissAnnouncements()` 写入 `announcementDismissTime` 并清空当前公告。
 
 管理端链路：
 
@@ -601,7 +681,7 @@ Room 主要用于：
 - 停用公告时只更新 `isActive`，删除则直接移除节点。
 - 后续如果新增公告字段，需要同步更新 `Announcement` 模型、管理端表单和展示弹窗。
 
-## 14. 设置体系
+## 14. 设置体系与偏好存储
 
 设置页采用 Compose + typed routes。
 
@@ -610,6 +690,11 @@ Room 主要用于：
 - `ui/navigation/settings/SettingsRoutes.kt`
 - `ui/navigation/settings/SettingsNavHost.kt`
 - `ui/navigation/settings/HomeSettingsRoute.kt`
+- `ui/navigation/settings/NetworkSettingsRoute.kt`
+- `ui/navigation/settings/DownloadSettingsRoute.kt`
+- `ui/navigation/settings/HKeyframesSettingsRoute.kt`
+- `ui/viewmodel/HomeSettingsViewModel.kt`
+- `ui/viewmodel/SettingsViewModel.kt`
 - `ui/screen/settings/HomeSettingsScreen.kt`
 - `ui/screen/settings/PlayerSettingsScreen.kt`
 - `ui/screen/settings/MpvPlayerSettingsScreen.kt`
@@ -621,8 +706,9 @@ Room 主要用于：
 
 - `logic/prefs/AppSettings.kt`：类型化设置模型，按设置页分组；新增字段必须给默认值，改名用 `@SerialName` 保留旧名。
 - `logic/prefs/SessionState.kt`：登录态（cookie / userId），登出时整体清空。
-- `logic/prefs/AppDataStore.kt`：DataStore 实例与 store。`update` 挂起直到写入完成；`set` 同步更新内存快照、异步落盘（同 SharedPreferences.apply）。首个快照由 `HInitializer`（androidx.startup，早于 Application.onCreate）在 IO 协程预加载，`BaseActivity.attachBaseContext` 调 `ensureLoaded()` 保证组合前已写入内存（预加载完成时立即返回），供 `AppLocale.wrap()` 与网络拦截器同步读取。
-- `logic/prefs/LegacySettingsMigration.kt`：旧 SharedPreferences 键名与一次性迁移；旧版备份文件的键值表导入复用同一张映射。
+- `logic/prefs/AppDataStore.kt`：DataStore 实例与 store（`AppSettingsStore` / `SessionStore` 都继承 `DataStoreHolder<T>`）。`update{}` 挂起直到写入完成（读己之写）；`set{}` 同步更新内存快照、异步落盘（同 SharedPreferences.apply）；`snapshot` 在首个快照写入内存前会等待。首个快照由 `HInitializer`（androidx.startup，早于 Application.onCreate）在 IO 协程预加载，`BaseActivity.attachBaseContext` 调 `ensureLoaded()` 保证组合前已写入内存，供 `AppLocale.wrap()` 与网络拦截器同步读取。非主进程（如崩溃查看器 `:crashx_error`）`init` 只创建临时文件占位的 store，保证 Hilt 注入能完成。
+- `logic/prefs/LegacySettingsMigration.kt`：旧 SharedPreferences 键名与一次性迁移（`LegacySettingsMigration` / `LegacySessionMigration`，仅在 json 不存在时执行，两个 store 首读成功后统一删除旧文件）；旧版备份文件的键值表导入复用同一张映射。
+- `logic/BackupManager.kt`：备份 v2 导出 `AppSettings` + `SessionState`（含登录态），导入兼容 v1 键值表格式；导入成功后页面经 `HomeSettingsViewModel.Effect.BackupImported` 调用 `activity.recreate()`。
 - `Preferences.kt`：只读门面，所有 getter 读同步快照。
 
 约定：
@@ -630,6 +716,7 @@ Room 主要用于：
 - 读设置走 `Preferences.xxx`（同步快照）或 `AppDataStore.settings.state`（可观察）；写设置一律 `AppDataStore.settings.update / set`，不要给 `Preferences` 加可写属性。
 - 业务代码禁止 `runBlocking`；字符串键只允许出现在 `LegacySettingsMigration.kt`。
 - UI 设置页只负责展示和修改偏好，不直接散落业务逻辑；与播放器、网络、下载有关的设置要同步检查对应模块读取点。
+- 新增设置项的步骤：`AppSettings` 加字段（带默认值）→ 需要时在 `Preferences` 加只读 getter → 设置页开关写 `AppDataStore.settings.set { it.copy(...) }` → 业务读取点改读新字段。备份自动包含新字段，无需改 `BackupManager`。
 
 ## 15. 共享关键 H 帧
 
@@ -644,6 +731,8 @@ Room 主要用于：
 - `logic/DatabaseRepo.kt`
 - `ui/screen/settings/HKeyframesScreen.kt`
 - `ui/screen/settings/SharedHKeyframesScreen.kt`
+- `ui/navigation/settings/HKeyframesSettingsRoute.kt`
+- `ui/viewmodel/SettingsViewModel.kt`
 
 读取思路：
 
@@ -664,9 +753,11 @@ entities
 
 这种结构避免了在 assets 里维护复杂目录索引，也便于贡献者直接提交单个 JSON 文件。
 
+关键帧的增删改由 `SettingsViewModel` 调 `DatabaseRepo.HKeyframe`，落库后以 `UiEffect.Toast` 反馈，页面不提前提示。
+
 ## 16. Compose 列表封装
 
-项目提供了 `AnimatedLazy.kt` 封装：
+项目提供了 `ui/component/lazy/AnimatedLazy.kt` 封装：
 
 - `LazyColumn`
 - `LazyRow`
@@ -677,16 +768,107 @@ entities
 目的：
 
 - 尽量兼容原生 Lazy API 的常用调用方式。
-- 为列表 item 提供轻量入场动画。
+- 为列表 item 提供轻量入场动画（淡入 + 轻微缩放，前几项错开）。
 - 在全项目保持较一致的列表观感。
 
 注意：
 
+- 全项目列表统一使用这套封装；不要在同一页面混用 Foundation 版 `LazyColumn` 与 `Modifier.animateItem()`。曾评估用 `animateItem` 替换：它只有淡入、没有缩放，且会额外引入删除 / 位移过渡，观感不如现版本，已决定保留此实现。
 - 它不会替代 Compose 对 key 唯一性的要求。
 - 使用 `items(list, key = { ... })` 时，调用方仍必须保证 key 唯一。
 - 网络分页列表优先在 ViewModel 层去重，不建议在 UI 层临时过滤后再展示，除非数据源来自单次接口且不参与后续业务逻辑。
+- 播放页列表须关闭入场动画（`enableItemAnimation = false`，见 §8.8）。
 
-## 17. 构建和版本
+## 17. 反馈通道
+
+两条通道、一个视觉家族；Snackbar 体系已整体移除，不要重新引入第三套反馈系统。
+
+| 通道 | 性质 | 用法 |
+|---|---|---|
+| `GlobalToasts.show(message, level, durationMillis, icon, position)`（`ui/component/GlobalToast.kt`） | 被动通知，窗口不可触摸、无按钮 | 页面层直接调用，例如校验失败、刷新结果 |
+| `ActionPrompts.show(message, actionLabel, durationMillis = LONG_DURATION_MILLIS, onAction)`（`ui/component/ActionPrompts.kt`） | 必须带且只带一个操作的提示；底部非焦点 `Popup`，卡片可触摸、卡外触摸穿透，单槽新者替换 | 页面层调用；当前唯一调用点是 `MainActivity.showClipboardLinkPrompt` |
+
+ViewModel 不直接调用上面两者，改为发 `UiEffect`（`ui/viewmodel/UiEffect.kt`）：
+
+```kotlin
+private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
+
+_effects.tryEmit(UiEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
+```
+
+页面用 `UiEffectHost`（`ui/component/UiEffectHost.kt`）收集，页面处于 `STARTED` 以上时才消费；`UiEffect.Toast` 自动展示，页面专属效果通过 `onEffect` 处理：
+
+```kotlin
+UiEffectHost(effects = viewModel.effects) { effect ->
+    if (effect is HomeSettingsViewModel.Effect.BackupImported) activity.recreate()
+}
+```
+
+页面专属效果实现 `UiEffect`（如 `SearchViewModel.SearchEffect.NewSearchStarted`）。列表「用户主动刷新」的反馈由 `PagedListLoader.onUserRefreshFinished` 经 `_effects.emitRefreshResult(it)` 发出。
+
+写操作反馈一律结果驱动：先发请求，成功 / 失败后再提示，不做乐观 Toast（下载分组、关键帧、签到清除均已按此实现）。
+
+## 18. 对话框状态与原语
+
+对话框可见性用**每页一个 sealed 状态**，不用布尔开关：
+
+```kotlin
+private sealed interface DownloadDialog {
+    data class DeleteVideoConfirm(val video: VideoWithCategories) : DownloadDialog
+    data object ImportDownloadedConfirm : DownloadDialog
+}
+var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
+```
+
+- 需要跨配置变更保留的场景（设置页编辑类对话框、观看历史）用 `rememberSaveable` + `@Parcelize` 的 sealed 接口与 `data object`。
+- 禁止 `var showXxx by remember { mutableStateOf(false) }`；纯 UI 可见性（搜索栏、排序菜单、播放器控件）也用 `xxxVisible` / `xxxExpanded` 命名，不要以 `show` 开头。
+- 带载荷的对话框用 `data class` 承载（要删除的项、要编辑的关键帧），不要另开一个 `pendingXxx` 变量。
+
+对话框原语（`ui/component/`）：
+
+| 原语 | 用途 |
+|---|---|
+| `ConfirmDialog` | 标题 + 文案或自定义 `content` + 确认 / 取消；`confirmText` / `dismissText` 任一可为 null，`confirmEnabled` 控制确认可用 |
+| `TripleButtonDialog` | 正向 / 反向 / 中性三按钮，任一可空；用于「是的 / 不要 / 转到官方」「重置 / 取消 / 保存」这类第三操作 |
+| `InfoDialog` | 单按钮说明，支持自定义 `content` |
+| `ChoiceDialog` / `NetworkChoiceDialog` | 单选列表 |
+| `TextInputDialog` | 多字段文本输入 |
+| `PermissionSettingsDialog` | 引导去系统设置开权限 |
+| `UpdateDialog` / `UsageNoticeDialog` / `LicenseDialog` | 更新、使用须知、开源许可 |
+
+- 自定义 `content` 自己决定滚动（`heightIn(max = ...) + verticalScroll`），`ConfirmDialog` / `InfoDialog` 只对 `message` 套 `DialogBody`；不要再给带 `verticalScroll` 的内容套一层 `DialogBody`，嵌套滚动会以无限高约束崩溃。
+- 第三种操作不要再塞进正文 `TextButton`，用 `TripleButtonDialog`。
+- 没有按钮的进度弹窗（下载导入进度）可直接用 `AlertDialog`，需注释原因；全项目仅两处。
+- `GlobalDialogs.show`（`ui/component/GlobalDialogHost.kt`）只允许两处：`util/Permissions.kt` 的权限说明（非 Composable 的 Context 扩展、需挂起等结果）和 `HCacheManager.showSwitchDialog`（长文案保存失败）。新增调用必须注释说明为何不能走页面状态。
+
+## 19. 依赖注入边界与静态访问白名单
+
+构造注入的范围：
+
+- ViewModel：`@HiltViewModel` + `@Inject constructor`，可注入 `AppSession`、`@ApplicationContext Context`、`SavedStateHandle` 及其它 VM 不可注入。
+- Worker：`@HiltWorker` + `@AssistedInject constructor(@Assisted context, @Assisted params)`，其余依赖正常注入。
+- Application / Activity：`@HiltAndroidApp` / `@AndroidEntryPoint`；`MainActivity` 注入 `AppSession` 并以 `appSession` 暴露给页面。
+- `di/AppModule.kt` 只提供 `AppSettingsStore`、`SessionStore`、`@ApplicationScope CoroutineScope`；两个 store 的提供方会先调用 `AppDataStore.init(context)`（幂等）。
+
+允许以 `object` 静态访问（无状态门面或进程级单例，不必为了注入而改 class）：
+
+- 数据：`NetworkRepo`、`DatabaseRepo`、`AnnouncementRepo`、`Parser`、`HanimeNetwork`、`ServiceCreator`、`HCacheManager`、`BackupManager`、`SafFileManager`。
+- 存储：`AppDataStore`（`settings` / `session`）、`Preferences`（只读）。
+- 运行时：`AppDataStore.init / ensureLoaded`、`AppDataStore.logout()`；进程级状态经注入的 `AppSession` 访问，不提供静态入口。
+- 后台：`HanimeDownloadManager`、`PreviewCommentPrefetcher`。
+- 反馈：`GlobalToasts`、`ActionPrompts`、`GlobalDialogs`（受限，见 §18）。
+- 其它：`HAnalytics`、`HProxySelector.rebuildNetwork()`、`HanimeNetwork.rebuildNetwork()`。
+
+边界约定：
+
+- `*Route.kt` 不写 `scope.launch(Dispatchers.IO)`；IO 与编排下沉到 VM（`DownloadViewModel.deleteDownload / importDownloaded`、`HomeSettingsViewModel.exportBackup / importBackup / clearCache`）。
+- `ui/` 下不出现 `Database.instance` / `getDatabase` / DAO 类型；数据访问只经 `DatabaseRepo`。
+- 不要把 `@HiltViewModel` 注入到另一个类；跨页面共享 VM 用 `hiltViewModel(viewModelStoreOwner = activity)`。
+- Gradle：KSP 与 Hilt 插件在根项目同一作用域声明；`hilt.enableAggregatingTask = false`、`ksp.incremental = false`（Windows 跨盘符下必需）。
+- WorkManager 按需初始化：Manifest 已移除 `WorkManagerInitializer`，`HanimeApplication` 实现 `Configuration.Provider`；Application 注入期间（`@Inject` 字段尚未就绪）不要调用 `WorkManager.getInstance`。
+
+## 20. 构建和版本
 
 关键文件：
 
@@ -699,20 +881,19 @@ entities
 
 当前构建特征：
 
-- `compileSdk=37`
-- `minSdk=27`
-- `targetSdk=37`
-- Java 21
-- Compose Compiler 插件随 Kotlin 版本
-- Release 默认启用混淆和资源压缩
-- Release 只打 `arm64-v8a` ABI split
-- APK 文件名格式：`Han1meViewer-v{versionName}.apk`
+- `compileSdk=37`，`minSdk=27`，`targetSdk=37`，Java 21。
+- Kotlin 2.4.x、AGP 9.3.x、KSP、Hilt 2.60.x + androidx.hilt 1.4.x、Navigation 3、Compose BOM 2026.08.x、Material 3 1.5.x beta。
+- Compose Compiler 插件随 Kotlin 版本。
+- Release 默认启用混淆和资源压缩；Release 只打 `arm64-v8a` ABI split。
+- APK 文件名格式：`Han1meViewer-v{versionName}.apk`。
+- Debug 包 `versionCode` 固定为 1；设备上装过 CI 包（`versionCode` 形如 `yyMMddHH`）时需 `adb install -r -d` 允许降级。
 
 本地常用验证：
 
 ```powershell
 .\gradlew.bat :app:compileDebugKotlin
 .\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:minifyReleaseWithR8   # 改动 Hilt / Room / 反射相关代码后验证混淆
 ```
 
 提交前建议至少运行：
@@ -721,78 +902,98 @@ entities
 .\gradlew.bat :app:compileDebugKotlin
 ```
 
-## 18. 开发约定
+## 21. 开发约定
 
 代码约定：
 
-- 优先做最小正确修改。
-- 新 UI 优先使用 Compose。
-- 页面状态优先使用 `StateFlow`，一次性事件用 `SharedFlow` 或回调。
-- 网络和数据库访问不要写进 Composable。
-- 列表分页合并要去重。
+- 优先做最小正确修改；新 UI 优先使用 Compose。
+- 页面状态用 `StateFlow`，一次性效果用 `SharedFlow<UiEffect>`；状态载体只能用 §4 白名单里的几种。
+- 网络和数据库访问不写进 Composable，也不写进 `*Route.kt`。
+- 列表分页用 `PagedListLoader`，合并要去重。
+- 反馈走 §17 的两条通道；VM 不直接弹 Toast。
+- 对话框走 §18 的 sealed 状态与原语。
+- 注释只写在关键处（原因、坑、约定），不写复述代码的注释。
 - 文本文件工作区行尾使用 CRLF，文件末尾保留一个换行符。
 
 排查问题时优先看：
 
-- 页面是否重复触发网络请求。
-- ViewModel 是否在 Loading 状态下清空了不该清空的列表。
+- 页面是否重复触发网络请求（`LaunchedEffect` 的 key 是否稳定）。
+- ViewModel 是否在 Loading 状态下清空了不该清空的列表（`refresh(keepCache)` 语义）。
 - `Lazy*` key 是否唯一。
+- `UiEffectHost` 是否放在了收集页面（效果是 `SharedFlow`，没有订阅者时 `tryEmit` 会丢弃）。
 - Parser 是否因 DOM 改动解析为空。
 - 登录态或 Cookie 是否过期。
-- Cloudflare/IP blocked 是否被正确映射。
+- Cloudflare / IP blocked 是否被正确映射。
 
-## 19. 常见改动入口
+## 22. 常见改动入口
 
 新增首页模块：
 
-- `HomePageScreen.kt`
-- `HomePageViewModel.kt`
+- `HomePageScreen.kt` / `HomePageViewModel.kt`
 - `Parser.homePageVer2`
 - `HomePage` 相关 model
 
 新增搜索过滤条件：
 
-- `SearchScreen.kt`
-- `AdvancedSearchSheet.kt`
-- `SearchViewModel.kt`
+- `SearchScreen.kt` / `AdvancedSearchSheet.kt` / `SearchViewModel.kt`
 - `HAdvancedSearch.kt`
-- `NetworkRepo.getHanimeSearchResult`
-- `HanimeBaseService.getHanimeSearchResult`
+- `NetworkRepo.getHanimeSearchResult` / `HanimeBaseService.getHanimeSearchResult`
 
 新增视频详情字段：
 
-- `HanimeVideo.kt`
-- `Parser.hanimeVideoVer2`
-- `VideoIntroductionScreen.kt`
+- `HanimeVideo.kt` / `Parser.hanimeVideoVer2` / `VideoIntroductionScreen.kt`
 - `VideoRouteActions.kt`，如果字段涉及点击动作或外部跳转
+
+新增一个列表页：
+
+- VM：`PagedListLoader.ofItems(...)` 暴露 `state`，`_effects` 用 `emitRefreshResult`；写操作结果经 `UiEffect`。
+- Route：`hiltViewModel()` + `UiEffectHost(effects = viewModel.effects)`，回调只接 VM 方法。
+- `MainRoutes.kt` / `MainNavHost.kt` 注册路由；数据源 key 在 loader 的 `key` 参数去重。
 
 新增我的页面列表：
 
-- `MainRoutes.kt`
-- `MainNavHost.kt`
-- 对应 `RouteScreen`
-- 对应 `ViewModel`
-- `NetworkRepo` 和 `Parser`
+- `MainRoutes.kt` / `MainNavHost.kt` / 对应的 `*RouteScreen` / 对应的 ViewModel / `NetworkRepo` 和 `Parser`
+
+新增对话框：
+
+- 页面内定义 `private sealed interface XxxDialog`，用原语（`ConfirmDialog` / `TripleButtonDialog` / `TextInputDialog` …）渲染；需要跨旋转保留则 `rememberSaveable` + `@Parcelize`。
+
+新增设置项：见 §14 末尾。
+
+新增写操作反馈：
+
+- VM 完成后 `_effects.tryEmit(UiEffect.Toast(...))`；页面已有 `UiEffectHost` 时无需改动。
 
 新增下载相关能力：
 
-- `DownloadViewModel.kt`
-- `HanimeDownloadManager.kt`
-- `HanimeDownloadWorker.kt`
+- `DownloadViewModel.kt` / `HanimeDownloadManager.kt` / `HanimeDownloadWorker.kt`
 - `DownloadDatabase` / DAO / Entity
-- 下载设置页和权限/SAF 工具
+- 下载设置页和权限 / SAF 工具
 
-新增设置项：
+新增后台任务：
 
-- `Preferences.kt` 或对应配置类
-- `HomeSettingsScreen.kt` / 子设置页面
-- 实际业务读取点
+- `@HiltWorker` + `@AssistedInject constructor`，经 `HanimeDownloadManager` 或 `AppSession` 调度；不要在 Application 注入期间调度。
 
-## 20. 维护提示
+新增本地数据访问：
+
+- 在 `DatabaseRepo` 对应子对象加方法（新库则新建子对象），VM / Worker / Widget 只调仓库。
+
+新增公告字段：
+
+- `Announcement` 模型、管理端表单、`AnnouncementDialog` / `AnnouncementCard`，以及 §13 的字段约定。
+
+## 23. 维护提示
 
 - 目标网站 DOM 改版时，优先检查 `Parser.kt`。
 - 出现网络请求异常时，优先检查拦截器、Cookie、Cloudflare 和备用域名逻辑。
 - 出现列表崩溃 `Key "..." was already used` 时，优先检查 ViewModel 合并列表是否去重。
 - 出现视频页状态错乱时，优先检查 `VideoViewModel.VideoHostUiState` 和 `videoIntroUiStateMap`。
 - 出现下载进度异常时，优先检查 Worker、Room 实体和 DAO Flow。
-- 更新依赖版本后，优先跑 `:app:compileDebugKotlin`，播放器、导航和 KSP/Room 是高风险区域。
+- 出现「页面没有 Toast」时，先确认该页是否收集了对应 VM 的 `effects`（视频页宿主同时收集 `VideoViewModel` 与 `CommentViewModel`）。
+- 首帧设置不对（主题 / 语言闪默认值）：检查是否在 `BaseActivity.attachBaseContext` 之后才读快照；`HInitializer` 预加载与 `ensureLoaded()` 是首帧就绪的前提。
+- Hilt / KSP 构建报 `The KSP plugin was detected to be applied but its task class could not be found`：KSP 与 Hilt 插件要在根项目同一作用域声明。
+- Hilt 构建报 `this and base files have different roots`：`ksp.incremental=false`（Windows 缓存与项目不在同一盘符）。
+- 启动崩溃 `lateinit property hiltWorkerFactory has not been initialized`：有人在 Application 注入期间调用了 `WorkManager.getInstance`，参考 `AppSession.init` 延后到主线程消息。
+- 崩溃查看器（`:crashx_error`）自身崩溃 `lateinit property session`：非主进程的 `AppDataStore.init` 占位 store 被绕过。
+- 对话框点「取消」无反应：检查是不是写成了 `onDismiss = { onDismiss }`（返回函数引用而不调用），应为 `onDismiss = onDismiss` 或 `{ onDismiss() }`。
+- 更新依赖版本后，优先跑 `:app:compileDebugKotlin` 与 `:app:minifyReleaseWithR8`，播放器、导航和 KSP / Room / Hilt 是高风险区域。
