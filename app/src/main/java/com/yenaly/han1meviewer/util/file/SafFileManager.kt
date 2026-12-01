@@ -58,6 +58,9 @@ object SafFileManager {
     private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "avi", "flv", "mov", "webm")
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
+    /** 文件名末尾的清晰度：1080P、2160P、4K、8K…，用于兼容旧版 info.json 缺失的情况。 */
+    private val QUALITY_SUFFIX_REGEX = Regex("""^(?:\d+P|4K|8K)$""", RegexOption.IGNORE_CASE)
+
     /**
      * 匹配 DocumentsProvider 对重名 .nomedia 自动改名产生的副本，
      * 如 " (1).nomedia"、"(2).nomedia"、".nomedia (3)"。
@@ -490,8 +493,17 @@ object SafFileManager {
                                             file.isFile && file.name?.substringAfterLast('.', "")
                                                 ?.lowercase() in VIDEO_EXTENSIONS
                                         }
-                                    val pattern = """_(\d+P)\.mp4$""".toRegex()
-                                    val quality = pattern.find(videoFile?.name.toString())?.groupValues?.get(1)
+                                    // 文件名格式：{title}_{quality}.{suffix}。
+                                    // 旧逻辑只认「数字P」，4K 文件会被识别成 unknow，导致本地播放丢失清晰度。
+                                    val videoName = videoFile?.name
+                                    val qualityFromInfo = videoUrls?.keys?.firstOrNull { quality ->
+                                        videoName?.substringBeforeLast('.')
+                                            ?.endsWith("_$quality") == true
+                                    }
+                                    val quality = qualityFromInfo
+                                        ?: videoName?.substringBeforeLast('.')
+                                            ?.substringAfterLast('_')
+                                            ?.takeIf { QUALITY_SUFFIX_REGEX.matches(it) }
                                         ?: "unknow"
                                     val videoUrl = videoUrls?.get(quality)
                                         ?.jsonObject
