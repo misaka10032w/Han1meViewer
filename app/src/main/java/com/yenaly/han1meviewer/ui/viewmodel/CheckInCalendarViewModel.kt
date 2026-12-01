@@ -118,55 +118,30 @@ class CheckInCalendarViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    fun deleteRecord(record: CheckInRecordEntity, onDone: () -> Unit = {}) {
-        viewModelScope.launch {
-            dao.delete(record)
-            val date = LocalDate.parse(record.date, DateTimeFormatter.ISO_LOCAL_DATE)
-            reloadDateAndStats(date)
-            onDone()
-        }
+    suspend fun deleteRecord(record: CheckInRecordEntity) {
+        dao.delete(record)
+        val date = LocalDate.parse(record.date, DateTimeFormatter.ISO_LOCAL_DATE)
+        reloadDateAndStats(date)
     }
 
-    fun getRecordsByDate(date: LocalDate, onResult: (List<CheckInRecordEntity>) -> Unit) {
-        viewModelScope.launch {
-            val result = dao.getRecordsByDate(date.toString())
-            onResult(result)
+    suspend fun getRecordsByDate(date: LocalDate): List<CheckInRecordEntity> =
+        dao.getRecordsByDate(date.toString())
+
+    suspend fun getRecentWatchHistory(limit: Int): List<WatchHistoryEntity> =
+        HistoryDatabase.instance.watchHistory.getRecentWatches(limit)
+
+    suspend fun getSideDishCoverMap(records: List<CheckInRecordEntity>): Map<String, String> {
+        upgradeSideDishesForRecords(records)
+        val videoCodes = records.extractSideDishVideoCodes()
+        if (videoCodes.isEmpty()) return emptyMap()
+        return videoCodes.chunked(SQLITE_QUERY_CHUNK_SIZE).flatMap { codes ->
+            sideDishDao.findByVideoCodes(codes)
         }
+            .filter { it.coverUrl.isNotBlank() }
+            .associate { it.videoCode to it.coverUrl }
     }
 
-    fun getRecentWatchHistory(limit: Int, onResult: (List<WatchHistoryEntity>) -> Unit) {
-        viewModelScope.launch {
-            val result = HistoryDatabase.instance.watchHistory.getRecentWatches(limit)
-            onResult(result)
-        }
-    }
-
-    fun getSideDishCoverMap(
-        records: List<CheckInRecordEntity>,
-        onResult: (Map<String, String>) -> Unit
-    ) {
-        viewModelScope.launch {
-            upgradeSideDishesForRecords(records)
-            val videoCodes = records.extractSideDishVideoCodes()
-            val coverMap = if (videoCodes.isEmpty()) {
-                emptyMap()
-            } else {
-                videoCodes.chunked(SQLITE_QUERY_CHUNK_SIZE).flatMap { codes ->
-                    sideDishDao.findByVideoCodes(codes)
-                }
-                    .filter { it.coverUrl.isNotBlank() }
-                    .associate { it.videoCode to it.coverUrl }
-            }
-            onResult(coverMap)
-        }
-    }
-
-    fun getCountByDate(date: LocalDate, onResult: (Int) -> Unit) {
-        viewModelScope.launch {
-            val count = dao.getCountByDate(date.toString())
-            onResult(count)
-        }
-    }
+    suspend fun getCountByDate(date: LocalDate): Int = dao.getCountByDate(date.toString())
 
     fun clearCheckIn(date: LocalDate) {
         viewModelScope.launch {

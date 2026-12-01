@@ -217,7 +217,7 @@ fun PreviewScreen(
             PreviewEvent.OnRetryLoad -> {
                 previewViewModel.getHanimePreview(currentMonth)
                 PreviewCommentPrefetcher.here(commentViewModel)
-                    .fetch(PREVIEW_COMMENT_PREFIX, currentMonth)
+                    .fetch(PREVIEW_COMMENT_PREFIX, currentMonth, force = true)
             }
         }
     }

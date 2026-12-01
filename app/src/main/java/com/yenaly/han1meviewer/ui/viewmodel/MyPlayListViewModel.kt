@@ -150,7 +150,7 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
     // 从清单里移除某视频
     fun deleteFromPlaylist(itemId: String, position: Int) {
         viewModelScope.launch {
-            NetworkRepo.deleteMyListItems(itemId, position, appSession.csrfToken).collect {
+            NetworkRepo.deleteMyListItems(itemId, position, appSession.csrfToken.value).collect {
                 _deleteFromPlaylistFlow.emit(it)
                 if (it is PageState.Success) {
                     playlistLoader.update { payload ->
@@ -169,7 +169,7 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
     // 编辑 Playlist
     fun modifyPlaylist(listCode: String, title: String, desc: String, delete: Boolean) {
         viewModelScope.launch {
-            NetworkRepo.modifyPlaylist(listCode, title, desc, delete, appSession.csrfToken).collect {
+            NetworkRepo.modifyPlaylist(listCode, title, desc, delete, appSession.csrfToken.value).collect {
                 _modifyPlaylistFlow.emit(it)
                 if (delete) clearPlaylistItems()
             }
@@ -182,7 +182,7 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
     // 创建 Playlist
     fun createPlaylist(title: String, description: String) {
         viewModelScope.launch {
-            NetworkRepo.createPlaylist(EMPTY_STRING, title, description, appSession.csrfToken).collect {
+            NetworkRepo.createPlaylist(EMPTY_STRING, title, description, appSession.csrfToken.value).collect {
                 _createPlaylistFlow.emit(it)
             }
         }

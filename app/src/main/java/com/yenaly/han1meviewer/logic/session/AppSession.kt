@@ -41,8 +41,14 @@ class AppSession @Inject constructor(
 ) {
     private val workManager: WorkManager by lazy { WorkManager.getInstance(context) }
 
+    private val _csrfToken = MutableStateFlow<String?>(null)
+
     /** 全局唯一，首页拉起或视频页加载时更新 */
-    var csrfToken: String? = null
+    val csrfToken: StateFlow<String?> = _csrfToken.asStateFlow()
+
+    fun updateCsrfToken(token: String?) {
+        _csrfToken.value = token
+    }
 
     private val _versionFlow = MutableStateFlow<PageState<Latest?>>(PageState.Loading)
     val versionFlow: StateFlow<PageState<Latest?>> = _versionFlow.asStateFlow()

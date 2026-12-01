@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview
 
+import com.yenaly.han1meviewer.ui.viewmodel.GetchuPreviewViewModel
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable

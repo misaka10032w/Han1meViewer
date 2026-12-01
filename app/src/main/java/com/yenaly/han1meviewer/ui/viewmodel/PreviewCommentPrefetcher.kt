@@ -58,8 +58,16 @@ class PreviewCommentPrefetcher private constructor(
         activityMask = activityMask or scope
     }
 
-    fun fetch(type: String, code: String) {
-        commentViewModel.getComment(type, code)
+    /**
+     * 预取评论。默认仅在目标月份尚未加载成功时拉取——预览页每次回到前台都会重新组合，
+     * 若无条件刷新，从评论页返回时评论区会闪一次刷新态；只有用户主动重试才传 [force]。
+     */
+    fun fetch(type: String, code: String, force: Boolean = false) {
+        if (force) {
+            commentViewModel.getComment(type, code)
+        } else {
+            commentViewModel.getCommentIfNeeded(type, code)
+        }
     }
 
     fun update(comments: List<VideoComments.VideoComment>) {

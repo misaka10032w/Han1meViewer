@@ -69,8 +69,8 @@ fun VideoRouteContent(
     // 这里在进场时即请求评论数据并更新角标，首次切到评论 tab 时数据已就绪。
     // 用 getCommentIfNeeded：全屏切换等导致的子树重组重跑本效应时不重拉
     // （同码已成功加载过即跳过），评论区不再闪加载。
-    LaunchedEffect(commentViewModel.code) {
-        commentViewModel.getCommentIfNeeded(VIDEO_COMMENT_PREFIX, commentViewModel.code)
+    LaunchedEffect(videoCode) {
+        commentViewModel.getCommentIfNeeded(VIDEO_COMMENT_PREFIX, videoCode)
         // 角标优先取影片页解析出的评论总数（#tab-comments-count）：
         // 2025-11 改版后评论分批加载（每批 100 条），列表大小只是已加载条数，
         // 大于 100 时用 size 会错误地显示 100。
@@ -84,7 +84,6 @@ fun VideoRouteContent(
         }
         commentViewModel.videoCommentStateFlow.collect { state ->
             if (state is PageState.Success) {
-                commentViewModel.currentUserId = state.info.items.currentUserId
                 // 影片页总数可用时不覆盖；下载播放等无总数的场景退回列表大小
                 val pageTotal = videoViewModel.hanimeVideoFlow.value?.commentCount
                 if (pageTotal == null || pageTotal <= 0) {
@@ -96,7 +95,7 @@ fun VideoRouteContent(
 
     // 發表評論成功後新評論由 ViewModel 本地插入，角標跟著 +1；
     // 響應裏的 comment_count 實測不是總數（會返回 2），不能直接用
-    LaunchedEffect(commentViewModel.code) {
+    LaunchedEffect(videoCode) {
         commentViewModel.postCommentFlow.collect { state ->
             val inserted = (state as? PageState.Success)?.info?.comment != null
             if (inserted) {
@@ -112,7 +111,7 @@ fun VideoRouteContent(
         VideoTabsContent(
             tabs = tabs,
             selectedTabIndex = hostUiState.selectedTabIndex,
-            onSelectedTabChange = { videoViewModel.setSelectedTabIndex(videoCode, it) },
+            onSelectedTabChange = { videoViewModel.setSelectedTabIndex(it) },
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             when (tabs.getOrNull(page)?.kind) {
@@ -120,6 +119,8 @@ fun VideoRouteContent(
                     RenderVideoIntroductionContent(
                         videoCode = videoCode,
                         viewModel = videoViewModel,
+                        fromDownload = fromDownload,
+                        hideRelatedInIntro = hostUiState.hideRelatedInIntro,
                         pendingDownloadPrompt = pendingDownloadPrompt,
                         onPendingDownloadPromptChange = onPendingDownloadPromptChange,
                         onOpenVideo = onOpenVideo,
@@ -152,6 +153,7 @@ fun VideoRouteContent(
 
                 else -> {
                     RenderVideoCommentContent(
+                        videoCode = videoCode,
                         viewModel = commentViewModel,
                         reportMessages = remember { kotlinx.coroutines.flow.MutableSharedFlow() },
                         getMessageText = { message ->

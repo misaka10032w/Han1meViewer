@@ -46,11 +46,11 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         val childCommentId: String? = null,
     )
 
-    lateinit var code: String
-
     private val commentUiStateMap = mutableMapOf<String, CommentUiState>()
 
-    var currentUserId: String? = null
+    /** 当前登录用户 id，随评论列表一起到达。 */
+    val currentUserId: String?
+        get() = commentLoader.state.value.dataOrNull?.items?.currentUserId
     //reportMessage为点击举报按钮之后的响应及错误信息
     private val _reportMessage = MutableSharedFlow<Message>()
     val reportMessage = _reportMessage.asSharedFlow()
@@ -211,7 +211,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         text: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.postComment(appSession.csrfToken, currentUserId, targetUserId, type, text)
+            NetworkRepo.postComment(appSession.csrfToken.value, currentUserId, targetUserId, type, text)
                 .collect { state ->
                     _postCommentFlow.emit(state)
                     logCommentPostEvent(type = type, isReply = false, state = state)
@@ -234,7 +234,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         text: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.postCommentReply(appSession.csrfToken, replyCommentId, text)
+            NetworkRepo.postCommentReply(appSession.csrfToken.value, replyCommentId, text)
                 .collect { state ->
                     _postReplyFlow.emit(state)
                     logCommentPostEvent(type = null, isReply = true, state = state)
@@ -272,23 +272,11 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         isReply: Boolean,
         state: PageState<PostCommentResult>,
     ) {
-        when (state) {
-            PageState.NoMoreData, PageState.Empty -> Unit
-            is PageState.Success -> HAnalytics.logEvent(
-                FirebaseConstants.EVENT_COMMENT_POST,
-                FirebaseConstants.PARAM_METHOD to (type ?: "reply"),
-                FirebaseConstants.PARAM_RESULT to "success",
-            )
-
-            is PageState.Error -> HAnalytics.logEvent(
-                FirebaseConstants.EVENT_COMMENT_POST,
-                FirebaseConstants.PARAM_METHOD to (type ?: "reply"),
-                FirebaseConstants.PARAM_RESULT to "failure",
-                FirebaseConstants.PARAM_REASON to state.throwable.message,
-            )
-
-            PageState.Loading -> Unit
-        }
+        HAnalytics.logResult(
+            FirebaseConstants.EVENT_COMMENT_POST,
+            state,
+            FirebaseConstants.PARAM_METHOD to (type ?: "reply"),
+        )
     }
 
     fun likeComment(
@@ -319,7 +307,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     ) {
         viewModelScope.launch {
             NetworkRepo.likeComment(
-                appSession.csrfToken,
+                appSession.csrfToken.value,
                 commentPlace,
                 comment.post.foreignId,
                 isPositive,
@@ -391,9 +379,9 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         reportableId: String?
     ){
         viewModelScope.launch {
-            Log.i("ReportComment", "csrfToken:${appSession.csrfToken}")
+            Log.i("ReportComment", "csrfToken:${appSession.csrfToken.value}")
             NetworkRepo.reportComment(
-                csrfToken = appSession.csrfToken,
+                csrfToken = appSession.csrfToken.value,
                 reason = reason,
                 currentUserId = currentUserId,
                 redirectUrl = redirectUrl,

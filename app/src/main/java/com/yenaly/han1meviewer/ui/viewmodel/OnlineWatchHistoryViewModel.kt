@@ -74,7 +74,7 @@ class OnlineWatchHistoryViewModel @Inject constructor(
             NetworkRepo.deleteOnlineWatchHistory(
                 videoCode = item.videoCode,
                 position = position,
-                csrfToken = appSession.csrfToken,
+                csrfToken = appSession.csrfToken.value,
             ).collect { state ->
                 when (state) {
                     PageState.NoMoreData, PageState.Empty -> Unit

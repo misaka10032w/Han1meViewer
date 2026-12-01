@@ -1,16 +1,15 @@
-package com.yenaly.han1meviewer.ui.screen.home.homepage
+package com.yenaly.han1meviewer.ui.viewmodel
+
 import com.yenaly.han1meviewer.logic.session.AppSession
+import com.yenaly.han1meviewer.ui.screen.home.homepage.HomeData
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
-
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.database.FirebaseDatabase
-import com.yenaly.han1meviewer.FIREBASE_REALTIME_DATABASE
-import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.AnnouncementRepo
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
@@ -28,11 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
-import com.yenaly.han1meviewer.ui.viewmodel.toastRefreshResult
 
 @HiltViewModel
 class HomePageViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
@@ -44,7 +40,6 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()
 
-    private val database = FirebaseDatabase.getInstance(FIREBASE_REALTIME_DATABASE)
 
     private val _sessionExpiredMessage = MutableSharedFlow<SessionExpiredMessage>()
     val sessionExpiredMessage = _sessionExpiredMessage
@@ -96,7 +91,7 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                     }
                     is PageState.Success -> {
                         val currentAnnouncements = announcementsDeferred.await()
-                        appSession.csrfToken = networkState.info.csrfToken
+                        appSession.updateCsrfToken(networkState.info.csrfToken)
                         networkState.info.userId.takeIf { it.isNotEmpty() }?.let { userId ->
                             AppDataStore.session.set { it.copy(userId = userId) }
                         }
@@ -110,39 +105,7 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
         }
     }
     private suspend fun fetchAnnouncementsFromFirebase(): List<Announcement> =
-        suspendCancellableCoroutine { continuation ->
-            val lastDismissTime = Preferences.announcementDismissTime
-            val shouldShowAnno = System.currentTimeMillis() - lastDismissTime > 24 * 60 * 60 * 1000L
-            if (!shouldShowAnno) {
-                continuation.resume(emptyList())
-                return@suspendCancellableCoroutine
-            }
-
-            database.getReference("announcements").get()
-                .addOnSuccessListener { snapshot ->
-                    val list = mutableListOf<Announcement>()
-                    if (snapshot.exists()) {
-                        for (announceSnap in snapshot.children) {
-                            val announcement = announceSnap.getValue(Announcement::class.java)
-                            if (announcement != null && announcement.isActive) {
-                                list.add(announcement)
-                            }
-                        }
-                        if (continuation.isActive) {
-                            continuation.resume(list.sortedBy { it.priority })
-                        }
-                    } else {
-                        if (continuation.isActive) {
-                            continuation.resume(emptyList())
-                        }
-                    }
-                }.addOnFailureListener { e ->
-                    Log.e("Announcement", "读取失败: ${e.message}")
-                    if (continuation.isActive) {
-                        continuation.resume(emptyList()) // 失败也容错返回空列表
-                    }
-                }
-        }
+        AnnouncementRepo.fetchActiveAnnouncements()
 
     private companion object {
         const val ANNOUNCEMENTS_TIMEOUT_MILLIS = 5_000L

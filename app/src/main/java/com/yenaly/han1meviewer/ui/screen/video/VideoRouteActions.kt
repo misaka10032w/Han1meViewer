@@ -41,6 +41,7 @@ class VideoRouteActions(
     private val context: Context,
     private val scope: CoroutineScope,
     private val viewModel: VideoViewModel,
+    private val videoCode: String,
     private val genres: List<SearchOption>,
     private val requestStoragePermission: (
         onGranted: () -> Unit,
@@ -105,9 +106,9 @@ class VideoRouteActions(
             return
         }
         if (video.isFav) {
-            viewModel.removeFromFavVideo(viewModel.videoCode, video.currentUserId)
+            viewModel.removeFromFavVideo(videoCode, video.currentUserId)
         } else {
-            viewModel.addToFavVideo(viewModel.videoCode, video.currentUserId)
+            viewModel.addToFavVideo(videoCode, video.currentUserId)
         }
     }
 
@@ -116,7 +117,7 @@ class VideoRouteActions(
             GlobalToasts.show(context.getString(R.string.login_first), level = GlobalToasts.ToastLevel.WARNING)
             return
         }
-        viewModel.rateVideo(video, isPositive)
+        viewModel.rateVideo(videoCode, video, isPositive)
     }
 
     fun updateMyListSelection(
@@ -132,7 +133,7 @@ class VideoRouteActions(
             if (info.isSelected != newChecked) {
                 viewModel.modifyMyList(
                     listCode = info.code,
-                    videoCode = viewModel.videoCode,
+                    videoCode = videoCode,
                     isChecked = newChecked,
                     position = index,
                 )
@@ -158,11 +159,11 @@ class VideoRouteActions(
     }
 
     fun openVideoWebPage() {
-        context.browse(getHanimeVideoLink(viewModel.videoCode))
+        context.browse(getHanimeVideoLink(videoCode))
     }
 
     fun openOfficialDownloadPage() {
-        context.browse(getHanimeVideoDownloadLink(viewModel.videoCode))
+        context.browse(getHanimeVideoDownloadLink(videoCode))
     }
 
     fun startDownloadFlow(videoData: HanimeVideo) {
@@ -172,7 +173,13 @@ class VideoRouteActions(
         }
         requestStoragePermission(
             {
-                viewModel.findDownloadedHanime(viewModel.videoCode)
+                scope.launch {
+                    val downloaded = viewModel.findDownloadedHanime(videoCode)
+                    val newQuality = getCheckedQuality() ?: return@launch
+                    onPendingDownloadPromptChange(
+                        DownloadPromptState(newQuality = newQuality, oldQuality = downloaded?.quality)
+                    )
+                }
             },
             {
                 GlobalToasts.show(context.getString(R.string.storage_permission_denied_toast), level = GlobalToasts.ToastLevel.WARNING)
@@ -205,7 +212,7 @@ class VideoRouteActions(
     ) {
         Log.d(
             TAG,
-            "▶ 确认下载：videoCode=${viewModel.videoCode}, quality=${getCheckedQuality()}, " +
+            "▶ 确认下载：videoCode=${videoCode}, quality=${getCheckedQuality()}, " +
                     "redownload=$redownload, autoGroup=${autoGroupName ?: "无"}"
         )
         context.requestPostNotificationPermission()
@@ -217,7 +224,7 @@ class VideoRouteActions(
         val autoGroup = autoGroupName?.let { resolveAutoGroup(videoData, it) }
         Log.d(
             TAG,
-            "分组解析完成：videoCode=${viewModel.videoCode}, groupId=${autoGroup?.id ?: "不分组"}"
+            "分组解析完成：videoCode=${videoCode}, groupId=${autoGroup?.id ?: "不分组"}"
         )
         autoGroup?.createdName?.let { name ->
             GlobalToasts.show(
@@ -231,17 +238,17 @@ class VideoRouteActions(
                 downloadUrl = videoData.videoUrls[quality]?.link,
                 videoType = videoData.videoUrls[quality]?.suffix,
                 hanimeName = videoData.title,
-                videoCode = viewModel.videoCode,
+                videoCode = videoCode,
                 coverUrl = videoData.coverUrl,
                 groupId = autoGroup?.id,
             ),
             redownload = redownload,
         )
-        Log.d(TAG, "已提交下载队列（addTask）：videoCode=${viewModel.videoCode}, quality=$quality")
+        Log.d(TAG, "已提交下载队列（addTask）：videoCode=${videoCode}, quality=$quality")
         // 占位入库：让任务立刻出现在下载列表（列表读 DB，而 Worker 要先完成
         // 慢速 SAF 目录走建/探长才会入库，期间可能长达十几秒）。
         // length=0 的占位由 Worker 的"长度补全"分支补全真实值。
-        if (DatabaseRepo.HanimeDownload.find(viewModel.videoCode, quality.orEmpty()) == null) {
+        if (DatabaseRepo.HanimeDownload.find(videoCode, quality.orEmpty()) == null) {
             DatabaseRepo.HanimeDownload.insert(
                 HanimeDownloadEntity(
                     groupId = autoGroup?.id ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
@@ -249,7 +256,7 @@ class VideoRouteActions(
                     coverUri = null,
                     title = videoData.title,
                     addDate = System.currentTimeMillis(),
-                    videoCode = viewModel.videoCode,
+                    videoCode = videoCode,
                     videoUri = "",
                     quality = quality.orEmpty(),
                     videoUrl = videoData.videoUrls[quality]?.link.orEmpty(),
@@ -258,12 +265,12 @@ class VideoRouteActions(
                     state = DownloadState.Unknown,
                 )
             )
-            Log.d(TAG, "占位实体已入库（length 待 Worker 补全）：videoCode=${viewModel.videoCode}")
+            Log.d(TAG, "占位实体已入库（length 待 Worker 补全）：videoCode=${videoCode}")
         }
         // 下载启动埋点
         HAnalytics.logEvent(
             FirebaseConstants.EVENT_DOWNLOAD_START,
-            FirebaseConstants.PARAM_VIDEO_CODE to viewModel.videoCode,
+            FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
             FirebaseConstants.PARAM_QUALITY to quality,
             FirebaseConstants.PARAM_REDOWNLOAD to redownload,
         )
@@ -272,7 +279,7 @@ class VideoRouteActions(
             level = GlobalToasts.ToastLevel.SUCCESS,
         )
         // 后台补写 info.json（应用级作用域，页面退出不影响）
-        HCacheManager.saveHanimeVideoInfoDetached(context, viewModel.videoCode, videoData)
+        HCacheManager.saveHanimeVideoInfoDetached(context, videoCode, videoData)
     }
 
     private data class ResolvedGroup(val id: Int, val createdName: String?)

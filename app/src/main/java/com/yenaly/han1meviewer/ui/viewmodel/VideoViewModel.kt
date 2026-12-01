@@ -1,20 +1,12 @@
 package com.yenaly.han1meviewer.ui.viewmodel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import javax.inject.Inject
-import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.ViewModel
 
+import android.content.Context
 import android.util.Log
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.core.net.toUri
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.analytics.FirebaseAnalytics
-import com.yenaly.han1meviewer.EMPTY_STRING
 import com.yenaly.han1meviewer.FirebaseConstants
 import com.yenaly.han1meviewer.HCacheManager
 import com.yenaly.han1meviewer.HanimeResolution
@@ -25,13 +17,15 @@ import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
-import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.session.AppSession
+import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.TagLocalizer
 import com.yenaly.han1meviewer.util.dp
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -50,12 +44,13 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
 import kotlin.math.abs
 
 /**
- * @project Hanime1
- * @author Yenaly Liew
- * @time 2022/06/17 017 19:01
+ * 播放页。页面级状态在 [videoHostUiStateFlow]，播放器内部状态由 HanimePlayerController 持有；
+ * 写操作的结果只通过 [effects] 发给页面一次性消费。
  */
 @HiltViewModel
 class VideoViewModel @Inject constructor(
@@ -73,16 +68,24 @@ class VideoViewModel @Inject constructor(
         val isAppBarExpanded: Boolean = true,
         val isInPipMode: Boolean = false,
         val playerHeightDp: Int = 250.dp,
+        // 相关影片在别处展示时（独立标签页开关开启，或平板横屏分栏布局），简介底部不显示相关列表
+        val hideRelatedInIntro: Boolean = false,
     )
 
+    /** 按 videoCode 记录的简介页 UI 状态：系列列表与简介列表的位置。 */
     private data class VideoIntroUiState(
         val playlistFirstVisibleIndex: Int? = null,
-        val cachedVideo: HanimeVideo? = null,
-        val introRestored: Boolean = false,
         val scrollState: IntroScrollState = IntroScrollState(),
-        val selectedTabIndex: Int = 0,
-        val isAppBarExpanded: Boolean = true,
     )
+
+    /** 页面一次性消费的效果；Toast 由 VM 决定文案资源，页面负责展示。 */
+    sealed interface VideoEffect {
+        data class Toast(
+            @StringRes val resId: Int,
+            val level: GlobalToasts.ToastLevel,
+            val formatArgs: List<Any> = emptyList(),
+        ) : VideoEffect
+    }
 
     companion object {
         /**
@@ -90,24 +93,21 @@ class VideoViewModel @Inject constructor(
          */
         const val MIN_H_KEYFRAME_SAVE_INTERVAL = 5_000 // ms
     }
+
     private val videoIntroUiStateMap = mutableMapOf<String, VideoIntroUiState>()
-    var videoCode: String = EMPTY_STRING
 
-    var fromDownload = false
-
-    // 相关影片在别处展示时（独立标签页开关开启，或平板横屏分栏布局），简介底部不显示相关列表
-    var hideRelatedInIntro by mutableStateOf(false)
-    var hKeyframes: HKeyframeEntity? = null
-    private val _videoList = MutableLiveData<List<HanimeInfo>>()
-    val videoList: LiveData<List<HanimeInfo>> = _videoList
     private val _hanimeVideoStateFlow =
         MutableStateFlow<PageState<HanimeVideo>>(PageState.Loading)
     val hanimeVideoStateFlow = _hanimeVideoStateFlow.asStateFlow()
 
     private val _hanimeVideoFlow = MutableStateFlow<HanimeVideo?>(null)
     val hanimeVideoFlow = _hanimeVideoFlow.asStateFlow()
+
     private val _videoHostUiStateFlow = MutableStateFlow(VideoHostUiState())
     val videoHostUiStateFlow = _videoHostUiStateFlow.asStateFlow()
+
+    private val _effects = MutableSharedFlow<VideoEffect>(extraBufferCapacity = 8)
+    val effects = _effects.asSharedFlow()
 
     /**
      * 评论数角标独立成流：评论数据在进场后异步到达，若放在
@@ -151,10 +151,6 @@ class VideoViewModel @Inject constructor(
                 initialValue = emptyList(),
             )
 
-    fun setVideoList(list: List<HanimeInfo>) {
-        _videoList.value = list
-    }
-
     fun getPlaylistFirstVisibleIndex(videoCode: String): Int? {
         return videoIntroUiStateMap[videoCode]?.playlistFirstVisibleIndex
     }
@@ -163,58 +159,8 @@ class VideoViewModel @Inject constructor(
         updateVideoIntroUiState(videoCode) { copy(playlistFirstVisibleIndex = index) }
     }
 
-    fun setVideoIntroCachedData(videoCode: String, video: HanimeVideo?) {
-        updateVideoIntroUiState(videoCode) {
-            copy(
-                cachedVideo = video,
-                introRestored = video != null,
-            )
-        }
-    }
-
-    fun clearVideoIntroRestoredFlag(videoCode: String) {
-        updateVideoIntroUiState(videoCode) { copy(introRestored = false) }
-    }
-
     fun getIntroScrollState(videoCode: String): IntroScrollState {
         return videoIntroUiStateMap[videoCode]?.scrollState ?: IntroScrollState()
-    }
-
-    fun getSelectedTabIndex(videoCode: String): Int {
-        return _videoHostUiStateFlow.value.selectedTabIndex
-    }
-
-    fun setSelectedTabIndex(videoCode: String, selectedTabIndex: Int) {
-        _videoHostUiStateFlow.update { it.copy(selectedTabIndex = selectedTabIndex) }
-        updateVideoIntroUiState(videoCode) { copy(selectedTabIndex = selectedTabIndex) }
-    }
-
-    fun isAppBarExpanded(videoCode: String): Boolean {
-        return _videoHostUiStateFlow.value.isAppBarExpanded
-    }
-
-    fun setAppBarExpanded(videoCode: String, isExpanded: Boolean) {
-        _videoHostUiStateFlow.update { it.copy(isAppBarExpanded = isExpanded) }
-        updateVideoIntroUiState(videoCode) { copy(isAppBarExpanded = isExpanded) }
-    }
-
-    fun setCommentBadgeCount(commentBadgeCount: Int) {
-        _commentBadgeCount.value = commentBadgeCount
-    }
-
-    fun setPipMode(isInPipMode: Boolean) {
-        _videoHostUiStateFlow.update { it.copy(isInPipMode = isInPipMode) }
-        // 画中画使用埋点（只在进入时记录，避免退出时重复）
-        if (isInPipMode) {
-            HAnalytics.logEvent(
-                FirebaseConstants.EVENT_VIDEO_PIP,
-                FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-            )
-        }
-    }
-
-    fun setPlayerHeightDp(playerHeightDp: Int) {
-        _videoHostUiStateFlow.update { it.copy(playerHeightDp = playerHeightDp) }
     }
 
     fun setIntroScrollState(
@@ -238,6 +184,40 @@ class VideoViewModel @Inject constructor(
     ) {
         val current = videoIntroUiStateMap[videoCode] ?: VideoIntroUiState()
         videoIntroUiStateMap[videoCode] = current.transform()
+    }
+
+    val isAppBarExpanded: Boolean
+        get() = _videoHostUiStateFlow.value.isAppBarExpanded
+
+    fun setAppBarExpanded(isExpanded: Boolean) {
+        _videoHostUiStateFlow.update { it.copy(isAppBarExpanded = isExpanded) }
+    }
+
+    fun setSelectedTabIndex(selectedTabIndex: Int) {
+        _videoHostUiStateFlow.update { it.copy(selectedTabIndex = selectedTabIndex) }
+    }
+
+    fun setHideRelatedInIntro(hide: Boolean) {
+        _videoHostUiStateFlow.update { it.copy(hideRelatedInIntro = hide) }
+    }
+
+    fun setCommentBadgeCount(commentBadgeCount: Int) {
+        _commentBadgeCount.value = commentBadgeCount
+    }
+
+    fun setPipMode(isInPipMode: Boolean, videoCode: String) {
+        _videoHostUiStateFlow.update { it.copy(isInPipMode = isInPipMode) }
+        // 画中画使用埋点（只在进入时记录，避免退出时重复）
+        if (isInPipMode) {
+            HAnalytics.logEvent(
+                FirebaseConstants.EVENT_VIDEO_PIP,
+                FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
+            )
+        }
+    }
+
+    fun setPlayerHeightDp(playerHeightDp: Int) {
+        _videoHostUiStateFlow.update { it.copy(playerHeightDp = playerHeightDp) }
     }
 
     fun resolveTagSearchKey(tag: String): String = TagLocalizer.resolveSearchKey(tag)
@@ -267,14 +247,18 @@ class VideoViewModel @Inject constructor(
             tags = emptyList(),
         )
     }
-    fun getHanimeVideo(videoCode: String,localUri: String? = null) {
-        if (videoCode == "-1"){
+
+    private fun isFromDownload(videoCode: String, localUri: String?) =
+        videoCode == "-1" || localUri != null
+
+    fun getHanimeVideo(videoCode: String, localUri: String? = null) {
+        if (videoCode == "-1") {
             val localPlayInfo = buildLocalPlayInfo(localUri)
             _hanimeVideoStateFlow.value = PageState.Success(localPlayInfo)
             _hanimeVideoFlow.value = localPlayInfo
             return
         }
-        if (videoIntroUiStateMap[videoCode]?.introRestored == true) return
+        val fromDownload = isFromDownload(videoCode, localUri)
         // 观看影片埋点：使用 GA4 标准 view_item 事件
         HAnalytics.logEvent(
             FirebaseAnalytics.Event.VIEW_ITEM,
@@ -319,27 +303,11 @@ class VideoViewModel @Inject constructor(
                 _hanimeVideoStateFlow.value = emitState
                 if (emitState is PageState.Success) {
                     _hanimeVideoFlow.update { emitState.info }
-                    appSession.csrfToken = emitState.info.csrfToken
+                    appSession.updateCsrfToken(emitState.info.csrfToken)
                 }
             }
         }
     }
-
-    fun restoreFromCacheIfExists(code: String): Boolean {
-        val cached = videoIntroUiStateMap[code]?.cachedVideo?.withLocalizedLabels() ?: return false
-        updateVideoIntroUiState(code) { copy(introRestored = true) }
-        _hanimeVideoFlow.value = cached
-        _hanimeVideoStateFlow.value = PageState.Success(cached)
-        return true
-    }
-
-
-
-    private val _addToFavVideoFlow = MutableSharedFlow<PageState<Boolean>>()
-    val addToFavVideoFlow = _addToFavVideoFlow.asSharedFlow()
-
-    private val _loadDownloadedFlow = MutableSharedFlow<HanimeDownloadEntity?>()
-    val loadDownloadedFlow = _loadDownloadedFlow.asSharedFlow()
 
     fun addToFavVideo(
         videoCode: String,
@@ -358,41 +326,29 @@ class VideoViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             NetworkRepo.addToMyFavVideo(
-                videoCode, likeStatus, currentUserId, appSession.csrfToken
+                videoCode, likeStatus, currentUserId, appSession.csrfToken.value
             ).collect { state ->
-                _addToFavVideoFlow.emit(state)
                 // 收藏/取消收藏埋点：GA4 标准 add_to_wishlist / remove_from_wishlist 事件
-                when (state) {
-                    PageState.NoMoreData, PageState.Empty -> Unit
-                    is PageState.Success -> HAnalytics.logEvent(
-                        if (likeStatus) {
-                            // SDK 无 REMOVE_FROM_WISHLIST 常量，使用 GA4 标准事件名
-                            "remove_from_wishlist"
-                        } else {
-                            FirebaseAnalytics.Event.ADD_TO_WISHLIST
-                        },
-                        FirebaseAnalytics.Param.ITEM_ID to videoCode,
-                        FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-                        FirebaseConstants.PARAM_RESULT to "success",
-                    )
-
-                    is PageState.Error -> HAnalytics.logEvent(
-                        FirebaseAnalytics.Event.ADD_TO_WISHLIST,
-                        FirebaseAnalytics.Param.ITEM_ID to videoCode,
-                        FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-                        FirebaseConstants.PARAM_RESULT to "failure",
-                        FirebaseConstants.PARAM_REASON to state.throwable.message,
-                    )
-
-                    PageState.Loading -> Unit
+                val event = if (likeStatus) {
+                    // SDK 无 REMOVE_FROM_WISHLIST 常量，使用 GA4 标准事件名
+                    "remove_from_wishlist"
+                } else {
+                    FirebaseAnalytics.Event.ADD_TO_WISHLIST
                 }
+                HAnalytics.logResult(
+                    event, state,
+                    FirebaseAnalytics.Param.ITEM_ID to videoCode,
+                    FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
+                )
                 // 收藏 / 取消收藏都是同一个 toggle
-                _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+                if (state is PageState.Success) {
+                    _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+                }
             }
         }
     }
 
-    fun rateVideo(video: HanimeVideo, isPositive: Boolean) {
+    fun rateVideo(videoCode: String, video: HanimeVideo, isPositive: Boolean) {
         viewModelScope.launch {
             NetworkRepo.rateVideo(
                 videoCode = videoCode,
@@ -402,33 +358,19 @@ class VideoViewModel @Inject constructor(
                 likesCount = video.favTimes ?: 0,
                 unlikesCount = video.unlikesCount ?: 0,
                 currentUserId = video.currentUserId,
-                token = appSession.csrfToken,
+                token = appSession.csrfToken.value,
             ).collect { state ->
-                _addToFavVideoFlow.emit(state)
+                HAnalytics.logResult(
+                    "rate_video", state,
+                    FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
+                    FirebaseConstants.PARAM_METHOD to if (isPositive) "like" else "dislike",
+                )
                 if (state is PageState.Success) {
-                    // 点赞/点踩埋点
-                    HAnalytics.logEvent(
-                        "rate_video",
-                        FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-                        FirebaseConstants.PARAM_METHOD to if (isPositive) "like" else "dislike",
-                        FirebaseConstants.PARAM_RESULT to "success",
-                    )
                     _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
-                } else if (state is PageState.Error) {
-                    HAnalytics.logEvent(
-                        "rate_video",
-                        FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
-                        FirebaseConstants.PARAM_METHOD to if (isPositive) "like" else "dislike",
-                        FirebaseConstants.PARAM_RESULT to "failure",
-                        FirebaseConstants.PARAM_REASON to state.throwable.message,
-                    )
                 }
             }
         }
     }
-
-    private val _modifyMyListFlow = MutableSharedFlow<PageState<Unit>>()
-    val modifyMyListFlow = _modifyMyListFlow.asSharedFlow()
 
     fun modifyMyList(
         listCode: String,
@@ -437,11 +379,17 @@ class VideoViewModel @Inject constructor(
         position: Int,
     ) {
         viewModelScope.launch {
-            NetworkRepo.addToMyList(listCode, videoCode, isChecked, appSession.csrfToken).collect {
-                _modifyMyListFlow.emit(it)
+            NetworkRepo.addToMyList(listCode, videoCode, isChecked, appSession.csrfToken.value).collect { state ->
+                when (state) {
+                    is PageState.Success -> _effects.emit(VideoEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
+                    is PageState.Error -> _effects.emit(VideoEffect.Toast(R.string.add_failed, GlobalToasts.ToastLevel.ERROR))
+                    else -> Unit
+                }
                 _hanimeVideoFlow.update { prev ->
                     val myList = prev?.myList?.myListInfo.orEmpty().toMutableList()
-                    myList[position] = myList[position].copy(isSelected = isChecked)
+                    if (position in myList.indices) {
+                        myList[position] = myList[position].copy(isSelected = isChecked)
+                    }
                     prev?.copy(myList = prev.myList?.copy(myListInfo = myList))
                 }
             }
@@ -454,81 +402,39 @@ class VideoViewModel @Inject constructor(
         }
     }
 
-    fun findDownloadedHanime(videoCode: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val info = DatabaseRepo.HanimeDownload.find(videoCode)
-            _loadDownloadedFlow.emit(info)
-        }
-    }
-
-    // true代表已关注成功，false代表取消关注成功
-    private val _subscribeArtistFlow = MutableSharedFlow<PageState<Boolean>>()
-    val subscribeArtistFlow = _subscribeArtistFlow.asSharedFlow()
+    /** 已下载的同影片实体（用于"重下载 / 覆盖确认"），没有则为 null。 */
+    suspend fun findDownloadedHanime(videoCode: String): HanimeDownloadEntity? =
+        withContext(Dispatchers.IO) { DatabaseRepo.HanimeDownload.find(videoCode) }
 
     fun subscribeArtist(
         userId: String,
         artistId: String,
-    ) {
-        viewModelScope.launch {
-            NetworkRepo.subscribeArtist(appSession.csrfToken, userId, artistId, true).collect { state ->
-                _subscribeArtistFlow.emit(state)
-                if (state is PageState.Success) {
-                    HAnalytics.logEvent(
-                        FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
-                        FirebaseConstants.PARAM_METHOD to artistId,
-                        FirebaseConstants.PARAM_IS_CANCEL to false,
-                        FirebaseConstants.PARAM_RESULT to "success",
-                    )
-                    _hanimeVideoFlow.update {
-                        it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = true)))
-                    }
-                } else if (state is PageState.Error) {
-                    HAnalytics.logEvent(
-                        FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
-                        FirebaseConstants.PARAM_METHOD to artistId,
-                        FirebaseConstants.PARAM_IS_CANCEL to false,
-                        FirebaseConstants.PARAM_RESULT to "failure",
-                        FirebaseConstants.PARAM_REASON to state.throwable.message,
-                    )
-                }
-            }
-        }
-    }
+    ) = subscribeArtistInternal(userId, artistId, subscribe = true)
 
     fun unsubscribeArtist(
         userId: String,
         artistId: String,
-    ) {
+    ) = subscribeArtistInternal(userId, artistId, subscribe = false)
+
+    private fun subscribeArtistInternal(userId: String, artistId: String, subscribe: Boolean) {
         viewModelScope.launch {
-            NetworkRepo.subscribeArtist(appSession.csrfToken, userId, artistId, false).collect { state ->
-                _subscribeArtistFlow.emit(state)
+            NetworkRepo.subscribeArtist(appSession.csrfToken.value, userId, artistId, subscribe).collect { state ->
+                HAnalytics.logResult(
+                    FirebaseConstants.EVENT_SUBSCRIBE_ARTIST, state,
+                    FirebaseConstants.PARAM_METHOD to artistId,
+                    FirebaseConstants.PARAM_IS_CANCEL to !subscribe,
+                )
                 if (state is PageState.Success) {
-                    HAnalytics.logEvent(
-                        FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
-                        FirebaseConstants.PARAM_METHOD to artistId,
-                        FirebaseConstants.PARAM_IS_CANCEL to true,
-                        FirebaseConstants.PARAM_RESULT to "success",
-                    )
                     _hanimeVideoFlow.update {
-                        it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = false)))
+                        it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = subscribe)))
                     }
-                } else if (state is PageState.Error) {
-                    HAnalytics.logEvent(
-                        FirebaseConstants.EVENT_SUBSCRIBE_ARTIST,
-                        FirebaseConstants.PARAM_METHOD to artistId,
-                        FirebaseConstants.PARAM_IS_CANCEL to true,
-                        FirebaseConstants.PARAM_RESULT to "failure",
-                        FirebaseConstants.PARAM_REASON to state.throwable.message,
-                    )
                 }
             }
         }
     }
 
-    // boolean: 成功 or 失敗，String: 提示信息
-    private val _modifyHKeyframeFlow = MutableSharedFlow<Pair<Boolean, String>>()
-    val modifyHKeyframeFlow = _modifyHKeyframeFlow.asSharedFlow()
     private val _forceRefresh = MutableSharedFlow<Unit>(replay = 1)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeKeyframe(videoCode: String): Flow<HKeyframeEntity?> {
         return _forceRefresh
@@ -537,26 +443,33 @@ class VideoViewModel @Inject constructor(
                 DatabaseRepo.HKeyframe.observe(videoCode).flowOn(Dispatchers.IO)
             }
     }
-    fun appendHKeyframe(videoCode: String, title: String, hKeyframe: HKeyframeEntity.Keyframe) {
+
+    /** [existing] 为该影片当前已保存的关键帧实体，用于保存间隔校验；没有则为 null。 */
+    fun appendHKeyframe(
+        existing: HKeyframeEntity?,
+        videoCode: String,
+        title: String,
+        hKeyframe: HKeyframeEntity.Keyframe,
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            run {
-                this@VideoViewModel.hKeyframes?.keyframes?.forEach { keyframeInDb ->
-                    if (abs(keyframeInDb.position - hKeyframe.position) < MIN_H_KEYFRAME_SAVE_INTERVAL) {
-                        Log.d("HKeyframe", "append_hkeyframe:time conflict: $keyframeInDb")
-                        _modifyHKeyframeFlow.emit(
-                            false to context.getString(
-                                R.string.interval_must_greater_than_d,
-                                MIN_H_KEYFRAME_SAVE_INTERVAL / 1_000L
-                            )
-                        )
-                        return@run
-                    }
-                }
-                DatabaseRepo.HKeyframe.appendKeyframe(videoCode, title, hKeyframe)
-                Log.d("HKeyframe", "append_hkeyframe:$hKeyframe DONE!")
-                _modifyHKeyframeFlow.emit(true to context.getString(R.string.add_success))
-                _forceRefresh.emit(Unit)
+            val conflict = existing?.keyframes?.any { keyframeInDb ->
+                abs(keyframeInDb.position - hKeyframe.position) < MIN_H_KEYFRAME_SAVE_INTERVAL
+            } == true
+            if (conflict) {
+                Log.d("HKeyframe", "append_hkeyframe:time conflict: $hKeyframe")
+                _effects.emit(
+                    VideoEffect.Toast(
+                        R.string.interval_must_greater_than_d,
+                        GlobalToasts.ToastLevel.ERROR,
+                        listOf(MIN_H_KEYFRAME_SAVE_INTERVAL / 1_000L),
+                    )
+                )
+                return@launch
             }
+            DatabaseRepo.HKeyframe.appendKeyframe(videoCode, title, hKeyframe)
+            Log.d("HKeyframe", "append_hkeyframe:$hKeyframe DONE!")
+            _effects.emit(VideoEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
+            _forceRefresh.emit(Unit)
         }
     }
 

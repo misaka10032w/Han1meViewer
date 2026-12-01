@@ -43,7 +43,7 @@ import com.yenaly.han1meviewer.logout
 import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.GlobalToasts
 import com.yenaly.han1meviewer.ui.navigation.main.VideoRoute
-import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.screen.main.MainActivityContent
 import com.yenaly.han1meviewer.util.ActivityManager
 import com.yenaly.han1meviewer.util.ClipboardVideoLinkGuard
@@ -245,11 +245,6 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
     override fun onStop() {
         super.onStop()
         unregisterReceiver(pipActionReceiver)
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        // Navigation 3 无 NavController.navigateUp；返回交给系统返回处理（NavDisplay）。
-        return super.onSupportNavigateUp()
     }
 
     private fun showClipboardLinkSnackbar(videoCode: String) {

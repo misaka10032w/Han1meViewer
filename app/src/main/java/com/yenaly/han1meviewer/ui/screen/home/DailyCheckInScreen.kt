@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -36,6 +37,7 @@ import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.DailyCheckInUiState
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.createCalendarEvent
 import com.yenaly.han1meviewer.ui.screen.home.dailycheckin.updateReportWindowMode
 import com.yenaly.han1meviewer.ui.viewmodel.CheckInCalendarViewModel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 import java.time.YearMonth
@@ -260,17 +262,20 @@ fun DailyCheckInScreen(
         onDismiss = { suckBackDialogDate = null },
     )
 
+    // 对话框仍用回调 API；VM 已改为挂起函数，这里在 UI 边界桥接
+    val dialogScope = rememberCoroutineScope()
+
     checkInDialogDate?.let { date ->
         CheckInDialog(
             date = date,
-            onLoadRecords = { d, cb -> viewModel.getRecordsByDate(d, cb) },
-            onLoadWatchHistory = { limit, cb -> viewModel.getRecentWatchHistory(limit, cb) },
-            onLoadSideDishCoverMap = { records, cb -> viewModel.getSideDishCoverMap(records, cb) },
-            onGetCountByDate = { d, cb -> viewModel.getCountByDate(d, cb) },
+            onLoadRecords = { d, cb -> dialogScope.launch { cb(viewModel.getRecordsByDate(d)) } },
+            onLoadWatchHistory = { limit, cb -> dialogScope.launch { cb(viewModel.getRecentWatchHistory(limit)) } },
+            onLoadSideDishCoverMap = { records, cb -> dialogScope.launch { cb(viewModel.getSideDishCoverMap(records)) } },
+            onGetCountByDate = { d, cb -> dialogScope.launch { cb(viewModel.getCountByDate(d)) } },
             onAddRecord = { d, time, type, sideDishes, feeling ->
                 viewModel.addRecord(d, time, type, sideDishes, feeling)
             },
-            onDeleteRecord = { record, onDone -> viewModel.deleteRecord(record, onDone) },
+            onDeleteRecord = { record, onDone -> dialogScope.launch { viewModel.deleteRecord(record); onDone() } },
             onNavigateToVideo = onNavigateToVideo,
             onEasterEgg = { msg -> showEasterEgg = msg },
             onDismiss = { checkInDialogDate = null },

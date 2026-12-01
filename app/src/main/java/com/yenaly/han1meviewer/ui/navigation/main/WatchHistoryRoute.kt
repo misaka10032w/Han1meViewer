@@ -3,7 +3,7 @@ package com.yenaly.han1meviewer.ui.navigation.main
 import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.ui.screen.home.WatchHistoryTabScreen
-import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.OnlineWatchHistoryViewModel
 
 @Composable

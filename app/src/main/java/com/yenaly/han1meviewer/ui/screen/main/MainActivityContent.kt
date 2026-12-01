@@ -45,7 +45,7 @@ import com.yenaly.han1meviewer.ui.navigation.main.handleMainIntent
 import com.yenaly.han1meviewer.ui.navigation.main.navigateTopLevelDestination
 import com.yenaly.han1meviewer.ui.navigation.rememberNavigationState
 import com.yenaly.han1meviewer.ui.navigation.settings.buildDomainOptions
-import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.util.HAnalytics
 import com.yenaly.han1meviewer.util.getUpdateIfExists

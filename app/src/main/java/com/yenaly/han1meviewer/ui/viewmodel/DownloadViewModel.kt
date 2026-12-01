@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class DownloadViewModel @Inject constructor() : ViewModel() {
 
-    private val _downloaded = MutableStateFlow(mutableListOf<VideoWithCategories>())
-    val downloaded = _downloaded.asStateFlow()
+    private val _downloaded = MutableStateFlow<List<VideoWithCategories>>(emptyList())
+    val downloaded: StateFlow<List<VideoWithCategories>> = _downloaded.asStateFlow()
 
     /**
      * 下载分组列表的状态流

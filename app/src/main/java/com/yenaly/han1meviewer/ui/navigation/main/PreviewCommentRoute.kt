@@ -74,7 +74,6 @@ fun PreviewCommentRouteScreen(
         viewModel.setChildCommentId(targetDateCode, null)
         viewModel.clearVideoReplyList()
         viewModel.clearCommentData()
-        viewModel.code = targetDateCode
         currentDateCode = targetDateCode
     }
     val childSheetState = rememberBottomSheetState(
@@ -92,7 +91,6 @@ fun PreviewCommentRouteScreen(
     val reportMessages = remember { kotlinx.coroutines.flow.MutableSharedFlow<CommentMessage>() }
 
     LaunchedEffect(currentDateCode) {
-        viewModel.code = currentDateCode
         if (!initialPrefetchConsumed &&
             currentDateCode == route.dateCode &&
             hasPrefetchedComments
@@ -110,14 +108,6 @@ fun PreviewCommentRouteScreen(
             .tag(PreviewCommentPrefetcher.Scope.PREVIEW_COMMENT_ACTIVITY)
         onDispose {
             PreviewCommentPrefetcher.bye(PreviewCommentPrefetcher.Scope.PREVIEW_COMMENT_ACTIVITY)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        commentState.collect { state ->
-            if (state is PageState.Success) {
-                viewModel.currentUserId = state.info.items.currentUserId
-            }
         }
     }
 

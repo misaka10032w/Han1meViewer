@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewDetailScreen
 import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewScreen
-import com.yenaly.han1meviewer.ui.screen.home.preview.getchupreview.GetchuPreviewViewModel
+import com.yenaly.han1meviewer.ui.viewmodel.GetchuPreviewViewModel
 
 @Composable
 fun GetchuPreviewRouteScreen(

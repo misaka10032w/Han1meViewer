@@ -33,7 +33,7 @@ class WatchLaterSubViewModel @Inject constructor(
                     listCode = "save",
                     videoCode = videoCode,
                     isChecked = false,
-                    csrfToken = appSession.csrfToken,
+                    csrfToken = appSession.csrfToken.value,
                 )
             },
             emitTo = _deleteMyWatchLaterFlow,

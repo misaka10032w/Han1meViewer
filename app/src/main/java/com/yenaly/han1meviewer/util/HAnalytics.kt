@@ -17,6 +17,7 @@ import com.yenaly.han1meviewer.logic.exception.IPBlockedException
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.network.HProxySelector
+import com.yenaly.han1meviewer.logic.state.PageState
 import javax.net.ssl.SSLHandshakeException
 
 /**
@@ -138,6 +139,27 @@ object HAnalytics {
      */
     fun logNetworkError(source: String, throwable: Throwable) {
         logError(FirebaseConstants.EVENT_NETWORK_ERROR, source, throwable)
+    }
+
+    /**
+     * 写操作的统一结果埋点：Success 记 success，Error 记 failure 并附带原因，
+     * Loading / Empty / NoMoreData 不记。
+     */
+    fun logResult(eventName: String, state: PageState<*>, vararg params: Pair<String, Any?>) {
+        when (state) {
+            is PageState.Success ->
+                logEvent(eventName, *params, FirebaseConstants.PARAM_RESULT to "success")
+
+            is PageState.Error ->
+                logEvent(
+                    eventName,
+                    *params,
+                    FirebaseConstants.PARAM_RESULT to "failure",
+                    FirebaseConstants.PARAM_REASON to state.throwable.message,
+                )
+
+            else -> Unit
+        }
     }
 
     /**

@@ -9,6 +9,7 @@ import com.yenaly.han1meviewer.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimePreview
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.state.PageStateCache
 import com.yenaly.han1meviewer.util.TagLocalizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class PreviewViewModel @Inject constructor() : ViewModel() {
 
-    private val previewCache = linkedMapOf<String, PageState<HanimePreview>>()
+    private val previewCache = PageStateCache<String, PageState<HanimePreview>>()
     private val enrichAttempted = mutableSetOf<String>()
     private val enriching = mutableSetOf<String>()
     private var currentPreviewDate: String? = null
@@ -35,7 +36,7 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
     fun getHanimePreview(date: String) {
         currentPreviewDate = date
         viewModelScope.launch {
-            previewCache[date]?.let {
+            previewCache.get(date)?.let {
                 _previewFlow.value = it
                 return@launch
             }
@@ -43,12 +44,12 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
             val preview = loadPreview(date).withLocalizedTags()
             _previewFlow.value = preview
             if (preview is PageState.Success) {
-                previewCache[date] = preview
+                previewCache.put(date, preview)
             }
         }
     }
 
-    fun getCachedPreview(date: String): PageState<HanimePreview>? = previewCache[date]
+    fun getCachedPreview(date: String): PageState<HanimePreview>? = previewCache.get(date)
 
     /**
      * 新番預告頁面現在直接使用「新番預告」搜索結果首頁的列表。
@@ -67,7 +68,7 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
      */
     fun enrichPreview(date: String, videoCode: String?) {
         if (videoCode.isNullOrBlank()) return
-        val cached = previewCache[date] as? PageState.Success ?: return
+        val cached = previewCache.get(date) as? PageState.Success ?: return
         val index = cached.info.previewInfo.indexOfFirst { it.videoCode == videoCode }
         if (index < 0) return
         val oldInfo = cached.info.previewInfo[index]
@@ -84,7 +85,7 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
                     .first { it !is PageState.Loading }
                 if (videoState !is PageState.Success) return@launch
 
-                val current = previewCache[date] as? PageState.Success ?: return@launch
+                val current = previewCache.get(date) as? PageState.Success ?: return@launch
                 val currentIndex =
                     current.info.previewInfo.indexOfFirst { it.videoCode == videoCode }
                 if (currentIndex < 0) return@launch
@@ -111,7 +112,7 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
                     previewInfo = newList,
                 )
                 val updatedState = PageState.Success(updated)
-                previewCache[date] = updatedState
+                previewCache.put(date, updatedState)
                 enriched = true
                 if (currentPreviewDate == date &&
                     _previewFlow.value is PageState.Success

@@ -3,7 +3,6 @@ import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 
-import android.os.Parcelable
 import android.util.Log
 import android.util.SparseArray
 import androidx.lifecycle.SavedStateHandle
@@ -28,6 +27,7 @@ import com.yenaly.han1meviewer.util.unsafeLazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -72,12 +72,12 @@ class SearchViewModel @Inject constructor(
         get() = state["broad"] ?: false
         set(value) { state["broad"] = value }
 
-    /**
-     * 搜索结果中是否隐藏已观看的视频（由搜索结果页右侧按钮切换）。
-     */
-    var hideWatched: Boolean
-        get() = state["hideWatched"] ?: false
-        set(value) { state["hideWatched"] = value }
+    /** 搜索结果中是否隐藏已观看的视频（由搜索结果页右侧按钮切换）。 */
+    val hideWatched: StateFlow<Boolean> = state.getStateFlow("hideWatched", false)
+
+    fun setHideWatched(value: Boolean) {
+        state["hideWatched"] = value
+    }
 
     var duration: String?
         get() = state["duration"]
@@ -132,7 +132,6 @@ class SearchViewModel @Inject constructor(
     // 上一次请求的参数指纹：参数相同视为下拉刷新（保留结果），否则视为新搜索（清空重载）
     private var lastRequestKey: String? = null
     private var currentRequest: SearchRequest? = null
-    var recyclerViewState: Parcelable? = null
 
     private val searchLoader = PagedListLoader.ofItems(
         scope = viewModelScope,
@@ -185,7 +184,6 @@ class SearchViewModel @Inject constructor(
         duration = null
         tagMap.clear()
         brandMap.clear()
-        recyclerViewState = null
         gridFirstVisibleItemIndex = 0
         gridFirstVisibleItemScrollOffset = 0
         searchLoader.clear()
@@ -296,10 +294,18 @@ class SearchViewModel @Inject constructor(
             Log.d("delete_search_hty", "$query DONE!")
         }
     }
-    val refreshTriggerFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** 一次性 UI 效果：新搜索已由 VM 发起，页面只需同步输入框并回到顶部。 */
+    sealed interface SearchEffect {
+        data object NewSearchStarted : SearchEffect
+    }
+
+    private val _effects = MutableSharedFlow<SearchEffect>(extraBufferCapacity = 1)
+    val effects = _effects.asSharedFlow()
+
+    /** 高级搜索面板触发：由 VM 直接用当前条件发起首页请求，不再经页面转一圈。 */
     fun triggerNewSearch() {
-        clearHanimeSearchResult()
-        refreshTriggerFlow.tryEmit(Unit)
+        getHanimeSearchResult(1, query, genre, sort, broad, getSearchDate(), duration, tagFlatten(tagMap), brandFlatten(brandMap))
+        _effects.tryEmit(SearchEffect.NewSearchStarted)
     }
     fun restoreSearchMap(history: HanimeAdvancedSearchHistoryEntity) {
         with(this) {
@@ -325,6 +331,18 @@ class SearchViewModel @Inject constructor(
             }
         }
     }
+    fun flattenTags(): Set<String> = tagFlatten(tagMap)
+    fun flattenBrands(): Set<String> = brandFlatten(brandMap)
+
+    private fun tagFlatten(map: SparseArray<Set<SearchOption>>): Set<String> {
+        val r = mutableSetOf<String>(); for (i in 0 until map.size()) {
+            map.valueAt(i).mapNotNullTo(r) { it.searchKey }
+        }; return r
+    }
+
+    private fun brandFlatten(map: SparseArray<Set<SearchOption>>): Set<String> =
+        tagFlatten(map)
+
     private fun restoreDate(viewModel: SearchViewModel, date: String?) {
         if (date.isNullOrBlank()) {
             viewModel.year = null

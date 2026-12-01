@@ -1,6 +1,5 @@
 package com.yenaly.han1meviewer.ui.screen.search
 
-import android.util.SparseArray
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -79,7 +78,6 @@ import com.yenaly.han1meviewer.logic.entity.SearchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo.Companion.NORMAL
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
-import com.yenaly.han1meviewer.logic.model.SearchOption
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
@@ -135,7 +133,7 @@ fun SearchScreen(
     var isSearchFocused by remember { mutableStateOf(false) }
     var isCriteriaVisible by rememberSaveable { mutableStateOf(true) }
     var isLeavingScreen by remember { mutableStateOf(false) }
-    var hideWatched by rememberSaveable { mutableStateOf(viewModel.hideWatched) }
+    val hideWatched by viewModel.hideWatched.collectAsStateWithLifecycle()
 
     val refreshState = rememberPullToRefreshState()
     val gridState = rememberLazyGridState(
@@ -159,8 +157,8 @@ fun SearchScreen(
             viewModel.broad,
             viewModel.getSearchDate(),
             viewModel.duration,
-            tagFlatten(viewModel.tagMap),
-            brandFlatten(viewModel.brandMap)
+            viewModel.flattenTags(),
+            viewModel.flattenBrands()
         )
     }
 
@@ -201,8 +199,8 @@ fun SearchScreen(
             sort = viewModel.sort,
             duration = viewModel.duration,
             releaseDate = viewModel.getSearchDate(),
-            tagCount = tagFlatten(viewModel.tagMap).size,
-            brandCount = brandFlatten(viewModel.brandMap).size,
+            tagCount = viewModel.flattenTags().size,
+            brandCount = viewModel.flattenBrands().size,
             broad = viewModel.broad,
         )
     }
@@ -229,12 +227,16 @@ fun SearchScreen(
             doSearch()
         }
     }
-    // refreshTriggerFlow
+    // 高级搜索面板发起的新搜索：请求已由 VM 发出，这里只同步页面自身状态
     LaunchedEffect(Unit) {
-        viewModel.refreshTriggerFlow.collect {
+        viewModel.effects.collect {
+            if (it !is SearchViewModel.SearchEffect.NewSearchStarted) return@collect
             hasSearched = true
             searchQuery = viewModel.query.orEmpty()
-            doSearch(resetScroll = true)
+            // 回到顶部；不再调用 VM（请求已由 triggerNewSearch 发出）
+            viewModel.gridFirstVisibleItemIndex = 0
+            viewModel.gridFirstVisibleItemScrollOffset = 0
+            scope.launch { gridState.scrollToItem(0) }
         }
     }
 
@@ -349,8 +351,7 @@ fun SearchScreen(
             showWatchedFilter = hasSearched,
             hideWatched = hideWatched,
             onToggleHideWatched = {
-                hideWatched = !hideWatched
-                viewModel.hideWatched = hideWatched
+                viewModel.setHideWatched(!hideWatched)
             })
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -841,17 +842,6 @@ private fun ActiveSearchCriteria(
 // 辅助
 // ─────────────────────────────────────────────
 
-private fun tagFlatten(map: SparseArray<Set<SearchOption>>): Set<String> {
-    val r = mutableSetOf<String>(); for (i in 0 until map.size()) {
-        map.valueAt(i).mapNotNullTo(r) { it.searchKey }
-    }; return r
-}
-
-private fun brandFlatten(map: SparseArray<Set<SearchOption>>): Set<String> {
-    val r = mutableSetOf<String>(); for (i in 0 until map.size()) {
-        map.valueAt(i).mapNotNullTo(r) { it.searchKey }
-    }; return r
-}
 
 // ─────────────────────────────────────────────
 // Preview

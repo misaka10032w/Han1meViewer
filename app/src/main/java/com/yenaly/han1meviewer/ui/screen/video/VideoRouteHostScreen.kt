@@ -167,8 +167,7 @@ fun VideoRouteHostScreen(
         .windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
-    commentViewModel.code = route.videoCode
-    viewModel.fromDownload = route.videoCode == "-1" || route.localUri != null
+    val fromDownload = route.videoCode == "-1" || route.localUri != null
 
     var checkedQuality by remember(route.videoCode, route.localUri) {
         mutableStateOf<String?>(null)
@@ -455,7 +454,7 @@ fun VideoRouteHostScreen(
             }
 
             override fun onPipModeChanged(isInPip: Boolean) {
-                viewModel.setPipMode(isInPip)
+                viewModel.setPipMode(isInPip, route.videoCode)
                 if (isInPip) {
                     updatePipAction()
                 }
@@ -473,7 +472,7 @@ fun VideoRouteHostScreen(
         onDispose {
             // 条件注销：旧页销毁不能覆盖新页的注册（否则 PiP 事件无人接收）
             activity.unregisterVideoHost(pageHost)
-            viewModel.setPipMode(false)
+            viewModel.setPipMode(false, route.videoCode)
         }
     }
 
@@ -490,7 +489,7 @@ fun VideoRouteHostScreen(
     // 被覆盖的页面不预加载（避免其内核抢占全局 mpv、毒化可见页）
     val currentIsBackStackTop by rememberUpdatedState(isBackStackTop)
 
-    LaunchedEffect(route.videoCode, route.localUri, viewModel.fromDownload) {
+    LaunchedEffect(route.videoCode, route.localUri, fromDownload) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
             viewModel.hanimeVideoStateFlow.collect { state ->
                 when (state) {
@@ -515,7 +514,7 @@ fun VideoRouteHostScreen(
                             savedProgressMs = history?.progress ?: 0L,
                             posterUrl = state.info.coverUrl,
                         )
-                        if (!viewModel.fromDownload) {
+                        if (!fromDownload) {
                             viewModel.insertWatchHistory(
                                 WatchHistoryEntity(
                                     state.info.coverUrl,
@@ -549,7 +548,6 @@ fun VideoRouteHostScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
             viewModel.observeKeyframe(route.videoCode).collect {
                 keyframeEntity = it
-                viewModel.hKeyframes = it
             }
         }
     }
@@ -557,7 +555,7 @@ fun VideoRouteHostScreen(
     // ---------------- 播放状态联动（滚动锁定 / 已看 / 自动连播） ----------------
 
     fun markWatchedIfReachedThreshold() {
-        if (viewModel.fromDownload) return
+        if (fromDownload) return
         val duration = controller.durationMs
         val position = controller.currentPositionMs
         if (duration > 0 && position * 100 >= duration * Preferences.watchedProgressThreshold) {
@@ -568,7 +566,7 @@ fun VideoRouteHostScreen(
     }
 
     fun autoPlayNextIfEnabled() {
-        if (viewModel.fromDownload || !Preferences.autoPlayNext) return
+        if (fromDownload || !Preferences.autoPlayNext) return
         val videos = viewModel.hanimeVideoFlow.value?.playlist?.video.orEmpty()
         if (videos.isEmpty()) return
         val currentIndex = videos.indexOfFirst { it.videoCode == route.videoCode }
@@ -632,48 +630,19 @@ fun VideoRouteHostScreen(
         withContext(Dispatchers.Default) {
             checkBadGuy(activity, R.raw.akarin)
         }
-        viewModel.videoCode = route.videoCode
         viewModel.getHanimeVideo(route.videoCode, route.localUri)
     }
 
+    // 写操作结果统一以 Effect 发出，页面只负责展示
     LaunchedEffect(viewModel) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
-            viewModel.modifyHKeyframeFlow.collect { (success, reason) ->
-                val level = if (success) GlobalToasts.ToastLevel.SUCCESS else GlobalToasts.ToastLevel.ERROR
-                GlobalToasts.show(reason, level = level)
-            }
-        }
-    }
-
-    LaunchedEffect(viewModel) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
-            viewModel.modifyMyListFlow.collect { state ->
-                when (state) {
-                    PageState.NoMoreData, PageState.Empty -> Unit
-                    is PageState.Error -> GlobalToasts.show(
-                        activity.getString(R.string.add_failed),
-                        level = GlobalToasts.ToastLevel.ERROR,
+            viewModel.effects.collect { effect ->
+                when (effect) {
+                    is VideoViewModel.VideoEffect.Toast -> GlobalToasts.show(
+                        activity.getString(effect.resId, *effect.formatArgs.toTypedArray()),
+                        level = effect.level,
                     )
-
-                    is PageState.Success -> GlobalToasts.show(
-                        activity.getString(R.string.add_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-
-                    PageState.Loading -> Unit
                 }
-            }
-        }
-    }
-
-    LaunchedEffect(viewModel, route.videoCode) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.CREATED) {
-            viewModel.loadDownloadedFlow.collect { entity ->
-                val newQuality = checkedQuality ?: return@collect
-                pendingDownloadPrompt = DownloadPromptState(
-                    newQuality = newQuality,
-                    oldQuality = entity?.quality,
-                )
             }
         }
     }
@@ -683,6 +652,7 @@ fun VideoRouteHostScreen(
             context = activity,
             scope = scope,
             viewModel = viewModel,
+            videoCode = route.videoCode,
             genres = genres,
             requestStoragePermission = { onGranted, onDenied, onPermanentlyDenied ->
                 (activity as PermissionRequester).requestStoragePermission(
@@ -803,13 +773,13 @@ fun VideoRouteHostScreen(
     val isTabletLandscape =
         useLargeVideoLayout && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val showSplitLayout = isTabletLandscape && !isInPipMode
-    val relatedAsTab = !viewModel.fromDownload && Preferences.relatedVideoAsTab
+    val relatedAsTab = !fromDownload && Preferences.relatedVideoAsTab
 
     var isSidePaneCollapsed by rememberSaveable { mutableStateOf(false) }
 
     // 简介底部是否内嵌相关影片
     LaunchedEffect(relatedAsTab, showSplitLayout) {
-        viewModel.hideRelatedInIntro = relatedAsTab || showSplitLayout
+        viewModel.setHideRelatedInIntro(relatedAsTab || showSplitLayout)
     }
 
     // 播放器高度（px，沿用 VideoHostUiState.playerHeightDp 的像素语义）
@@ -873,12 +843,12 @@ fun VideoRouteHostScreen(
                     scrollEnabled = playerUiState.state !in setOf(
                         PlayerState.PREPARING, PlayerState.BUFFERING, PlayerState.PLAYING,
                     ),
-                    initialCollapsed = !viewModel.isAppBarExpanded(route.videoCode),
+                    initialCollapsed = !viewModel.isAppBarExpanded,
                     onCollapseRatioChange = { ratio ->
                         val expanded = ratio < 0.5f
                         if (expanded != lastReportedExpanded) {
                             lastReportedExpanded = expanded
-                            viewModel.setAppBarExpanded(route.videoCode, expanded)
+                            viewModel.setAppBarExpanded(expanded)
                         }
                     },
                     modifier = Modifier
@@ -901,7 +871,7 @@ fun VideoRouteHostScreen(
                             videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value,
                             viewModel = viewModel,
                             commentViewModel = commentViewModel,
-                            fromDownload = viewModel.fromDownload,
+                            fromDownload = fromDownload,
                             pendingDownloadPrompt = pendingDownloadPrompt,
                             actions = actions,
                             stringLongPressShare = stringLongPressShare,
@@ -979,12 +949,12 @@ fun VideoRouteHostScreen(
                                         PlayerState.BUFFERING,
                                         PlayerState.PLAYING,
                                     ),
-                                    initialCollapsed = !viewModel.isAppBarExpanded(route.videoCode),
+                                    initialCollapsed = !viewModel.isAppBarExpanded,
                                     onCollapseRatioChange = { ratio ->
                                         val expanded = ratio < 0.5f
                                         if (expanded != lastReportedExpanded) {
                                             lastReportedExpanded = expanded
-                                            viewModel.setAppBarExpanded(route.videoCode, expanded)
+                                            viewModel.setAppBarExpanded(expanded)
                                         }
                                     },
                                     modifier = Modifier.fillMaxSize(),
@@ -1044,7 +1014,7 @@ fun VideoRouteHostScreen(
                                     videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value,
                                     viewModel = viewModel,
                                     commentViewModel = commentViewModel,
-                                    fromDownload = viewModel.fromDownload,
+                                    fromDownload = fromDownload,
                                     pendingDownloadPrompt = pendingDownloadPrompt,
                                     actions = actions,
                                     stringLongPressShare = stringLongPressShare,
@@ -1135,6 +1105,7 @@ fun VideoRouteHostScreen(
             dismissText = activity.getString(R.string.cancel),
             onConfirm = {
                 viewModel.appendHKeyframe(
+                    keyframeEntity,
                     route.videoCode,
                     title,
                     HKeyframeEntity.Keyframe(position = currentPosition, prompt = null),
