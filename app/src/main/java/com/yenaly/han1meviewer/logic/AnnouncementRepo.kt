@@ -2,8 +2,8 @@ package com.yenaly.han1meviewer.logic
 
 import android.util.Log
 import com.google.firebase.database.FirebaseDatabase
-import com.yenaly.han1meviewer.FIREBASE_REALTIME_DATABASE
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.constant.FIREBASE_REALTIME_DATABASE
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.model.Announcement
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume

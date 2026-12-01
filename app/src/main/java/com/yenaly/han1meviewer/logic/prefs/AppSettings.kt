@@ -1,9 +1,7 @@
 package com.yenaly.han1meviewer.logic.prefs
 
 import androidx.core.net.toUri
-import com.yenaly.han1meviewer.HanimeConstants
-import com.yenaly.han1meviewer.HorizontalCardCountConfig
-import com.yenaly.han1meviewer.SearchGridColumnsConfig
+import com.yenaly.han1meviewer.constant.HanimeConstants
 import com.yenaly.han1meviewer.base.AppDisplayDensity
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.logic.network.HProxySelector

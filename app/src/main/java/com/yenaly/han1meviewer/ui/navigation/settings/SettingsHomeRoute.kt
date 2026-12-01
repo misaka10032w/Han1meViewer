@@ -21,8 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.component.lazy.LazyColumn
-import com.yenaly.han1meviewer.ui.screen.settings.SettingsCategoryItem
+import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
+import com.yenaly.han1meviewer.ui.settings.screen.SettingsCategoryItem
 
 /**
  * 设置首页。

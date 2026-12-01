@@ -5,9 +5,9 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
 import com.yenaly.han1meviewer.base.BaseActivity
-import com.yenaly.han1meviewer.ui.screen.login.ManualInputCookiesScreen
+import com.yenaly.han1meviewer.ui.account.screen.login.ManualInputCookiesScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.util.HAnalytics
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint

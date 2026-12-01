@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.datastore.core.DataMigration
-import com.yenaly.han1meviewer.HorizontalCardCountConfig
-import com.yenaly.han1meviewer.SearchGridColumnsConfig
 import java.io.File
 
 /**

@@ -32,10 +32,10 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
-import com.yenaly.han1meviewer.ui.navigation.main.navigateSettingsCategoryDestination
-import com.yenaly.han1meviewer.ui.screen.settings.SettingsCategoryItem
-import com.yenaly.han1meviewer.util.findActivityOrNull
-import com.yenaly.han1meviewer.util.logScreenViewEvent
+import com.yenaly.han1meviewer.ui.navigation.navigateSettingsCategoryDestination
+import com.yenaly.han1meviewer.ui.settings.screen.SettingsCategoryItem
+import com.yenaly.han1meviewer.util.ext.findActivityOrNull
+import com.yenaly.han1meviewer.util.analytics.logScreenViewEvent
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable

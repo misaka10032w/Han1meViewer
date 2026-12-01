@@ -9,7 +9,7 @@ package com.yenaly.han1meviewer.logic.state
  * - [Empty]：加载成功但没有内容
  * - [Error]：加载失败；[Error.cachedInfo] 非空表示仍可展示旧数据
  *
- * UI 统一经 [com.yenaly.han1meviewer.ui.component.PageContent] 消费。
+ * UI 统一经 [com.yenaly.han1meviewer.ui.component.list.PageContent] 消费。
  */
 sealed class PageState<out T> {
     data class Success<out T>(

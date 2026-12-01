@@ -2,12 +2,12 @@ package com.yenaly.han1meviewer.logic
 
 import android.annotation.SuppressLint
 import android.util.Log
-import com.yenaly.han1meviewer.EMPTY_STRING
-import com.yenaly.han1meviewer.HanimeConstants.HANIME_URL
-import com.yenaly.han1meviewer.HanimeResolution
-import com.yenaly.han1meviewer.LOCAL_DATE_FORMAT
-import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.Preferences.isAlreadyLogin
+import com.yenaly.han1meviewer.constant.EMPTY_STRING
+import com.yenaly.han1meviewer.constant.HanimeConstants.HANIME_URL
+import com.yenaly.han1meviewer.logic.model.HanimeResolution
+import com.yenaly.han1meviewer.constant.LOCAL_DATE_FORMAT
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.exception.ParseException
@@ -26,7 +26,8 @@ import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.toVideoCode
+import com.yenaly.han1meviewer.util.ext.applicationContext
+import com.yenaly.han1meviewer.util.toVideoCode
 import kotlinx.datetime.LocalDate
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -208,7 +209,7 @@ object Parser {
         return userHomePageLink.contains("/login") || username.isNullOrBlank()
     }
 
-    private fun getString(resId: Int) = com.yenaly.han1meviewer.util.applicationContext.getString(resId)
+    private fun getString(resId: Int) = applicationContext.getString(resId)
     fun Element?.extractHanimeInfo(selector: String = "div[class^=horizontal-card]"): MutableList<HanimeInfo> {
         val resultList = mutableListOf<HanimeInfo>()
         this?.select(selector)?.forEach { item ->
@@ -1143,7 +1144,7 @@ object Parser {
         val content = textClass.getOrNull(1)?.text()
             .throwIfParseNull(Parser::commentReply.name, "content")
         val thumbUp = postClass
-            .select("span[style]")?.getOrNull(1)
+            .select("span[style]").getOrNull(1)
             ?.text()?.toIntOrNull()
 
         val foreignId = postClass.getElementById("foreign_id")?.attr("value")

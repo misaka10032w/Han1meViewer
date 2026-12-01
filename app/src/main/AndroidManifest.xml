@@ -26,7 +26,7 @@
     </queries>
 
     <application
-        android:name=".HanimeApplication"
+        android:name=".app.HanimeApplication"
         android:allowBackup="true"
         android:hasFragileUserData="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -63,7 +63,7 @@
             android:initOrder="114514"
             tools:node="merge">
             <meta-data
-                android:name="com.yenaly.han1meviewer.HInitializer"
+                android:name="com.yenaly.han1meviewer.app.HInitializer"
                 android:value="androidx.startup" />
             <!-- WorkManager 按需初始化：HanimeApplication 提供 Hilt 的 WorkerFactory，用于创建 @HiltWorker -->
             <meta-data

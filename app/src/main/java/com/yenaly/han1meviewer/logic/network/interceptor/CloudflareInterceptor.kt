@@ -4,10 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import com.yenaly.han1meviewer.FirebaseConstants
+import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.ui.activity.CloudflareActivity
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.util.HAnalytics
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.util.concurrent.CountDownLatch

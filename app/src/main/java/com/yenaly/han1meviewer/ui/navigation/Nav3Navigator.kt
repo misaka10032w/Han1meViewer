@@ -12,9 +12,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
-import com.yenaly.han1meviewer.ui.navigation.main.HomeRoute
-import com.yenaly.han1meviewer.ui.navigation.main.MainDestinationSpec
-import com.yenaly.han1meviewer.ui.navigation.main.MainTopLevelDestination
 
 /**
  * Navigation 3 导航状态：每个顶层 Tab 一条独立返回栈（对应 Navigation 2 时代的

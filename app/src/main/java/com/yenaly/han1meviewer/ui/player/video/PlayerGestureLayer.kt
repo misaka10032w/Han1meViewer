@@ -17,9 +17,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import com.yenaly.han1meviewer.ui.player.PlayerDefaults
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
-import com.yenaly.han1meviewer.util.appScreenWidth
-import com.yenaly.han1meviewer.util.findActivityOrNull
-import com.yenaly.han1meviewer.util.statusBarHeight
+import com.yenaly.han1meviewer.util.ext.appScreenWidth
+import com.yenaly.han1meviewer.util.ext.findActivityOrNull
+import com.yenaly.han1meviewer.util.ext.statusBarHeight
 import kotlin.math.abs
 
 /**

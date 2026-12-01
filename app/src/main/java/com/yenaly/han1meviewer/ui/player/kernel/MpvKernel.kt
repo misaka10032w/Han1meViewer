@@ -9,12 +9,12 @@ import android.util.Log
 import android.view.Surface
 import androidx.core.net.toUri
 import com.yenaly.han1meviewer.BuildConfig
-import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.USER_AGENT
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.logic.network.HProxySelector
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
-import com.yenaly.han1meviewer.util.AnimeShaders
-import com.yenaly.han1meviewer.util.AnimeShaders.getCert
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.util.ui.AnimeShaders
+import com.yenaly.han1meviewer.util.ui.AnimeShaders.getCert
 import `is`.xyz.mpv.MPVLib
 import java.util.Collections
 import java.util.concurrent.Executors

@@ -12,12 +12,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.USER_AGENT
+import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
-import com.yenaly.han1meviewer.ui.screen.web.CloudflareScreen
+import com.yenaly.han1meviewer.ui.account.screen.login.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.util.HAnalytics
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint

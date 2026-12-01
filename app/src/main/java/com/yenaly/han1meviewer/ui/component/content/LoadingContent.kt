@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.animation.SittingCatLoadingAnimation
-import com.yenaly.han1meviewer.ui.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 
 /** 随机加载提示文案；[LoadingContent] 与 PageContent 的默认 loading 文案都走这里。 */
 @Composable

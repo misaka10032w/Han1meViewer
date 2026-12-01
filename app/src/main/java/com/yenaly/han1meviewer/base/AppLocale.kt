@@ -9,10 +9,10 @@ import android.content.res.Resources
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.base.AppLocale.applyRuntimeConfiguration
 import com.yenaly.han1meviewer.base.AppLocale.wrapForRuntime
-import com.yenaly.han1meviewer.util.findActivityOrNull
+import com.yenaly.han1meviewer.util.ext.findActivityOrNull
 import java.util.Locale
 
 /**
@@ -144,7 +144,7 @@ object AppLocale {
     }
 
     /**
-     * 配置变化后同步进程默认 Locale，供 [com.yenaly.han1meviewer.util.DisplayTextLocalizer]
+     * 配置变化后同步进程默认 Locale，供 [com.yenaly.han1meviewer.util.text.DisplayTextLocalizer]
      * 和日期/数字格式化使用；系统语言变化不重建 Activity 时尤其需要。
      */
     fun syncDefaultLocale(configuration: Configuration) {

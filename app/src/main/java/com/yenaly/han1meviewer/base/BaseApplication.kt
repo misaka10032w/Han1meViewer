@@ -5,8 +5,8 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import androidx.startup.Initializer
-import com.yenaly.han1meviewer.util.ActivityManager
-import com.yenaly.han1meviewer.util.applicationContext
+import com.yenaly.han1meviewer.util.ext.ActivityManager
+import com.yenaly.han1meviewer.util.ext.applicationContext
 import java.lang.ref.WeakReference
 
 /**

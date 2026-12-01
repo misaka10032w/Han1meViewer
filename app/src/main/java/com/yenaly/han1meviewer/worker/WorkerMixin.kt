@@ -1,7 +1,7 @@
 package com.yenaly.han1meviewer.worker
 
 import androidx.work.ListenableWorker
-import com.yenaly.han1meviewer.util.unsafeLazy
+import com.yenaly.han1meviewer.util.ext.unsafeLazy
 
 /**
  * @project Han1meViewer

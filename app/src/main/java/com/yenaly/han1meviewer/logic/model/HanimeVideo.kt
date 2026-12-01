@@ -1,6 +1,5 @@
 package com.yenaly.han1meviewer.logic.model
 
-import com.yenaly.han1meviewer.ResolutionLinkMap
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient

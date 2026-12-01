@@ -1,6 +1,6 @@
 package com.yenaly.han1meviewer.logic.network
 
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.prefs.AppSettingsStore
 import okhttp3.internal.proxy.NullProxySelector

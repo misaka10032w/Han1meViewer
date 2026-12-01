@@ -34,7 +34,7 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.displayRealWidthPx
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.prefs.AppearanceSettings
-import com.yenaly.han1meviewer.util.findActivityOrNull
+import com.yenaly.han1meviewer.util.ext.findActivityOrNull
 
 /** 外观的解析视图：原始值来自 AppSettings.appearance，字体缩放在这里转成枚举。 */
 data class AppearanceState(

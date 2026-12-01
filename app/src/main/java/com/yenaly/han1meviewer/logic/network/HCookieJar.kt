@@ -1,8 +1,8 @@
 package com.yenaly.han1meviewer.logic.network
 
 import android.util.Log
-import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.util.toLoginCookieList
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.util.net.toLoginCookieList
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl

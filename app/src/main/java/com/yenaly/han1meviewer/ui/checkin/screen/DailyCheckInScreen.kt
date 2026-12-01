@@ -1,0 +1,299 @@
+package com.yenaly.han1meviewer.ui.checkin.screen
+
+import android.app.Activity
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
+import com.yenaly.han1meviewer.ui.checkin.model.DailyCheckInEvent
+import com.yenaly.han1meviewer.ui.checkin.model.DailyCheckInUiState
+import com.yenaly.han1meviewer.ui.checkin.viewmodel.CheckInCalendarViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * 打卡日历页面 Screen 层。
+ *
+ * 作为 V-S-C 架构的胶水层：订阅 ViewModel 状态生成 [DailyCheckInUiState]，
+ * 将 [DailyCheckInEvent] 映射到 ViewModel 操作和导航。
+ *
+ * @param activity 宿主 Activity，用于全屏/方向控制
+ * @param onBack 返回回调
+ * @param onAddWidget 添加桌面小组件回调
+ * @param onNavigateToVideo 跳转到视频详情回调
+ * @param viewModel 打卡日历 ViewModel
+ */
+@Composable
+fun DailyCheckInScreen(
+    activity: Activity,
+    onBack: () -> Unit,
+    onAddWidget: () -> Unit,
+    onNavigateToVideo: (String) -> Unit,
+    viewModel: CheckInCalendarViewModel = hiltViewModel(),
+) {
+    UiEffectHost(effects = viewModel.effects)
+    var reportVisible by rememberSaveable { mutableStateOf(false) }
+    var isReportFullscreen by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(activity, isReportFullscreen) {
+        activity.updateReportWindowMode(isReportFullscreen)
+    }
+
+    DisposableEffect(activity) {
+        onDispose {
+            activity.updateReportWindowMode(false)
+        }
+    }
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val yearRecords by viewModel.yearRecords.collectAsStateWithLifecycle()
+    val yearStats by viewModel.yearStats.collectAsStateWithLifecycle()
+
+    val today = remember { LocalDate.now() }
+
+    var forgotDialogDate by remember { mutableStateOf<LocalDate?>(null) }
+    var suckBackDialogDate by remember { mutableStateOf<LocalDate?>(null) }
+    var calendarDialogDate by remember { mutableStateOf<LocalDate?>(null) }
+    var checkInDialogDate by remember { mutableStateOf<LocalDate?>(null) }
+    var easterEggMessage by remember { mutableStateOf("") }
+    var eggVisible by remember { mutableStateOf(false) }
+
+    var reportSelectedYear by remember { mutableIntStateOf(today.year) }
+    var reportViewMode by remember { mutableStateOf("year") }
+    var reportSelectedMonth by remember { mutableIntStateOf(today.monthValue) }
+
+    val anchorMonth = remember { YearMonth.now() }
+    val initialPage = Int.MAX_VALUE / 2
+    val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
+
+    LaunchedEffect(uiState.currentMonth) {
+        val monthsDiff = ChronoUnit.MONTHS.between(anchorMonth, uiState.currentMonth).toInt()
+        val targetPage = initialPage + monthsDiff
+        if (pagerState.currentPage != targetPage) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                val pageMonth = anchorMonth.plusMonths((page - initialPage).toLong())
+                if (pageMonth != uiState.currentMonth) {
+                    if (pageMonth.isAfter(uiState.currentMonth)) viewModel.nextMonth()
+                    else viewModel.previousMonth()
+                }
+            }
+    }
+
+    LaunchedEffect(easterEggMessage) {
+        if (easterEggMessage.isNotEmpty()) {
+            eggVisible = true
+            delay(1500.milliseconds)
+            eggVisible = false
+        }
+    }
+
+    val context = LocalContext.current
+
+    val handleEvent: (DailyCheckInEvent) -> Unit = { event ->
+        when (event) {
+            is DailyCheckInEvent.OnDateClick -> {
+                when {
+                    event.date.isAfter(today) -> {
+                        calendarDialogDate = event.date
+                    }
+
+                    event.date.isBefore(today) && (uiState.records[event.date] ?: 0) == 0 -> {
+                        forgotDialogDate = event.date
+                    }
+
+                    else -> {
+                        checkInDialogDate = event.date
+                    }
+                }
+            }
+
+            is DailyCheckInEvent.OnDateLongClick -> {
+                val count = uiState.records[event.date] ?: 0
+                if (count > 0 && event.date.isBefore(today)) {
+                    suckBackDialogDate = event.date
+                } else if (count > 0) {
+                    viewModel.clearCheckIn(event.date)
+                }
+            }
+
+            DailyCheckInEvent.OnPreviousMonth -> viewModel.previousMonth()
+            DailyCheckInEvent.OnNextMonth -> viewModel.nextMonth()
+            DailyCheckInEvent.OnTodayCheckIn -> {
+                checkInDialogDate = today
+            }
+
+            DailyCheckInEvent.OnTodayClear -> viewModel.clearCheckIn(today)
+            DailyCheckInEvent.OnShowReport -> {
+                reportVisible = true
+            }
+        }
+    }
+
+    val scrollBehavior = rememberPinnedAppBarScrollBehavior()
+    HanimeScaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        title = stringResource(R.string.has_cum),
+        onBack = onBack,
+        scrollBehavior = scrollBehavior,
+        actions = {
+            FilledIconButton(onClick = { reportVisible = true }) {
+                Icon(
+                    imageVector = Icons.Filled.DateRange,
+                    contentDescription = stringResource(R.string.checkin_report)
+                )
+            }
+            FilledIconButton(onClick = onAddWidget) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.add_widget)
+                )
+            }
+        },
+    ) { innerPadding ->
+        DailyCheckInContent(
+            paddingValues = innerPadding,
+            uiState = uiState,
+            onEvent = handleEvent,
+            onNavigateToVideo = onNavigateToVideo,
+            easterEggMessage = easterEggMessage,
+            eggVisible = eggVisible,
+            pagerState = pagerState,
+            anchorMonth = anchorMonth,
+            initialPage = initialPage,
+        )
+    }
+
+    ConfirmDialog(
+        visible = forgotDialogDate != null,
+        title = stringResource(R.string.forgot_title),
+        message = forgotDialogDate?.let {
+            stringResource(
+                R.string.forgot_message,
+                it.format(DateTimeFormatter.ofPattern("MM月dd日"))
+            )
+        } ?: "",
+        confirmText = stringResource(R.string.forgot_confirm),
+        dismissText = stringResource(R.string.forgot_dismiss),
+        onConfirm = {
+            forgotDialogDate?.let { checkInDialogDate = it }
+            forgotDialogDate = null
+        },
+        onDismiss = { forgotDialogDate = null },
+    )
+
+    ConfirmDialog(
+        visible = calendarDialogDate != null,
+        title = stringResource(R.string.calendar_dialog_title),
+        message = calendarDialogDate?.let {
+            stringResource(
+                R.string.calendar_dialog_message,
+                it.format(DateTimeFormatter.ofPattern("MM月dd日"))
+            )
+        } ?: "",
+        confirmText = stringResource(R.string.calendar_dialog_confirm),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            calendarDialogDate?.let { createCalendarEvent(context, it) }
+            calendarDialogDate = null
+        },
+        onDismiss = { calendarDialogDate = null },
+    )
+
+    ConfirmDialog(
+        visible = suckBackDialogDate != null,
+        title = stringResource(R.string.suck_back_title),
+        message = suckBackDialogDate?.let {
+            stringResource(
+                R.string.suck_back_message,
+                it.format(DateTimeFormatter.ofPattern("MM月dd日")),
+                uiState.records[it] ?: 0
+            )
+        } ?: "",
+        confirmText = stringResource(R.string.suck_back_confirm),
+        dismissText = stringResource(R.string.suck_back_dismiss),
+        onConfirm = {
+            suckBackDialogDate?.let {
+                viewModel.clearCheckIn(it)
+            }
+            suckBackDialogDate = null
+        },
+        onDismiss = { suckBackDialogDate = null },
+    )
+
+    // 对话框仍用回调 API；VM 已改为挂起函数，这里在 UI 边界桥接
+    val dialogScope = rememberCoroutineScope()
+
+    checkInDialogDate?.let { date ->
+        CheckInDialog(
+            date = date,
+            onLoadRecords = { d, cb -> dialogScope.launch { cb(viewModel.getRecordsByDate(d)) } },
+            onLoadWatchHistory = { limit, cb -> dialogScope.launch { cb(viewModel.getRecentWatchHistory(limit)) } },
+            onLoadSideDishCoverMap = { records, cb -> dialogScope.launch { cb(viewModel.getSideDishCoverMap(records)) } },
+            onGetCountByDate = { d, cb -> dialogScope.launch { cb(viewModel.getCountByDate(d)) } },
+            onAddRecord = { d, time, type, sideDishes, feeling ->
+                viewModel.addRecord(d, time, type, sideDishes, feeling)
+            },
+            onDeleteRecord = { record, onDone -> dialogScope.launch { viewModel.deleteRecord(record); onDone() } },
+            onNavigateToVideo = onNavigateToVideo,
+            onEasterEgg = { msg -> easterEggMessage = msg },
+            onDismiss = { checkInDialogDate = null },
+        )
+    }
+
+    if (reportVisible) {
+        ContributionReportDialog(
+            selectedYear = reportSelectedYear,
+            viewMode = reportViewMode,
+            selectedMonth = reportSelectedMonth,
+            yearRecords = yearRecords,
+            yearStats = yearStats,
+            onYearChange = { reportSelectedYear = it },
+            onViewModeChange = { reportViewMode = it },
+            onMonthChange = { reportSelectedMonth = it },
+            onDismiss = {
+                reportVisible = false
+                isReportFullscreen = false
+            },
+            isFullscreen = isReportFullscreen,
+            onToggleFullscreen = { isReportFullscreen = !isReportFullscreen },
+            onLoadYearRecords = { viewModel.loadYearRecords(it) },
+        )
+    }
+}

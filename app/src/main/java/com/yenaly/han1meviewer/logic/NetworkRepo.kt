@@ -1,10 +1,10 @@
 package com.yenaly.han1meviewer.logic
 
 import android.util.Log
-import com.yenaly.han1meviewer.EMPTY_STRING
-import com.yenaly.han1meviewer.NEW_ANIME_PREVIEW_GENRE
-import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.Preferences.isAlreadyLogin
+import com.yenaly.han1meviewer.constant.EMPTY_STRING
+import com.yenaly.han1meviewer.constant.NEW_ANIME_PREVIEW_GENRE
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.CloudFlareBlockedException
 import com.yenaly.han1meviewer.logic.exception.HanimeNotFoundException
@@ -22,9 +22,9 @@ import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.replaceBackupMediaCdnHost
-import com.yenaly.han1meviewer.util.HAnalytics
-import com.yenaly.han1meviewer.util.applicationContext
+import com.yenaly.han1meviewer.constant.replaceBackupMediaCdnHost
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import com.yenaly.han1meviewer.util.ext.applicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch

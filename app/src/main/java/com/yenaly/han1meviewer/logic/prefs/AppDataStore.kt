@@ -49,7 +49,7 @@ private const val COLLECT_RETRY_MAX = 5
 private const val COLLECT_RETRY_MILLIS = 200L
 
 /**
- * DataStore 实例与 store 的进程内唯一入口，由 [com.yenaly.han1meviewer.HInitializer] 在主进程启动期调用 [init]。
+ * DataStore 实例与 store 的进程内唯一入口，由 [com.yenaly.han1meviewer.app.HInitializer] 在主进程启动期调用 [init]。
  *
  * [init] 不阻塞：首个快照（含旧 SharedPreferences 迁移）在 IO 协程里预加载；
  * 同步读取路径（AppLocale.wrap 的 attachBaseContext、网络拦截器）通过 [DataStoreHolder.snapshot] 惰性等待同一个结果，

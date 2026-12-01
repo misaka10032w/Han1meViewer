@@ -6,8 +6,8 @@ import androidx.work.WorkManager
 import com.google.firebase.Firebase
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
-import com.yenaly.han1meviewer.FirebaseConstants
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.constant.FirebaseConstants
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.di.ApplicationScope
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.github.Latest

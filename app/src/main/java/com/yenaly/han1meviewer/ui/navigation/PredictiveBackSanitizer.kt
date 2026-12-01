@@ -13,8 +13,8 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.findViewTreeNavigationEventDispatcherOwner
 import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
-import com.yenaly.han1meviewer.Preferences
-import com.yenaly.han1meviewer.util.findActivityOrNull
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.util.ext.findActivityOrNull
 
 /**
  * 预测性返回（Predictive Back）progress 清洗层。

@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
-import com.yenaly.han1meviewer.HFileManager
+import com.yenaly.han1meviewer.util.file.HFileManager
 import com.yenaly.han1meviewer.logic.state.DownloadState
 import kotlinx.serialization.Serializable
 

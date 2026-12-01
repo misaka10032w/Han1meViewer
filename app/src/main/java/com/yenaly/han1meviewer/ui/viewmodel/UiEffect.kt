@@ -2,7 +2,7 @@ package com.yenaly.han1meviewer.ui.viewmodel
 
 import androidx.annotation.StringRes
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.component.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**

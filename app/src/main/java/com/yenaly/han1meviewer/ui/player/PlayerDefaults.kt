@@ -7,7 +7,7 @@ import com.yenaly.han1meviewer.ui.player.PlayerDefaults.speedArray
  * 播放器默认参数与常量。
  *
  * 从旧版 JZVD 播放器（`HJzvdStd`）的伴生对象常量迁移而来，
- * 供 [com.yenaly.han1meviewer.Preferences]、播放器内核与设置页共同使用，
+ * 供 [com.yenaly.han1meviewer.logic.prefs.Preferences]、播放器内核与设置页共同使用，
  * 避免各处散落魔法数字。
  */
 object PlayerDefaults {

@@ -34,34 +34,35 @@ Gradle 模块：
 
 ```text
 app/src/main/java/com/yenaly/han1meviewer/
-├── HanimeApplication.kt   @HiltAndroidApp；WorkManager Configuration.Provider
-├── HInitializer.kt        androidx.startup：预加载 DataStore 快照
-├── Preferences.kt         设置只读门面（getter 读同步快照）
-├── di/AppModule.kt        提供 AppSettingsStore / SessionStore / @ApplicationScope 协程域
-├── logic/                 数据、网络、解析、数据库、状态
-│   ├── network/           Retrofit Service、OkHttp、DNS、Cookie、更新服务
-│   ├── model/             业务模型和解析后的页面模型
-│   ├── dao/               Room DAO 和 Database
-│   ├── entity/            Room 实体和本地实体
-│   ├── state/             PageState、PagedList、PageStateCache、DownloadState
-│   ├── prefs/             AppDataStore、AppSettings、SessionState、旧 SP 迁移
-│   ├── session/           AppSession（进程级运行时状态，@Singleton）
-│   ├── NetworkRepo.kt     网络仓库入口
-│   ├── DatabaseRepo.kt    本地仓库入口（含 CheckInRecord / WatchHistory / HanimeDownload 等子对象）
-│   ├── AnnouncementRepo.kt 公告读取（Firebase Realtime Database）
-│   ├── BackupManager.kt   备份导出 / 导入（v2，含登录态）
-│   └── Parser.kt          HTML/JSON 解析入口
-├── ui/
-│   ├── activity/          MainActivity、登录、Cloudflare、手动 Cookie 页面
-│   ├── navigation/        主导航、设置导航、路由和安全跳转
-│   ├── screen/            Compose 页面
-│   ├── component/         Compose 组件、对话框原语、GlobalToasts、ActionPrompts、UiEffectHost
-│   ├── viewmodel/         页面 ViewModel、UiEffect、PagedListLoader
-│   ├── player/            Compose 播放器（内核抽象、控制器、Surface、控件）
-│   └── theme/             Compose 主题、颜色、尺寸
-├── util/                  文件、网络、权限、主题、Cookie、埋点等工具
-├── worker/                下载 Worker、更新 Worker、下载管理器
-└── HCacheManager.kt       视频信息离线缓存
+├── app/                  HanimeApplication、HInitializer（androidx.startup，预加载 DataStore 快照）
+├── base/                 BaseActivity、BaseApplication、AppLocale、AppDisplay、PermissionRequester
+├── constant/             Constants、FirebaseConstants
+├── di/                   AppModule：提供 AppSettingsStore / SessionStore / @ApplicationScope 协程域
+├── logic/                数据层（按层聚合）
+│   ├── NetworkRepo.kt / DatabaseRepo.kt / Parser.kt / BackupManager.kt / AnnouncementRepo.kt
+│   ├── getchu/           Getchu 新番预告：仓库 + 解析 + 模型
+│   ├── cache/            HCacheManager 视频信息离线缓存
+│   ├── network/          Retrofit Service、OkHttp、DNS、Cookie、更新服务（service/、interceptor/）
+│   ├── model/            业务模型和解析后的页面模型
+│   ├── dao/ entity/      Room DAO / Database 与实体
+│   ├── exception/        可被 UI 理解的异常类型
+│   ├── state/            PageState、PagedList、PageStateCache、DownloadState
+│   ├── prefs/            AppDataStore、AppSettings、SessionState、Preferences、旧 SP 迁移、设置值类型
+│   └── session/          AppSession（进程级运行时状态，@Singleton）、SessionActions（login / logout）
+├── util/                 工具（按种类分组：ext/ file/ net/ analytics/ text/ clip/ ui/）
+├── worker/               下载 Worker、更新 Worker、下载管理器（Manifest / WorkManager 引用，不搬）
+└── ui/                   UI 层（按功能聚合）
+    ├── activity/         MainActivity、登录、Cloudflare、手动 Cookie（Manifest 引用，不搬）
+    ├── widget/           CheckInWidgetProvider（Manifest 引用，不搬）
+    ├── navigation/       Nav3Navigator、MainNavHost、MainNavigationActions、MainTopLevelDestination、MainRoutes；settings/ 子包
+    ├── main/             MainActivityContent、MainActivityScaffold
+    ├── component/        跨功能共享组件：dialog/ feedback/ list/（含 lazy/）video/ settings/ text/ layout/ preview/ appbar/ animation/ content/
+    ├── viewmodel/        只剩 VM 基础设施：UiEffect、PagedListLoader
+    ├── player/           Compose 播放器（内核抽象、控制器、Surface、控件、VideoPageHost）
+    ├── theme/            Compose 主题、颜色、尺寸
+    └── <feature>/        home announcement library playlist download subscription video comment
+                            preview getchu search checkin creatorcenter account settings
+                            每个功能包内统一：<Feature>Route.kt + screen/ component/ viewmodel/ model/
 ```
 
 ## 3. 分层职责
@@ -75,7 +76,7 @@ Composable ──回调 / VM 方法───────────────
 
 ### UI 层
 
-UI 层由 Compose 页面、`*Route.kt` 和组件组成。
+UI 层由 Compose 页面、`*Route.kt` 和组件组成，**按功能聚合**：每个功能一个 `ui/<feature>/` 包，内部统一 `<Feature>Route.kt`（`@Serializable` 路由 + `*RouteScreen`）、`screen/`、`component/`、`viewmodel/`、`model/`；跨功能共享的才放 `ui/component/<kind>/`。新页面先找它属于哪个功能包，不要往 `ui/component` 根下加文件。
 
 - `*Route.kt` 只做四件事：取 ViewModel（`hiltViewModel()`）、收集状态、把回调接到 VM 方法、导航。IO 协程、业务编排不写在 Route 里（下载删除 / 导入在 `DownloadViewModel`，备份与清缓存在 `HomeSettingsViewModel`）。
 - 页面只消费 ViewModel 暴露的状态；写操作通过 VM 方法发起，结果经 `UiEffectHost` 回来，页面不自己发请求。
@@ -86,20 +87,20 @@ UI 层由 Compose 页面、`*Route.kt` 和组件组成。
 
 典型文件：
 
-- `ui/screen/home/homepage/HomePageScreen.kt`
-- `ui/screen/search/SearchScreen.kt`
-- `ui/screen/video/VideoIntroductionScreen.kt`
-- `ui/screen/video/VideoRouteHostScreen.kt`
-- `ui/screen/home/DownloadScreen.kt`
-- `ui/screen/home/myplaylist/MyPlayListScreen.kt`
-- `ui/component/VideoCardItem.kt`
-- `ui/component/lazy/AnimatedLazy.kt`
-- `ui/navigation/main/SearchRoute.kt`
-- `ui/navigation/main/DownloadRoute.kt`
+- `ui/home/screen/HomePageScreen.kt`
+- `ui/search/screen/SearchScreen.kt`
+- `ui/video/screen/VideoIntroductionScreen.kt`
+- `ui/video/screen/VideoRouteHostScreen.kt`
+- `ui/download/screen/DownloadScreen.kt`
+- `ui/playlist/screen/MyPlayListScreen.kt`
+- `ui/component/video/VideoCardItem.kt`
+- `ui/component/list/lazy/AnimatedLazy.kt`
+- `ui/search/SearchRoute.kt`
+- `ui/download/DownloadRoute.kt`
 
 ### ViewModel 层
 
-ViewModel 是页面状态和业务动作的入口，全部位于 `ui/viewmodel/`，`@HiltViewModel` + `@Inject constructor`。
+ViewModel 是页面状态和业务动作的入口，放在各功能包的 `ui/<feature>/viewmodel/` 下（`ui/viewmodel/` 只剩 `UiEffect`、`PagedListLoader` 两件基础设施），一律 `@HiltViewModel` + `@Inject constructor`。
 
 约定：
 
@@ -124,15 +125,15 @@ ViewModel 是页面状态和业务动作的入口，全部位于 `ui/viewmodel/`
 
 典型文件：
 
-- `ui/viewmodel/SearchViewModel.kt`
-- `ui/viewmodel/VideoViewModel.kt`
-- `ui/viewmodel/CommentViewModel.kt`
-- `ui/viewmodel/DownloadViewModel.kt`
-- `ui/viewmodel/HomeSettingsViewModel.kt`
-- `ui/viewmodel/MyPlayListViewModel.kt`
-- `ui/viewmodel/OnlineWatchHistoryViewModel.kt`
-- `ui/viewmodel/CreatorCenterViewModel.kt`
-- `ui/viewmodel/UserAccountViewModel.kt`
+- `ui/search/viewmodel/SearchViewModel.kt`
+- `ui/video/viewmodel/VideoViewModel.kt`
+- `ui/comment/viewmodel/CommentViewModel.kt`
+- `ui/download/viewmodel/DownloadViewModel.kt`
+- `ui/settings/viewmodel/HomeSettingsViewModel.kt`
+- `ui/playlist/viewmodel/MyPlayListViewModel.kt`
+- `ui/library/viewmodel/OnlineWatchHistoryViewModel.kt`
+- `ui/creatorcenter/viewmodel/CreatorCenterViewModel.kt`
+- `ui/account/viewmodel/UserAccountViewModel.kt`
 - `ui/viewmodel/UiEffect.kt`
 - `ui/viewmodel/PagedListLoader.kt`
 
@@ -196,13 +197,13 @@ UI 统一经 `ui/component/PageContent` 消费，分页页脚用 `ui/component/L
 
 ## 5. 导航架构
 
-主导航基于 Navigation 3：`ui/navigation/main/MainNavHost.kt` 用 `NavDisplay` 承载 `MainRoutes.kt` 中的 typed routes；`ui/navigation/Nav3Navigator.kt` 定义 `Navigator`（`navigate` / `navigateSafely` / `goBack`）与 `NavigationState`，`navigateTopLevelDestination` 是 `MainNavigationActions.kt` 上的扩展。
+主导航基于 Navigation 3：`ui/navigation/MainNavHost.kt` 用 `NavDisplay` 承载 `MainRoutes.kt` 中的 typed routes；`ui/navigation/Nav3Navigator.kt` 定义 `Navigator`（`navigate` / `navigateSafely` / `goBack`）与 `NavigationState`，`navigateTopLevelDestination` 是 `MainNavigationActions.kt` 上的扩展。
 
 关键文件：
 
-- `ui/navigation/main/MainRoutes.kt`
-- `ui/navigation/main/MainNavHost.kt`
-- `ui/navigation/main/MainNavigationActions.kt`
+- `ui/navigation/MainRoutes.kt`
+- `ui/navigation/MainNavHost.kt`
+- `ui/navigation/MainNavigationActions.kt`
 - `ui/navigation/Nav3Navigator.kt`
 - `ui/navigation/settings/SettingsRoutes.kt`
 - `ui/navigation/settings/SettingsNavHost.kt`
@@ -297,16 +298,16 @@ java.lang.IllegalArgumentException: Key "xxxx" was already used.
 
 关键文件：
 
-- `ui/navigation/main/VideoRoute.kt`
-- `ui/screen/video/VideoRouteHostScreen.kt`
-- `ui/screen/video/VideoCollapsingHeader.kt`
-- `ui/screen/video/VideoRouteContent.kt`
-- `ui/screen/video/VideoTabsContent.kt`
-- `ui/screen/video/VideoIntroductionScreen.kt`
-- `ui/screen/video/CommentScreen.kt`
-- `ui/screen/video/ChildCommentScreen.kt`
-- `ui/screen/video/VideoRouteActions.kt`
-- `ui/viewmodel/VideoViewModel.kt`
+- `ui/video/VideoRoute.kt`
+- `ui/video/screen/VideoRouteHostScreen.kt`
+- `ui/video/screen/VideoCollapsingHeader.kt`
+- `ui/video/screen/VideoRouteContent.kt`
+- `ui/video/screen/VideoTabsContent.kt`
+- `ui/video/screen/VideoIntroductionScreen.kt`
+- `ui/comment/screen/CommentScreen.kt`
+- `ui/comment/screen/ChildCommentScreen.kt`
+- `ui/video/screen/VideoRouteActions.kt`
+- `ui/video/viewmodel/VideoViewModel.kt`
 
 主要状态：
 
@@ -368,7 +369,7 @@ ui/player/
     ├── PlayerGestureIndicator.kt  音量/亮度/进度手势指示浮层
     └── KeyframeCountdown.kt   关键 H 帧倒计时
 
-ui/screen/video/
+ui/video/screen/
 ├── VideoCollapsingHeader.kt   折叠头部（嵌套滚动协议）
 └── VideoRouteHostScreen.kt    播放页宿主（全屏覆盖层、PiP、平板分栏）
 ```
@@ -482,10 +483,10 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 
 关键文件：
 
-- `ui/screen/home/DownloadScreen.kt`
-- `ui/screen/home/download/DownloadingScreen.kt`
-- `ui/screen/home/download/DownloadedScreen.kt`
-- `ui/viewmodel/DownloadViewModel.kt`
+- `ui/download/screen/DownloadScreen.kt`
+- `ui/download/screen/DownloadingScreen.kt`
+- `ui/download/screen/DownloadedScreen.kt`
+- `ui/download/viewmodel/DownloadViewModel.kt`
 - `worker/HanimeDownloadManager.kt`
 - `worker/HanimeDownloadWorker.kt`
 - `logic/entity/download/HanimeDownloadEntity.kt`
@@ -587,7 +588,7 @@ Room 主要用于：
 - `logic/network/GitHubErrorMapper.kt`：HTTP 响应 → `HUpdaterException` 的分类映射。
 - `logic/exception/HUpdaterException.kt`：分类异常 + 对应的可展示文案。
 - `worker/HUpdateWorker.kt`：下载通知与失败提示（`@HiltWorker`）。
-- `util/Versions.kt`：版本比较与安装包落盘位置。
+- `logic/network/Versions.kt`：版本比较与安装包落盘位置。
 - `logic/session/AppSession.kt`：`versionFlow`、`showUpdateDialogIfAvailable()`，页面经 `MainActivity.appSession` 读取。
 
 约定：
@@ -614,9 +615,9 @@ Room 主要用于：
 - `ui/activity/LoginActivity.kt`
 - `ui/activity/ManualInputCookiesActivity.kt`
 - `ui/activity/CloudflareActivity.kt`
-- `ui/screen/account/AccountScreen.kt`
-- `ui/screen/account/AvatarCropScreen.kt`
-- `ui/viewmodel/UserAccountViewModel.kt`
+- `ui/account/screen/AccountScreen.kt`
+- `ui/account/screen/AvatarCropScreen.kt`
+- `ui/account/viewmodel/UserAccountViewModel.kt`
 
 关键点：
 
@@ -633,10 +634,10 @@ Room 主要用于：
 
 - `logic/AnnouncementRepo.kt`
 - `logic/model/Announcement.kt`
-- `ui/viewmodel/HomePageViewModel.kt`
-- `ui/screen/home/homepage/HomePageScreen.kt`
-- `ui/screen/home/homepage/component/AnnouncementCard.kt`
-- `ui/screen/home/homepage/component/AnnouncementDialog.kt`
+- `ui/home/viewmodel/HomePageViewModel.kt`
+- `ui/home/screen/HomePageScreen.kt`
+- `ui/announcement/AnnouncementCard.kt`
+- `ui/announcement/AnnouncementDialog.kt`
 - `docs/HanimeAnnouncementManagerWebUI/HanimeAnnouncementManager.html`
 - `docs/HanimeAnnouncementManagerWebUI/PermitAdmin.py`
 
@@ -689,18 +690,18 @@ Room 主要用于：
 
 - `ui/navigation/settings/SettingsRoutes.kt`
 - `ui/navigation/settings/SettingsNavHost.kt`
-- `ui/navigation/settings/HomeSettingsRoute.kt`
-- `ui/navigation/settings/NetworkSettingsRoute.kt`
-- `ui/navigation/settings/DownloadSettingsRoute.kt`
-- `ui/navigation/settings/HKeyframesSettingsRoute.kt`
-- `ui/viewmodel/HomeSettingsViewModel.kt`
-- `ui/viewmodel/SettingsViewModel.kt`
-- `ui/screen/settings/HomeSettingsScreen.kt`
-- `ui/screen/settings/PlayerSettingsScreen.kt`
-- `ui/screen/settings/MpvPlayerSettingsScreen.kt`
-- `ui/screen/settings/DownloadSettingsScreen.kt`
-- `ui/screen/settings/NetworkSettingsScreen.kt`
-- `ui/screen/settings/HKeyframeSettingsScreen.kt`
+- `ui/settings/HomeSettingsRoute.kt`
+- `ui/settings/NetworkSettingsRoute.kt`
+- `ui/settings/DownloadSettingsRoute.kt`
+- `ui/settings/HKeyframesSettingsRoute.kt`
+- `ui/settings/viewmodel/HomeSettingsViewModel.kt`
+- `ui/settings/viewmodel/SettingsViewModel.kt`
+- `ui/settings/screen/HomeSettingsScreen.kt`
+- `ui/settings/screen/PlayerSettingsScreen.kt`
+- `ui/settings/screen/MpvPlayerSettingsScreen.kt`
+- `ui/settings/screen/DownloadSettingsScreen.kt`
+- `ui/settings/screen/NetworkSettingsScreen.kt`
+- `ui/settings/screen/HKeyframeSettingsScreen.kt`
 
 偏好存储（Serialization DataStore）：
 
@@ -729,10 +730,10 @@ Room 主要用于：
 - `logic/entity/HKeyframeEntity.kt`
 - `logic/dao/HKeyframeDao.kt`
 - `logic/DatabaseRepo.kt`
-- `ui/screen/settings/HKeyframesScreen.kt`
-- `ui/screen/settings/SharedHKeyframesScreen.kt`
-- `ui/navigation/settings/HKeyframesSettingsRoute.kt`
-- `ui/viewmodel/SettingsViewModel.kt`
+- `ui/settings/screen/HKeyframesScreen.kt`
+- `ui/settings/screen/SharedHKeyframesScreen.kt`
+- `ui/settings/HKeyframesSettingsRoute.kt`
+- `ui/settings/viewmodel/SettingsViewModel.kt`
 
 读取思路：
 
@@ -757,7 +758,7 @@ entities
 
 ## 16. Compose 列表封装
 
-项目提供了 `ui/component/lazy/AnimatedLazy.kt` 封装：
+项目提供了 `ui/component/list/lazy/AnimatedLazy.kt` 封装：
 
 - `LazyColumn`
 - `LazyRow`
@@ -785,8 +786,8 @@ entities
 
 | 通道 | 性质 | 用法 |
 |---|---|---|
-| `GlobalToasts.show(message, level, durationMillis, icon, position)`（`ui/component/GlobalToast.kt`） | 被动通知，窗口不可触摸、无按钮 | 页面层直接调用，例如校验失败、刷新结果 |
-| `ActionPrompts.show(message, actionLabel, durationMillis = LONG_DURATION_MILLIS, onAction)`（`ui/component/ActionPrompts.kt`） | 必须带且只带一个操作的提示；底部非焦点 `Popup`，卡片可触摸、卡外触摸穿透，单槽新者替换 | 页面层调用；当前唯一调用点是 `MainActivity.showClipboardLinkPrompt` |
+| `GlobalToasts.show(message, level, durationMillis, icon, position)`（`ui/component/feedback/GlobalToast.kt`） | 被动通知，窗口不可触摸、无按钮 | 页面层直接调用，例如校验失败、刷新结果 |
+| `ActionPrompts.show(message, actionLabel, durationMillis = LONG_DURATION_MILLIS, onAction)`（`ui/component/feedback/ActionPrompts.kt`） | 必须带且只带一个操作的提示；底部非焦点 `Popup`，卡片可触摸、卡外触摸穿透，单槽新者替换 | 页面层调用；当前唯一调用点是 `MainActivity.showClipboardLinkPrompt` |
 
 ViewModel 不直接调用上面两者，改为发 `UiEffect`（`ui/viewmodel/UiEffect.kt`）：
 
@@ -797,7 +798,7 @@ val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 _effects.tryEmit(UiEffect.Toast(R.string.add_success, GlobalToasts.ToastLevel.SUCCESS))
 ```
 
-页面用 `UiEffectHost`（`ui/component/UiEffectHost.kt`）收集，页面处于 `STARTED` 以上时才消费；`UiEffect.Toast` 自动展示，页面专属效果通过 `onEffect` 处理：
+页面用 `UiEffectHost`（`ui/component/feedback/UiEffectHost.kt`）收集，页面处于 `STARTED` 以上时才消费；`UiEffect.Toast` 自动展示，页面专属效果通过 `onEffect` 处理：
 
 ```kotlin
 UiEffectHost(effects = viewModel.effects) { effect ->
@@ -840,7 +841,7 @@ var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
 - 自定义 `content` 自己决定滚动（`heightIn(max = ...) + verticalScroll`），`ConfirmDialog` / `InfoDialog` 只对 `message` 套 `DialogBody`；不要再给带 `verticalScroll` 的内容套一层 `DialogBody`，嵌套滚动会以无限高约束崩溃。
 - 第三种操作不要再塞进正文 `TextButton`，用 `TripleButtonDialog`。
 - 没有按钮的进度弹窗（下载导入进度）可直接用 `AlertDialog`，需注释原因；全项目仅两处。
-- `GlobalDialogs.show`（`ui/component/GlobalDialogHost.kt`）只允许两处：`util/Permissions.kt` 的权限说明（非 Composable 的 Context 扩展、需挂起等结果）和 `HCacheManager.showSwitchDialog`（长文案保存失败）。新增调用必须注释说明为何不能走页面状态。
+- `GlobalDialogs.show`（`ui/component/dialog/GlobalDialogHost.kt`）只允许两处：`util/net/Permissions.kt` 的权限说明（非 Composable 的 Context 扩展、需挂起等结果）和 `HCacheManager.showSwitchDialog`（长文案保存失败）。新增调用必须注释说明为何不能走页面状态。
 
 ## 19. 依赖注入边界与静态访问白名单
 
@@ -936,7 +937,7 @@ var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
 新增搜索过滤条件：
 
 - `SearchScreen.kt` / `AdvancedSearchSheet.kt` / `SearchViewModel.kt`
-- `HAdvancedSearch.kt`
+- `logic/model/HAdvancedSearch.kt`
 - `NetworkRepo.getHanimeSearchResult` / `HanimeBaseService.getHanimeSearchResult`
 
 新增视频详情字段：

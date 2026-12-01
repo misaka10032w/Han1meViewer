@@ -1,6 +1,6 @@
 package com.yenaly.han1meviewer.logic.network.interceptor
 
-import com.yenaly.han1meviewer.DESKTOP_USER_AGENT
+import com.yenaly.han1meviewer.constant.DESKTOP_USER_AGENT
 import okhttp3.Interceptor
 import okhttp3.Response
 

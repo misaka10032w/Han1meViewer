@@ -27,7 +27,7 @@ import java.util.Locale
  *
  * @param positionMs 当前播放位置
  * @param keyframes 关键帧实体
- * @param remindAheadMs 提前提醒的毫秒数（[com.yenaly.han1meviewer.Preferences.whenCountdownRemind]）
+ * @param remindAheadMs 提前提醒的毫秒数（[com.yenaly.han1meviewer.logic.prefs.Preferences.whenCountdownRemind]）
  * @param showComment 是否显示序号与备注
  */
 @Composable
