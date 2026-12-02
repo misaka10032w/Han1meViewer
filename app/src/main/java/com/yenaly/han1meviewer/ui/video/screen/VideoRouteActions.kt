@@ -153,7 +153,7 @@ class VideoRouteActions(
 
     fun openOriginalComic(comicLink: String) {
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, comicLink.toUri()))
+            context.browse(comicLink)
         } catch (_: Exception) {
             GlobalToasts.show(context.getString(R.string.fault_prompt), level = GlobalToasts.ToastLevel.ERROR)
         }
