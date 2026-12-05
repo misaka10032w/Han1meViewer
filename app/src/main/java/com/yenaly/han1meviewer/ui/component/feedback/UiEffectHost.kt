@@ -14,7 +14,7 @@ import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 收集 ViewModel 的一次性效果：[UiEffect.Toast] 直接展示，其余效果交给 [onEffect]。
+ * 收集 ViewModel 的一次性效果：[UiEffect.Toast]、[UiEffect.Message] 直接展示，其余效果交给 [onEffect]。
  * 页面处于 STARTED 以上时才消费，避免后台页面弹出提示。
  */
 @Composable
@@ -28,7 +28,12 @@ fun UiEffectHost(
     LaunchedEffect(effects, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             effects.collect { effect ->
-                if (effect is UiEffect.Toast) effect.show(context) else currentOnEffect(effect)
+                when (effect) {
+                    is UiEffect.Toast -> effect.show(context)
+                    is UiEffect.Message -> effect.show(context)
+
+                    else -> currentOnEffect(effect)
+                }
             }
         }
     }
@@ -37,4 +42,8 @@ fun UiEffectHost(
 fun UiEffect.Toast.show(context: Context) {
     val text = if (formatArgs.isEmpty()) context.getString(resId) else context.getString(resId, *formatArgs.toTypedArray())
     GlobalToasts.show(text, level = level)
+}
+
+fun UiEffect.Message.show(context: Context) {
+    GlobalToasts.show(text ?: context.getString(fallbackResId), level = level)
 }

@@ -16,7 +16,6 @@ import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.player.VideoPageHost
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
 import com.yenaly.han1meviewer.util.ext.application
@@ -93,22 +92,6 @@ fun VideoRouteContent(
                 val pageTotal = videoViewModel.hanimeVideoFlow.value?.commentCount
                 if (pageTotal == null || pageTotal <= 0) {
                     videoViewModel.setCommentBadgeCount(state.info.items.videoComment.size)
-                }
-            }
-        }
-    }
-
-    // 發表評論成功後新評論由 ViewModel 本地插入，角標跟著 +1；
-    // 響應裏的 comment_count 實測不是總數（會返回 2），不能直接用
-    LaunchedEffect(videoCode) {
-        commentViewModel.postCommentFlow.collect { state ->
-            if (state is PageState.Success) {
-                GlobalToasts.show(
-                    application.getString(R.string.comment_post_success),
-                    level = GlobalToasts.ToastLevel.SUCCESS,
-                )
-                if (state.info.comment != null) {
-                    videoViewModel.setCommentBadgeCount(videoViewModel.commentBadgeCount.value + 1)
                 }
             }
         }

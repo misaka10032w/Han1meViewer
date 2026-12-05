@@ -33,7 +33,6 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
@@ -116,55 +115,6 @@ fun PreviewCommentRouteScreen(
         }
     }
 
-    LaunchedEffect(currentDateCode) {
-        viewModel.postCommentFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        activity.getString(R.string.comment_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    // 新評論已由 ViewModel 本地插入；僅當響應解析失敗時退回刷新
-                    if (state.info.comment == null) {
-                        viewModel.getComment(PREVIEW_COMMENT_PREFIX, currentDateCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message ?: activity.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
-
-    LaunchedEffect(currentDateCode) {
-        viewModel.postReplyFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        activity.getString(R.string.reply_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    if (state.info.comment == null) {
-                        viewModel.getComment(PREVIEW_COMMENT_PREFIX, currentDateCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message ?: activity.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
         viewModel.commentLikeFlow.collect { state ->
             if (state is PageState.Success) {
@@ -211,11 +161,10 @@ fun PreviewCommentRouteScreen(
             ChildCommentScreen(
                 commentStateFlow = viewModel.videoReplyStateFlow,
                 reportMessageFlow = mappedReportFlow,
-                postReplyStateFlow = viewModel.postReplyFlow,
                 commentLikeStateFlow = viewModel.commentLikeFlow,
                 reportReasons = viewModel.reportReason,
                 isAlreadyLogin = Preferences.isAlreadyLogin,
-                onRefresh = { viewModel.getCommentReply(currentCommentId) },
+                onRetry = { viewModel.getCommentReply(currentCommentId) },
                 onReply = { _, text ->
                     viewModel.postReply(currentCommentId, text)
                 },

@@ -107,14 +107,6 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         MutableStateFlow<PageState<List<VideoComments.VideoComment>>>(PageState.Loading)
     val videoReplyStateFlow = _videoReplyStateFlow.asStateFlow()
 
-    private val _postCommentFlow =
-        MutableSharedFlow<PageState<PostCommentResult>>(replay = 0)
-    val postCommentFlow = _postCommentFlow.asSharedFlow()
-
-    private val _postReplyFlow =
-        MutableSharedFlow<PageState<PostCommentResult>>(replay = 0)
-    val postReplyFlow = _postReplyFlow.asSharedFlow()
-
     private val _commentLikeFlow =
         MutableSharedFlow<PageState<VideoCommentArgs>>(replay = 0)
     val commentLikeFlow = _commentLikeFlow.asSharedFlow()
@@ -221,18 +213,27 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         viewModelScope.launch {
             NetworkRepo.postComment(appSession.csrfToken.value, currentUserId, targetUserId, type, text)
                 .collect { state ->
-                    _postCommentFlow.emit(state)
                     logCommentPostEvent(type = type, isReply = false, state = state)
+                    val result = (state as? PageState.Success)?.info
+                    if (result == null) {
+                        emitPostFailure(state)
+                        return@collect
+                    }
                     // 網站響應直接帶新評論，本地插入到列表頂部（與網頁前端一致），
                     // 不再重新拉取——評論超過一批（100 條）時新評論不一定在第一頁，
                     // 盲目刷新反而看不到自己的評論，還會丟掉已加載的分頁。
-                    val newComment = (state as? PageState.Success)?.info?.comment
+                    val newComment = result.comment
                     if (newComment != null) {
                         mutateComments { prev ->
                             val key = newComment.id
                             if (key != null && prev.any { it.id == key }) prev else listOf(newComment) + prev
                         }
+                    } else {
+                        // 響應裏沒有新評論（解析失敗），退回重拉
+                        getComment(type, targetUserId)
                     }
+                    _effects.emit(UiEffect.Toast(R.string.comment_post_success, GlobalToasts.ToastLevel.SUCCESS))
+                    _effects.emit(UiEffect.CommentPosted(counted = newComment != null))
                 }
         }
     }
@@ -244,14 +245,20 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         viewModelScope.launch {
             NetworkRepo.postCommentReply(appSession.csrfToken.value, replyCommentId, text)
                 .collect { state ->
-                    _postReplyFlow.emit(state)
                     logCommentPostEvent(type = null, isReply = true, state = state)
-                    val result = (state as? PageState.Success)?.info ?: return@collect
-                    // 新回覆直接插入子評論列表末尾
-                    result.comment?.let { newReply ->
-                        _videoReplyStateFlow.update { state ->
-                            if (state is PageState.Success) state.copy(info = state.info + newReply) else state
+                    val result = (state as? PageState.Success)?.info
+                    if (result == null) {
+                        emitPostFailure(state)
+                        return@collect
+                    }
+                    // 新回覆直接插入子評論列表末尾；響應裏沒有新回覆（解析失敗）時退回重拉子評論
+                    val newReply = result.comment
+                    if (newReply != null) {
+                        _videoReplyStateFlow.update { replyState ->
+                            if (replyState is PageState.Success) replyState.copy(info = replyState.info + newReply) else replyState
                         }
+                    } else {
+                        getCommentReply(replyCommentId)
                     }
                     // 父評論的「查看 N 則回覆」+1
                     result.parentCommentId?.let { parentId ->
@@ -268,7 +275,21 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                             }
                         }
                     }
+                    _effects.emit(UiEffect.Toast(R.string.reply_post_success, GlobalToasts.ToastLevel.SUCCESS))
                 }
+        }
+    }
+
+    /** 發送失敗的統一提示：優先用服務端返回的信息，沒有則用通用文案。 */
+    private suspend fun emitPostFailure(state: PageState<PostCommentResult>) {
+        if (state is PageState.Error) {
+            _effects.emit(
+                UiEffect.Message(
+                    state.throwable.message,
+                    R.string.send_failed,
+                    GlobalToasts.ToastLevel.ERROR,
+                )
+            )
         }
     }
 

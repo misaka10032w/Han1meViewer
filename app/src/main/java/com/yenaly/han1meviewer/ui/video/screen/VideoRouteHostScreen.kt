@@ -102,6 +102,7 @@ import com.yenaly.han1meviewer.ui.component.dialog.PermissionSettingsDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
+import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.navigation.VideoRoute
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController
 import com.yenaly.han1meviewer.ui.player.PlayerState
@@ -650,8 +651,13 @@ fun VideoRouteHostScreen(
 
     // 写操作结果统一以 Effect 发出，页面只负责展示
     UiEffectHost(effects = viewModel.effects)
-    // 评论的点赞 / 回复刷新反馈由 CommentViewModel 发出，这里一并收集
-    UiEffectHost(effects = commentViewModel.effects)
+    // 评论的点赞 / 发送反馈由 CommentViewModel 发出，这里一并收集。
+    // 新评论已由 CommentViewModel 本地插入，角标跟着 +1；响应里的 comment_count 实测不是总数（会返回 2），不能直接用
+    UiEffectHost(effects = commentViewModel.effects) { effect ->
+        if (effect is UiEffect.CommentPosted && effect.counted) {
+            viewModel.setCommentBadgeCount(viewModel.commentBadgeCount.value + 1)
+        }
+    }
 
     val actions = remember(activity, scope, viewModel, genres) {
         VideoRouteActions(

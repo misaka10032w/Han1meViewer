@@ -31,7 +31,6 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.comment.screen.ChildCommentScreen
@@ -40,7 +39,6 @@ import com.yenaly.han1meviewer.ui.comment.screen.CommentScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
-import com.yenaly.han1meviewer.util.ext.application
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
@@ -226,58 +224,6 @@ fun RenderVideoCommentContent(
         ),
     )
     val scope = rememberCoroutineScope()
-    // 發評論/回覆成功的反饋與兜底刷新：
-    // 正常路徑下新評論由 ViewModel 本地插入（網站響應自帶渲染 HTML），
-    // 不重新拉取——評論超過一批（100 條）時新評論不一定在第一頁，
-    // 盲目刷新反而看不到自己的評論，還會丟掉已加載的分頁。
-    LaunchedEffect(Unit) {
-        viewModel.postCommentFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        application.getString(R.string.comment_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    if (state.info.comment == null) {
-                        viewModel.getComment(VIDEO_COMMENT_PREFIX, videoCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message
-                        ?: application.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        viewModel.postReplyFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        application.getString(R.string.reply_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    if (state.info.comment == null) {
-                        viewModel.getComment(VIDEO_COMMENT_PREFIX, videoCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message
-                        ?: application.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
 
     HanimeTheme {
         // 评论数据请求与角标收集已上提到 VideoRouteContent：
@@ -300,11 +246,10 @@ fun RenderVideoCommentContent(
                 ChildCommentScreen(
                     commentStateFlow = viewModel.videoReplyStateFlow,
                     reportMessageFlow = vmReportFlow,
-                    postReplyStateFlow = viewModel.postReplyFlow,
                     commentLikeStateFlow = viewModel.commentLikeFlow,
                     reportReasons = viewModel.reportReason,
                     isAlreadyLogin = isAlreadyLogin,
-                    onRefresh = { viewModel.getCommentReply(currentCommentId) },
+                    onRetry = { viewModel.getCommentReply(currentCommentId) },
                     onReply = { _, text ->
                         viewModel.postReply(currentCommentId, text)
                     },
