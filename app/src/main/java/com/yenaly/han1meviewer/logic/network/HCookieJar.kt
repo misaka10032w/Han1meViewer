@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.logic.network
 
 import android.util.Log
 import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.util.net.toLogString
 import com.yenaly.han1meviewer.util.net.toLoginCookieList
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -45,8 +46,8 @@ class HCookieJar : CookieJar {
         }
         userLangCookie(url.host)?.let { merged[it.name] = it to "lang" }
 
-        val names = merged.values.joinToString(prefix = "[", postfix = "]") { "${it.first.name}(${it.second})" }
-        Log.d(TAG, "loadForRequest for ${url.host}: $names")
+        val trace = merged.values.joinToString(prefix = "[", postfix = "]") { "${it.first.toLogString()}(${it.second})" }
+        Log.d(TAG, "loadForRequest for ${url.host}: $trace")
         return merged.values.map { it.first }
     }
 
@@ -54,8 +55,8 @@ class HCookieJar : CookieJar {
         if (cookies.isEmpty()) return
         // 忽略服务端有效期，一律长期保存；失效由应用自行判断（登出时整体清空）
         cookies.forEach { cookieMap["${it.name}|${it.path}"] = it }
-        val names = cookies.joinToString(prefix = "[", postfix = "]") { it.name }
-        Log.d(TAG, "saveFromResponse for ${url.host}: $names")
+        val trace = cookies.joinToString(prefix = "[", postfix = "]") { it.toLogString() }
+        Log.d(TAG, "saveFromResponse for ${url.host}: $trace")
     }
 
     /** 语言 cookie 只发这一条，以 [Preferences.videoLanguage] 为准。 */

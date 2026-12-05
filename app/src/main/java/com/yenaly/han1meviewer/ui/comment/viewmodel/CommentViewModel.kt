@@ -23,6 +23,7 @@ import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import com.yenaly.han1meviewer.util.file.loadAssetAs
+import com.yenaly.han1meviewer.util.ext.shortHash
 import com.yenaly.han1meviewer.util.ext.unsafeLazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -386,7 +387,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         reportableId: String?
     ){
         viewModelScope.launch {
-            Log.i("ReportComment", "csrfToken:${appSession.csrfToken.value}")
+            Log.i("ReportComment", "csrfToken: ${appSession.csrfToken.value?.shortHash()}")
             NetworkRepo.reportComment(
                 csrfToken = appSession.csrfToken.value,
                 reason = reason,
