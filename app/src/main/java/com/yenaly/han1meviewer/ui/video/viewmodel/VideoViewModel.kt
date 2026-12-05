@@ -336,8 +336,14 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
                 )
                 // 收藏 / 取消收藏都是同一个 toggle
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+                when (state) {
+                    is PageState.Success ->
+                        _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.add_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }
@@ -360,8 +366,14 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
                     FirebaseConstants.PARAM_METHOD to if (isPositive) "like" else "dislike",
                 )
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
+                when (state) {
+                    is PageState.Success ->
+                        _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.modify_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }
@@ -432,10 +444,15 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_METHOD to artistId,
                     FirebaseConstants.PARAM_IS_CANCEL to !subscribe,
                 )
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update {
+                when (state) {
+                    is PageState.Success -> _hanimeVideoFlow.update {
                         it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = subscribe)))
                     }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.modify_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }
