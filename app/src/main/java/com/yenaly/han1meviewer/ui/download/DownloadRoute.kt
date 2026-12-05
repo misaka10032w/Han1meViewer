@@ -119,7 +119,7 @@ fun DownloadRouteScreen(
 
             is DownloadEvent.OnBatchDelete -> {
                 event.videos.forEach { video ->
-                    viewModel.deleteDownload(video.video.videoCode, video.video.quality)
+                    viewModel.deleteDownload(video.video.videoCode)
                 }
             }
 
@@ -229,8 +229,8 @@ fun DownloadRouteScreen(
                     Text(stringResource(R.string.import_success_count, result.successCount))
                     if (result.failureCount > 0) {
                         Text(stringResource(R.string.import_fail_count, result.failureCount))
-                        for (failure in result.failures) {
-                            val reasonText = when (failure.reason) {
+                        for ((name, reason) in result.failures) {
+                            val reasonText = when (reason) {
                                 ImportFailureReason.INVALID_FOLDER_NAME ->
                                     stringResource(R.string.import_fail_reason_invalid_name)
                                 ImportFailureReason.MISSING_INFO_JSON ->
@@ -238,7 +238,7 @@ fun DownloadRouteScreen(
                                 ImportFailureReason.IMPORT_EXCEPTION ->
                                     stringResource(R.string.import_fail_reason_exception)
                             }
-                            Text("• ${failure.name}（$reasonText）")
+                            Text("• ${name}（$reasonText）")
                         }
                         Text(stringResource(R.string.import_fail_suggestion))
                     }
@@ -271,7 +271,7 @@ fun DownloadRouteScreen(
             dismissText = application.getString(R.string.cancel),
             onConfirm = {
                 dialog = null
-                viewModel.deleteDownload(video.video.videoCode, video.video.quality)
+                viewModel.deleteDownload(video.video.videoCode)
             },
             onDismiss = { dialog = null },
         )

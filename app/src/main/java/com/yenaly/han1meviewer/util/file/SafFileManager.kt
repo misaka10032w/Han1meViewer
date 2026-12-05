@@ -4,21 +4,20 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.yenaly.han1meviewer.constant.APP_NAME
-import com.yenaly.han1meviewer.util.file.HFileManager.DEF_VIDEO_COVER_TYPE
-import com.yenaly.han1meviewer.util.file.HFileManager.HANIME_DOWNLOAD_FOLDER
-import com.yenaly.han1meviewer.util.file.HFileManager.createVideoCoverName
-import com.yenaly.han1meviewer.util.file.HFileManager.getAppDownloadFolder
-import com.yenaly.han1meviewer.util.file.HFileManager.getDownloadVideoCoverFile
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.dao.download.HanimeDownloadDao
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.DownloadState
-import com.yenaly.han1meviewer.util.file.SafFileManager.getDownloadVideoFolderSaf
+import com.yenaly.han1meviewer.util.file.HFileManager.DEF_VIDEO_COVER_TYPE
+import com.yenaly.han1meviewer.util.file.HFileManager.HANIME_DOWNLOAD_FOLDER
+import com.yenaly.han1meviewer.util.file.HFileManager.createVideoCoverName
+import com.yenaly.han1meviewer.util.file.HFileManager.getDownloadVideoCoverFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -623,26 +622,87 @@ object SafFileManager {
         }
     }
     /**
-     * 删除某视频目录
+     * 删除某视频的整个下载目录（同一视频的所有清晰度共用一个目录）。
+     *
+     * SAF 分支直接删目录，由文档提供商连内容一起删，不先列子项：系统的下载文档提供商列目录时
+     * 可能返回无关的文档，照着列表逐项删除会钻进别的目录。
+     *
      * @param context context
      * @param videoCode videoCode
-     * @return
      */
     fun deleteDownloadVideoFolder(context: Context, videoCode: String) {
-        if (Preferences.isUsePrivateStorage) {
-            // 私有存储模式，使用 File.deleteRecursively
-            val folder = File(getAppDownloadFolder(context), "$HANIME_DOWNLOAD_FOLDER/$videoCode")
-            if (folder.exists()) folder.deleteRecursively()
-        } else {
-            // SAF 模式
-            val treeUri = Preferences.safDownloadPath?.toUri() ?: return
-            val docTree = DocumentFile.fromTreeUri(context, treeUri) ?: return
-
-            val rootDir = docTree.findFile(HANIME_DOWNLOAD_FOLDER) ?: return
-            val videoDir = rootDir.findFile(videoCode)
-            if (videoDir != null && videoDir.isDirectory) {
-                videoDir.delete()
+        runCatching {
+            if (Preferences.isUsePrivateStorage) {
+                val folder = HFileManager.getDownloadVideoFolder(context, videoCode)
+                val existed = folder.exists()
+                logDelete(videoCode, storage = "私有", granted = true, existed, deleted = !existed || folder.deleteRecursively())
+            } else {
+                val videoDir = findDownloadVideoFolderSaf(context, videoCode)
+                // 目录还在列表里就说明已授权；不在时才再查一次，用来区分"未授权"和"本来就没有"
+                val granted = videoDir != null || getAppDownloadFolderSaf(context) != null
+                logDelete(videoCode, storage = "SAF", granted, existed = videoDir != null, deleted = videoDir?.delete() ?: true)
             }
-        }
+        }.onFailure { Log.w(TAG, "删除下载目录失败: videoCode=$videoCode", it) }
+    }
+
+    private fun logDelete(videoCode: String, storage: String, granted: Boolean, existed: Boolean, deleted: Boolean) {
+        val level = if (deleted) Log.INFO else Log.WARN
+        Log.println(
+            level, TAG,
+            "删除下载目录: videoCode=$videoCode, 存储=$storage, 目录已授权=$granted, 目录存在=$existed, 结果=${if (deleted) "成功" else "失败"}",
+        )
+    }
+
+    /**
+     * 新建下载文件后失败的清理：目标文件仍是 0 字节时删掉整个视频目录，已有内容的文件不动
+     *
+     * @param context context
+     * @param videoCode videoCode
+     * @param fileName 本次要写入的视频文件名
+     * @param hint 本次创建或找到的视频文件 SAF URI，没有则为 null；有它时直接查文件大小，不依赖目录列表
+     */
+    fun cleanupFailedDownload(context: Context, videoCode: String, fileName: String, hint: Uri? = null) {
+        runCatching {
+            val private = Preferences.isUsePrivateStorage
+            var targetSize: Long?
+            val isEmptyTarget = when {
+                private -> {
+                    val target = File(HFileManager.getDownloadVideoFolder(context, videoCode), fileName)
+                    targetSize = target.takeIf { it.isFile }?.length()
+                    targetSize == 0L
+                }
+
+                hint != null -> {
+                    targetSize = documentSize(context, hint)
+                    targetSize == 0L
+                }
+
+                else -> {
+                    val target = findDownloadVideoFolderSaf(context, videoCode)?.findFile(fileName)
+                    targetSize = target?.takeIf { it.isFile }?.length()
+                    targetSize == 0L
+                }
+            }
+            Log.i(
+                TAG,
+                "下载失败清理: videoCode=$videoCode, 存储=${if (private) "私有" else "SAF"}, " +
+                        "目标大小=${targetSize ?: "未知"}, 清理=$isEmptyTarget",
+            )
+            if (isEmptyTarget) deleteDownloadVideoFolder(context, videoCode)
+        }.onFailure { Log.w(TAG, "清理失败的下载目录失败: videoCode=$videoCode", it) }
+    }
+
+    /** 文档大小（字节）；文档不存在、大小未知或查询失败时返回 null。 */
+    private fun documentSize(context: Context, uri: Uri): Long? {
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)
+                ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+        }.getOrNull()
+    }
+
+    /** 只查找不创建：/SAF根目录/[HANIME_DOWNLOAD_FOLDER]/[videoCode]/，不存在或不是目录时返回 null */
+    private fun findDownloadVideoFolderSaf(context: Context, videoCode: String): DocumentFile? {
+        val hanime = getAppDownloadFolderSaf(context)?.findFile(HANIME_DOWNLOAD_FOLDER) ?: return null
+        return hanime.findFile(videoCode)?.takeIf { it.isDirectory }
     }
 }

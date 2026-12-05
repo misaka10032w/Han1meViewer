@@ -25,11 +25,13 @@ import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import com.yenaly.han1meviewer.util.ext.browse
 import com.yenaly.han1meviewer.util.clip.copyToClipboard
+import com.yenaly.han1meviewer.util.file.SafFileManager
 import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 import com.yenaly.han1meviewer.worker.HanimeDownloadWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -211,6 +213,22 @@ class VideoRouteActions(
         redownload: Boolean = false,
         autoGroupName: String? = null,
     ) {
+        // 重下载要先删旧目录再入队，SAF 删除可能要几秒。整段放进不可取消的块：
+        // 用户中途退出页面，也不能停在"旧的已删、新的没入队"的状态。
+        if (redownload) {
+            withContext(NonCancellable) {
+                doEnqueueDownloadWork(videoData, redownload = true, autoGroupName)
+            }
+        } else {
+            doEnqueueDownloadWork(videoData, redownload = false, autoGroupName)
+        }
+    }
+
+    private suspend fun doEnqueueDownloadWork(
+        videoData: HanimeVideo,
+        redownload: Boolean,
+        autoGroupName: String?,
+    ) {
         Log.d(
             TAG,
             "▶ 确认下载：videoCode=${videoCode}, quality=${getCheckedQuality()}, " +
@@ -222,6 +240,7 @@ class VideoRouteActions(
         // info.json 的 SAF 写入可能很慢（如 DownloadsProvider，数秒），
         // 若放在 addTask 之前：toast 迟迟不出现，且用户在 toast 前退出
         // 播放页会取消整个协程，任务根本不会加入队列。
+        // 重下载的"删旧目录"是例外，必须早于入队；整段流程已包在不可取消的块里。
         val autoGroup = autoGroupName?.let { resolveAutoGroup(videoData, it) }
         Log.d(
             TAG,
@@ -232,6 +251,14 @@ class VideoRouteActions(
                 context.getString(R.string.download_auto_group_created, name),
                 level = GlobalToasts.ToastLevel.SUCCESS,
             )
+        }
+        if (redownload) {
+            // 先清掉旧目录和旧记录再入队：入队后会补写 info.json，删除若放在入队之后会把它一并删掉
+            withContext(Dispatchers.IO) {
+                SafFileManager.deleteDownloadVideoFolder(context, videoCode)
+                DatabaseRepo.HanimeDownload.delete(videoCode)
+            }
+            Log.d(TAG, "旧下载已清除，准备重新下载：videoCode=$videoCode")
         }
         HanimeDownloadManager.addTask(
             HanimeDownloadWorker.Args(

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -193,7 +194,6 @@ class HanimeDownloadWorker @AssistedInject constructor(
     private val downloadId = Random.nextInt()
 
     private val mainScope = CoroutineScope(Dispatchers.Main.immediate)
-    private val dbScope = CoroutineScope(Dispatchers.IO)
 
     override suspend fun doWork(): Result {
         Log.i(
@@ -211,9 +211,10 @@ class HanimeDownloadWorker @AssistedInject constructor(
     private suspend fun createNewRaf(file: File): HanimeDownloadEntity? {
         return withContext(Dispatchers.IO) {
             var raf: RandomAccessFile? = null
+            var safUri: Uri? = null
             try {
                 // SAF 优先
-                val safUri = SafFileManager.getDownloadVideoFileUri(context, videoCode, createVideoName(hanimeName, quality, videoType))
+                safUri = SafFileManager.getDownloadVideoFileUri(context, videoCode, createVideoName(hanimeName, quality, videoType))
                 Log.i(TAG,safUri.toString())
                 if (safUri != null) {
                     context.contentResolver.openFileDescriptor(safUri, "rw")?.closeQuietly()
@@ -225,6 +226,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 val len = fetchContentLength()
                 if (len == null) {
                     Log.e(TAG, "❌ 文件长度获取失败：videoCode=$videoCode, url=${downloadUrl.take(80)}...")
+                    SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
                     return@withContext null
                 }
                 Log.i(TAG, "文件长度获取成功：videoCode=$videoCode, length=$len")
@@ -255,11 +257,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                     throw e
                 }
                 e.printStackTrace()
-                if (file.exists() && file.length() == 0L) {
-                    dbScope.launch {
-                        HFileManager.getDownloadVideoFolder(context, videoCode).deleteRecursively()
-                    }
-                }
+                SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
             } finally {
                 raf?.closeQuietly()
             }
@@ -316,14 +314,13 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 context = context, title = hanimeName, quality = quality, suffix = videoType, videoCode = videoCode
             )
             val safUri = SafFileManager.getDownloadVideoFileUri(context, videoCode, createVideoName(hanimeName, quality, videoType))
-            // 检查是否需要重下载
-            if (shouldRedownload || shouldDelete) {
-                HFileManager.getDownloadVideoFolder(context, videoCode).deleteRecursively()
+            // 删除任务。重下载的旧目录已在入队前清掉（见 VideoRouteActions），这里不再删，
+            // 否则会把入队后补写的 info.json 一并删掉
+            if (shouldDelete) {
+                SafFileManager.deleteDownloadVideoFolder(context, videoCode)
                 DatabaseRepo.HanimeDownload.delete(videoCode)
-                if (shouldDelete) {
-                    logDownloadResult("deleted")
-                    return@withContext Result.success()
-                }
+                logDownloadResult("deleted")
+                return@withContext Result.success()
             }
             var entity = try {
                 DatabaseRepo.HanimeDownload.find(videoCode, quality) ?: run {
@@ -382,6 +379,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 val len = fetchContentLength()
                 if (len == null || len <= 0) {
                     Log.e(TAG, "❌ 占位实体长度补全失败：videoCode=$videoCode")
+                    SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
                     DatabaseRepo.HanimeDownload.delete(videoCode, quality)
                     logDownloadResult("failure", "placeholder_len")
                     return@withContext Result.failure(
@@ -667,11 +665,10 @@ class HanimeDownloadWorker @AssistedInject constructor(
     }
 
     private fun Response.toDownloadErrorMessage(): String {
-        return when {
-            code in 500..599 -> context.getString(R.string.download_error_network)
+        return when (code) {
+            in 500..599 -> context.getString(R.string.download_error_network)
             // 401/403/404 通常是下载链接已失效（如签名过期），不再误报为「不支持断点续传」
-            code == 401 || code == 403 || code == 404 ->
-                context.getString(R.string.download_error_link_invalid)
+            401, 403, 404 -> context.getString(R.string.download_error_link_invalid)
             else -> message.takeIf { it.isNotBlank() } ?: context.getString(R.string.unknown_download_error)
         }
     }
