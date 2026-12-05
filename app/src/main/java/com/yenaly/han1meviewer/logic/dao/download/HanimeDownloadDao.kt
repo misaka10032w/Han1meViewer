@@ -128,11 +128,13 @@ abstract class HanimeDownloadDao {
         quality: String,
         state: DownloadState,
         expectedState: DownloadState,
-    )
+    ): Int
 
     /**
      * 终态写：先写长度；[expectedState] 不为 null 时，只在该行仍是 [expectedState] 的情况下才写状态，
      * 避免已被新任务接管的行被旧任务的终态覆盖。
+     *
+     * @return 状态是否写入。带 [expectedState] 时返回 false 表示该行已被改成了别的状态
      */
     @Transaction
     open suspend fun finishState(
@@ -141,12 +143,13 @@ abstract class HanimeDownloadDao {
         state: DownloadState,
         downloadedLength: Long,
         expectedState: DownloadState? = null,
-    ) {
+    ): Boolean {
         updateProgress(videoCode, quality, downloadedLength)
-        if (expectedState == null) {
+        return if (expectedState == null) {
             updateState(videoCode, quality, state)
+            true
         } else {
-            updateStateIf(videoCode, quality, state, expectedState)
+            updateStateIf(videoCode, quality, state, expectedState) > 0
         }
     }
 
