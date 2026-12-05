@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.settings
 
 import android.content.Context
 import android.util.Base64
+import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FilledIconButton
@@ -20,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
+import com.yenaly.han1meviewer.logic.entity.HKeyframeJson
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -31,7 +33,6 @@ import com.yenaly.han1meviewer.ui.settings.screen.HKeyframesScreen
 import com.yenaly.han1meviewer.ui.settings.screen.SharedHKeyframesScreen
 import com.yenaly.han1meviewer.ui.settings.viewmodel.SettingsViewModel
 import com.yenaly.han1meviewer.util.clip.copyToClipboard
-import kotlinx.serialization.json.Json
 
 @Composable
 fun HKeyframesTopBarActions(onImportClick: () -> Unit) {
@@ -56,18 +57,24 @@ fun HKeyframesRouteScreen(
     var sharedHKeyframeEntity by remember { mutableStateOf<HKeyframeEntity?>(null) }
 
     val notDetected = stringResource(R.string.h_keyframes_shared_by_other_not_detected)
+    val parseFailed = stringResource(R.string.import_fail_reason_exception)
     val copied = stringResource(R.string.copy_to_clipboard)
 
     if (importDialogVisible) {
         ImportSharedHKeyframeDialog(
             onDismiss = onImportDialogDismiss,
             onConfirm = { content ->
-                val entity = parseSharedHKeyframe(content)
-                if (entity != null) {
-                    sharedHKeyframeEntity = entity
-                    onImportDialogDismiss()
-                } else {
-                    GlobalToasts.show(notDetected, level = GlobalToasts.ToastLevel.WARNING)
+                when (val result = parseSharedHKeyframe(content)) {
+                    is SharedHKeyframeParseResult.Success -> {
+                        sharedHKeyframeEntity = result.entity
+                        onImportDialogDismiss()
+                    }
+
+                    SharedHKeyframeParseResult.NotDetected ->
+                        GlobalToasts.show(notDetected, level = GlobalToasts.ToastLevel.WARNING)
+
+                    SharedHKeyframeParseResult.Failed ->
+                        GlobalToasts.show(parseFailed, level = GlobalToasts.ToastLevel.ERROR)
                 }
             },
         )
@@ -117,13 +124,26 @@ fun HKeyframesRouteScreen(
 
 private val shareRegex = Regex(">>>(.+)<<<")
 
-private fun parseSharedHKeyframe(content: String): HKeyframeEntity? {
+/** 解析他人分享的关键 H 帧：成功、没有分享串、有串但解析不了。 */
+private sealed interface SharedHKeyframeParseResult {
+    data class Success(val entity: HKeyframeEntity) : SharedHKeyframeParseResult
+    data object NotDetected : SharedHKeyframeParseResult
+    data object Failed : SharedHKeyframeParseResult
+}
+
+private fun parseSharedHKeyframe(content: String): SharedHKeyframeParseResult {
+    val toBase64 = shareRegex.find(content)?.groupValues?.get(1)
+        ?: return SharedHKeyframeParseResult.NotDetected
     return runCatching {
-        val matchResult = shareRegex.find(content) ?: return@runCatching null
-        val (toBase64) = matchResult.destructured
         val toJson = String(Base64.decode(toBase64.toByteArray(), Base64.DEFAULT))
-        Json.decodeFromString<HKeyframeEntity>(toJson)
-    }.getOrNull()
+        HKeyframeJson.decodeFromString<HKeyframeEntity>(toJson)
+    }.fold(
+        onSuccess = { SharedHKeyframeParseResult.Success(it) },
+        onFailure = {
+            Log.w("HKeyframes", "导入分享的关键 H 帧失败", it)
+            SharedHKeyframeParseResult.Failed
+        },
+    )
 }
 
 @Composable
