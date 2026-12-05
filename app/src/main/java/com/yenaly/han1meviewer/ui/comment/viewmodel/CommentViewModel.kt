@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.collections.plus
@@ -183,12 +184,19 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         }
     }
 
+    private var replyJob: Job? = null
+    private var currentReplyCommentId: String? = null
+
     /** 每次获取评论回复时都会重新加载；已有回复时的重拉（下拉刷新）结束后弹 Toast。 */
     fun getCommentReply(commentId: String) {
         val userRefresh = _videoReplyStateFlow.value is PageState.Success
-        viewModelScope.launch {
+        // 取消上一次未完成的加载，旧响应晚到也不会覆盖当前面板
+        currentReplyCommentId = commentId
+        replyJob?.cancel()
+        replyJob = viewModelScope.launch {
             _videoReplyStateFlow.value = PageState.Loading
             NetworkRepo.getCommentReply(commentId).collect { state ->
+                if (commentId != currentReplyCommentId) return@collect
                 when (state) {
                     is PageState.Success -> {
                         _videoReplyStateFlow.value = PageState.Success(state.info.videoComment.toList())
@@ -438,6 +446,8 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         }
     }
     fun clearVideoReplyList() {
+        replyJob?.cancel()
+        currentReplyCommentId = null
         _videoReplyStateFlow.value = PageState.Loading
     }
 

@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -28,6 +29,7 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
     private val enrichAttempted = mutableSetOf<String>()
     private val enriching = mutableSetOf<String>()
     private var currentPreviewDate: String? = null
+    private var previewJob: Job? = null
 
     private val _previewFlow =
         MutableStateFlow<PageState<HanimePreview>>(PageState.Loading)
@@ -35,13 +37,17 @@ class PreviewViewModel @Inject constructor() : ViewModel() {
 
     fun getHanimePreview(date: String) {
         currentPreviewDate = date
-        viewModelScope.launch {
+        // 取消上一次未完成的加载，旧响应晚到也不会覆盖当前月份
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
             previewCache.get(date)?.let {
                 _previewFlow.value = it
                 return@launch
             }
             _previewFlow.value = PageState.Loading
             val preview = loadPreview(date).withLocalizedTags()
+            // 期间切换了月份，这次的结果已不属于当前页面
+            if (date != currentPreviewDate) return@launch
             _previewFlow.value = preview
             if (preview is PageState.Success) {
                 previewCache.put(date, preview)

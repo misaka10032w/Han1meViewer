@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -33,18 +34,24 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
     private val _submittingState = MutableStateFlow(UserAccountSubmittingState.Idle)
     val submittingState = _submittingState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun loadAccount(forceReload: Boolean = false) {
         if (!forceReload && _accountState.value is PageState.Success) return
         val userId = Preferences.savedUserId
+        // 取消上一次未完成的加载，避免晚到的旧账号资料覆盖当前状态
+        loadJob?.cancel()
         if (userId.isBlank()) {
             _accountState.value = PageState.Error(
                 IllegalStateException(context.getString(R.string.not_logged_in_currently))
             )
             return
         }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _accountState.value = PageState.Loading
             NetworkRepo.getUserAccountPage(userId).collect { state ->
+                // 加载期间账号变了，这份资料不属于当前账号
+                if (userId != Preferences.savedUserId) return@collect
                 _accountState.value = state
             }
         }

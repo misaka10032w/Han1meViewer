@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -33,6 +34,11 @@ class GetchuPreviewViewModel @Inject constructor() : ViewModel() {
     // 每个 id 复用同一个派生流，避免重组时反复新建 stateIn 订阅
     private val detailStateFlows = mutableMapOf<String, StateFlow<PageState<GetchuPreviewDetail>>>()
 
+    // 列表与详情各自独立，互不取消
+    private var previewJob: Job? = null
+    private var detailJob: Job? = null
+    private var currentPreviewDate: String? = null
+
     fun detailState(id: String): StateFlow<PageState<GetchuPreviewDetail>> =
         detailStateFlows.getOrPut(id) {
             _detailStates
@@ -41,7 +47,9 @@ class GetchuPreviewViewModel @Inject constructor() : ViewModel() {
         }
 
     fun getPreview(date: String) {
-        viewModelScope.launch {
+        currentPreviewDate = date
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
             Log.d("GetchuPreviewVM", "getPreview date=$date cacheHit=${previewCache.get(date) != null}")
             previewCache.get(date)?.let {
                 _previewFlow.value = it
@@ -50,6 +58,8 @@ class GetchuPreviewViewModel @Inject constructor() : ViewModel() {
             }
             _previewFlow.value = PageState.Loading
             GetchuNetworkRepo.getGetchuPreview(date).collect { state ->
+                // 期间切换了月份，这份响应已不属于当前页面
+                if (date != currentPreviewDate) return@collect
                 Log.d("GetchuPreviewVM", "emit list date=$date state=${state.logSummary()}")
                 _previewFlow.value = state
                 if (state is PageState.Success || state is PageState.NoMoreData) {
@@ -60,7 +70,8 @@ class GetchuPreviewViewModel @Inject constructor() : ViewModel() {
     }
 
     fun getDetail(id: String) {
-        viewModelScope.launch {
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
             Log.d("GetchuPreviewVM", "getDetail id=$id cacheHit=${detailCache.get(id) != null}")
             detailCache.get(id)?.let { cachedState ->
                 setDetailState(id, cachedState)

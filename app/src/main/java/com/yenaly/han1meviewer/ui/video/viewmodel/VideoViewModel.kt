@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -246,7 +247,13 @@ class VideoViewModel @Inject constructor(
     private fun isFromDownload(videoCode: String, localUri: String?) =
         videoCode == "-1" || localUri != null
 
+    private var loadVideoJob: Job? = null
+    private var currentVideoCode: String? = null
+
     fun getHanimeVideo(videoCode: String, localUri: String? = null) {
+        // 取消上一次未完成的加载，旧响应晚到也不会覆盖当前视频
+        loadVideoJob?.cancel()
+        currentVideoCode = videoCode
         if (videoCode == "-1") {
             val localPlayInfo = buildLocalPlayInfo(localUri)
             _hanimeVideoStateFlow.value = PageState.Success(localPlayInfo)
@@ -262,7 +269,8 @@ class VideoViewModel @Inject constructor(
             FirebaseConstants.PARAM_FROM_DOWNLOAD to fromDownload,
             FirebaseConstants.PARAM_IS_LOCAL to (localUri != null),
         )
-        viewModelScope.launch {
+        _hanimeVideoStateFlow.value = PageState.Loading
+        loadVideoJob = viewModelScope.launch {
             val flow = if (fromDownload) {
                 HCacheManager.loadHanimeVideoInfo(context, videoCode).map { hv ->
                     if (hv == null) {
@@ -275,6 +283,7 @@ class VideoViewModel @Inject constructor(
                 NetworkRepo.getHanimeVideo(videoCode)
             }
             flow.collect { state ->
+                if (videoCode != currentVideoCode) return@collect
                 val emitState = when {
                     localUri != null && state is PageState.Success -> {
                         val resolution = HanimeResolution()
