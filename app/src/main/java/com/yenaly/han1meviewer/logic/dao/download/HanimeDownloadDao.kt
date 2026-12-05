@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.TypeConverters
 import androidx.room.Update
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
@@ -18,7 +19,10 @@ import kotlinx.coroutines.flow.Flow
  * @author Yenaly Liew
  * @time 2023/08/18 018 23:07
  */
+// 查询参数里的 DownloadState 必须走与实体字段相同的转换器：Room 不会沿用实体上声明的转换器，
+// 找不到时按枚举名存成文本，读回来就变成 Unknown
 @Dao
+@TypeConverters(HanimeDownloadEntity.StateTypeConverter::class)
 abstract class HanimeDownloadDao {
     /**
      * 获取所有未下载完成的任务
@@ -107,6 +111,44 @@ abstract class HanimeDownloadDao {
      */
     @Query("UPDATE HanimeDownloadEntity SET coverUri = :coverUri WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
     abstract suspend fun updateCoverUri(videoCode: String, quality: String, coverUri: String)
+
+    /** 进度写：只更新长度。整行覆盖会带着下载开始时的旧数据，冲掉期间修改的分组等字段。 */
+    @Query("UPDATE HanimeDownloadEntity SET downloadedLength = :downloadedLength WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
+    abstract suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long)
+
+    @Query("UPDATE HanimeDownloadEntity SET state = :state WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
+    abstract suspend fun updateState(videoCode: String, quality: String, state: DownloadState)
+
+    @Query(
+        "UPDATE HanimeDownloadEntity SET state = :state " +
+                "WHERE (`videoCode` = :videoCode AND `quality` = :quality) AND state = :expectedState"
+    )
+    abstract suspend fun updateStateIf(
+        videoCode: String,
+        quality: String,
+        state: DownloadState,
+        expectedState: DownloadState,
+    )
+
+    /**
+     * 终态写：先写长度；[expectedState] 不为 null 时，只在该行仍是 [expectedState] 的情况下才写状态，
+     * 避免已被新任务接管的行被旧任务的终态覆盖。
+     */
+    @Transaction
+    open suspend fun finishState(
+        videoCode: String,
+        quality: String,
+        state: DownloadState,
+        downloadedLength: Long,
+        expectedState: DownloadState? = null,
+    ) {
+        updateProgress(videoCode, quality, downloadedLength)
+        if (expectedState == null) {
+            updateState(videoCode, quality, state)
+        } else {
+            updateStateIf(videoCode, quality, state, expectedState)
+        }
+    }
 
     /**
      * 查询这些影片中已归入非默认分组的分组 id，用于下载时推荐同系列已用的分组。

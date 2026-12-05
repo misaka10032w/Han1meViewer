@@ -327,8 +327,8 @@ object HanimeDownloadManager {
                             } else {
                                 Log.e(TAG, "任务反复异常终止，标记为失败：${args.videoCode}")
                                 anomalyRelaunchCounts.remove(args.videoCode)
-                                DatabaseRepo.HanimeDownload.update(
-                                    entity.copy(state = DownloadState.Failed)
+                                DatabaseRepo.HanimeDownload.updateState(
+                                    args.videoCode, args.quality.orEmpty(), DownloadState.Failed
                                 )
                             }
                         } else {
@@ -385,9 +385,9 @@ object HanimeDownloadManager {
     }
 
     private suspend fun markQueued(args: HanimeDownloadWorker.Args) {
-        DatabaseRepo.HanimeDownload.find(args.videoCode, args.quality.orEmpty())?.let { entity ->
-            DatabaseRepo.HanimeDownload.update(entity.copy(state = DownloadState.Queued))
-        }
+        DatabaseRepo.HanimeDownload.updateState(
+            args.videoCode, args.quality.orEmpty(), DownloadState.Queued
+        )
     }
 
     private suspend fun enqueueWaitingWork(
@@ -400,15 +400,15 @@ object HanimeDownloadManager {
             startWork(args, redownload = redownload, waiting = true)
         } else {
             Log.d(TAG, "占位 work 无需创建（DB 已有记录），仅标记 Queued：videoCode=${args.videoCode}")
-            DatabaseRepo.HanimeDownload.update(entity.copy(state = DownloadState.Queued))
+            DatabaseRepo.HanimeDownload.updateState(args.videoCode, args.quality.orEmpty(), DownloadState.Queued)
         }
     }
 
     private suspend fun markPaused(args: HanimeDownloadWorker.Args) {
-        DatabaseRepo.HanimeDownload.find(args.videoCode, args.quality.orEmpty())?.let { entity ->
-            if (entity.state != DownloadState.Finished) {
-                DatabaseRepo.HanimeDownload.update(entity.copy(state = DownloadState.Paused))
-            }
+        val entity = DatabaseRepo.HanimeDownload.find(args.videoCode, args.quality.orEmpty()) ?: return
+        // 已完成的任务不回退为暂停
+        if (entity.state != DownloadState.Finished) {
+            DatabaseRepo.HanimeDownload.updateState(args.videoCode, args.quality.orEmpty(), DownloadState.Paused)
         }
     }
 

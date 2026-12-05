@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import com.yenaly.han1meviewer.logic.entity.download.DownloadCategoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeCategoryCrossRef
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
+import com.yenaly.han1meviewer.logic.state.DownloadState
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -18,7 +19,7 @@ abstract class DownloadCategoryDao {
     @Query(
         "SELECT * FROM HanimeDownloadEntity " +
                 "INNER JOIN HanimeCategoryCrossRef ON HanimeDownloadEntity.id = HanimeCategoryCrossRef.videoId " +
-                "WHERE HanimeCategoryCrossRef.categoryId = :categoryId AND HanimeDownloadEntity.downloadedLength == HanimeDownloadEntity.length"
+                "WHERE HanimeCategoryCrossRef.categoryId = :categoryId AND HanimeDownloadEntity.state = ${DownloadState.Mask.FINISHED}"
     )
     abstract fun getVideosForCategory(categoryId: Int): Flow<List<HanimeDownloadEntity>>
 

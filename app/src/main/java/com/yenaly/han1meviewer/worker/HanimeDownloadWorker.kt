@@ -342,9 +342,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 }
             } catch (e: Exception) {
                 if (e.isRetryableNetworkError() && runAttemptCount < MAX_WORK_RETRY_COUNT) {
-                    DatabaseRepo.HanimeDownload.find(videoCode, quality)?.let {
-                        DatabaseRepo.HanimeDownload.update(it.copy(state = DownloadState.Queued))
-                    }
+                    DatabaseRepo.HanimeDownload.updateState(videoCode, quality, DownloadState.Queued)
                     return@withContext Result.retry()
                 }
                 throw e
@@ -359,7 +357,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
 
             if (entity.downloadedLength >= entity.length && entity.length > 0) {
                 Log.i(TAG, "已是完成状态，直接返回：videoCode=$videoCode, ${entity.downloadedLength}/${entity.length}")
-                DatabaseRepo.HanimeDownload.update(entity.copy(state = DownloadState.Finished))
+                DatabaseRepo.HanimeDownload.updateState(videoCode, quality, DownloadState.Finished)
                 showSuccessNotification()
                 logDownloadResult("finished")
                 return@withContext Result.success(
@@ -406,9 +404,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
             }
             if (isInWaitingQueue) {
                 Log.i(TAG, "等待队列占位路径，仅入库不下载：videoCode=$videoCode")
-                DatabaseRepo.HanimeDownload.update(
-                    entity.copy(state = DownloadState.Queued)
-                )
+                DatabaseRepo.HanimeDownload.updateState(videoCode, quality, DownloadState.Queued)
                 logDownloadResult("queued")
                 return@withContext Result.success()
             }
@@ -428,6 +424,9 @@ class HanimeDownloadWorker @AssistedInject constructor(
             var shouldRetry = false
 
             try {
+                // 进入下载前显式置为"下载中"：进度写入只更新长度，不再负责切换状态
+                DatabaseRepo.HanimeDownload.updateState(videoCode, quality, DownloadState.Downloading)
+
                 if (safUri != null) {
                     safPfd = context.contentResolver.openFileDescriptor(safUri, "rw")
                     safChannel = safPfd?.fileDescriptor?.let { FileOutputStream(it).channel }
@@ -509,11 +508,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                                 val progress = (downloadedLength * 100 / entity.length).coerceAtMost(100)
                                 setProgress(workDataOf(PROGRESS to progress.toInt()))
                                 updateDownloadNotification(progress.toInt())
-                                DatabaseRepo.HanimeDownload.update(
-                                    entity.copy(downloadedLength = downloadedLength,
-                                        state = DownloadState.Downloading
-                                    )
-                                )
+                                DatabaseRepo.HanimeDownload.updateProgress(videoCode, quality, downloadedLength)
                                 delayTime = System.currentTimeMillis()
                             }
                             len = bodyStream.read(buffer)
@@ -584,12 +579,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 // Queued/Downloading（文件其实已下完，界面上却显示卡在队列中）
                 withContext(NonCancellable) {
                     val finalState = if (shouldRetry) DownloadState.Queued else state
-                    DatabaseRepo.HanimeDownload.update(
-                        entity.copy(
-                            state = finalState,
-                            downloadedLength = downloadedLength
-                        )
-                    )
+                    DatabaseRepo.HanimeDownload.finishState(videoCode, quality, finalState, downloadedLength)
                     Log.i(
                         TAG,
                         "💾 终态落库：videoCode=$videoCode, state=$finalState, " +
