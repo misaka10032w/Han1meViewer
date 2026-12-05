@@ -72,6 +72,7 @@ class AppSession @Inject constructor(
             scope.launch {
                 sessionStore.isLoggedIn.collect { isLogin ->
                     Log.d("LoginState", "isLogin: $isLogin")
+                    if (!isLogin) _csrfToken.value = null
                     Firebase.crashlytics.setCustomKeys {
                         key(FirebaseConstants.LOGIN_STATE, isLogin)
                     }

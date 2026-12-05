@@ -257,12 +257,18 @@ class SessionStore(dataStore: DataStore<SessionState>, scope: CoroutineScope) :
     val isLoggedIn: StateFlow<Boolean> =
         state.map { it.isLoggedIn }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false)
 
-    fun login(cookie: String, userId: String? = null) = set {
-        it.copy(isLoggedIn = true, loginCookie = cookie, userId = userId ?: it.userId)
+    fun login(cookie: String) = set {
+        it.copy(isLoggedIn = true, loginCookie = cookie)
     }
 
-    fun logout() = set { it.copy(isLoggedIn = false, loginCookie = "") }
+    fun logout() = set { it.loggedOut() }
+
+    /** 同 [logout]，但等落盘完成再返回。 */
+    suspend fun logoutAndPersist() = update { it.loggedOut() }
 }
+
+/** 登出：清空登录字段，保留 Cloudflare cookie。 */
+private fun SessionState.loggedOut() = copy(isLoggedIn = false, loginCookie = "", userId = "")
 
 /** 以临时文件为后端的 DataStore，仅供非主进程占位使用。 */
 private fun <T : Any> inMemoryDataStore(context: Context, serializer: KSerializer<T>, default: T): DataStore<T> =
