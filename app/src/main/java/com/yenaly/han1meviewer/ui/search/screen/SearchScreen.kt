@@ -28,8 +28,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -38,8 +38,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,35 +70,35 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.SearchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo.Companion.NORMAL
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.ui.component.layout.CollapsingHeaderBox
-import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.ui.component.list.LoadMoreFooter
-import com.yenaly.han1meviewer.ui.component.list.PaginationPager
-import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
-import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
+import com.yenaly.han1meviewer.ui.component.layout.CollapsingHeaderBox
+import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.ui.component.list.LoadMoreFooter
+import com.yenaly.han1meviewer.ui.component.list.PaginationPager
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
+import com.yenaly.han1meviewer.ui.component.text.rememberSyncedTextFieldState
+import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.video.rememberVideoGridColumns
+import com.yenaly.han1meviewer.ui.search.viewmodel.SearchViewModel
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.theme.VideoSimplifiedCardMinWidth
-import com.yenaly.han1meviewer.ui.search.viewmodel.SearchViewModel
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -110,11 +108,6 @@ import kotlin.time.Duration.Companion.milliseconds
 // 搜索主屏幕
 // ─────────────────────────────────────────────
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    FlowPreview::class
-)
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,
@@ -249,7 +242,6 @@ fun SearchScreen(
     }
 
     // 历史建议防抖
-    @OptIn(FlowPreview::class)
     LaunchedEffect(searchQuery) {
         if (searchQuery.isNotBlank()) {
             delay(300.milliseconds); viewModel.loadAllSearchHistories(searchQuery).collect { histories = it }
@@ -468,6 +460,8 @@ fun SearchAppBar(
     onToggleHideWatched: () -> Unit = {},
 ) {
     val kb = LocalSoftwareKeyboardController.current
+    // query 提升在调用方（ViewModel）；state-based 输入框需与之双向同步，历史记录回填等外部改值才能进输入框
+    val searchState = rememberSyncedTextFieldState(query, onQueryChange)
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 2.dp,
@@ -495,19 +489,19 @@ fun SearchAppBar(
                     .focusRequester(focusRequester)
             ) {
                 BasicTextField(
-                    value = query, onValueChange = onQueryChange,
+                    state = searchState,
                     modifier = Modifier
                         .fillMaxSize()
                         .onFocusChanged { onFocusChanged(it.isFocused) }
                         .padding(horizontal = 16.dp),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { kb?.hide(); onSearch() }),
-                    decorationBox = { inner ->
+                    onKeyboardAction = { kb?.hide(); onSearch() },
+                    decorator = { inner ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text(
+                            if (searchState.text.isEmpty()) Text(
                                 stringResource(R.string.search_video_hint),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -517,7 +511,7 @@ fun SearchAppBar(
                     }
                 )
             }
-            if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
+            if (searchState.text.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
                 Icon(
                     Icons.Default.Close,
                     stringResource(R.string.clear_checkin),
@@ -683,7 +677,6 @@ fun SearchResultsGrid(
 // 搜索状态 / 筛选标签
 // ─────────────────────────────────────────────
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchStateIndicator(
     state: PageState<PagedList<HanimeSearchResult>>,
@@ -837,14 +830,6 @@ private fun ActiveSearchCriteria(
     }
 }
 
-// ─────────────────────────────────────────────
-// 辅助
-// ─────────────────────────────────────────────
-
-
-// ─────────────────────────────────────────────
-// Preview
-// ─────────────────────────────────────────────
 
 @Preview(showBackground = true, name = "搜索页顶栏")
 @Composable

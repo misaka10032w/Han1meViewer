@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -31,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.component.text.rememberSyncedTextFieldState
 import com.yenaly.han1meviewer.ui.settings.model.GridRangeOption
 import java.util.Locale
 
@@ -155,6 +160,21 @@ private fun GridConfigInputRow(option: GridRangeOption, isDecimal: Boolean) {
         option.onValueChange(textValue)
     }
 
+    // option.value 提升在父级（+/- 按钮也会改它），state-based 输入框需与之双向同步
+    val inputState = rememberSyncedTextFieldState(option.value, option.onValueChange)
+    // 只接受整数，或形如 "1" / "1." / "1.5" 的一位小数；不合法的输入整体拒绝
+    val decimalRegex = remember { Regex("^\\d*(\\.\\d*)?$") }
+    val inputTransformation = remember(isDecimal, decimalRegex) {
+        InputTransformation.byValue { current, proposed ->
+            val valid = if (isDecimal) {
+                proposed.isEmpty() || proposed.matches(decimalRegex)
+            } else {
+                proposed.isEmpty() || proposed.all(Char::isDigit)
+            }
+            if (valid) proposed else current
+        }
+    }
+
     Surface(
         color = containerColor,
         shape = MaterialTheme.shapes.medium,
@@ -229,17 +249,9 @@ private fun GridConfigInputRow(option: GridRangeOption, isDecimal: Boolean) {
                     }
 
                     BasicTextField(
-                        value = option.value,
-                        onValueChange = { input ->
-                            val isValid = if (isDecimal) {
-                                input.isEmpty() || input.matches(Regex("^\\d*(\\.\\d*)?$"))
-                            } else {
-                                input.isEmpty() || input.all(Char::isDigit)
-                            }
-                            if (isValid) option.onValueChange(input)
-                        },
-                        singleLine = true,
-                        maxLines = 1,
+                        state = inputState,
+                        inputTransformation = inputTransformation,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurface
@@ -247,7 +259,7 @@ private fun GridConfigInputRow(option: GridRangeOption, isDecimal: Boolean) {
                         keyboardOptions = KeyboardOptions(
                             keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number
                         ),
-                        decorationBox = { innerTextField ->
+                        decorator = { innerTextField ->
                             Box(
                                 modifier = Modifier
                                     .width(40.dp)

@@ -17,12 +17,13 @@ plugins {
     alias(libs.plugins.com.google.firebase.crashlytics)
     alias(libs.plugins.com.google.firebase.firebase.pref)
     alias(libs.plugins.compose.compiler)
-    id("com.mikepenz.aboutlibraries.plugin") version "14.2.1"
-    id("com.github.ben-manes.versions") version "0.54.0"
+    id("com.mikepenz.aboutlibraries.plugin") version "15.3.0"
+    id("io.github.ben-manes.versions") version "0.67.0"
 }
 
 android {
     compileSdk = property("compile.sdk")?.toString()?.toIntOrNull()
+    compileSdkMinor = property("compile.sdk.minor")?.toString()?.toIntOrNull()
 
     val commitSha = if (isRelease) lastCommitSha else "b8eace8" // 方便调试
 

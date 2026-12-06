@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -37,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -57,8 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -171,9 +176,9 @@ private fun AccountContent(
     var name by rememberSaveable(account.username) { mutableStateOf(account.username) }
     var email by rememberSaveable(account.email) { mutableStateOf(account.email) }
 
-    var oldPassword by rememberSaveable { mutableStateOf("") }
-    var newPassword by rememberSaveable { mutableStateOf("") }
-    var newPasswordConfirm by rememberSaveable { mutableStateOf("") }
+    val oldPassword = rememberTextFieldState()
+    val newPassword = rememberTextFieldState()
+    val newPasswordConfirm = rememberTextFieldState()
 
     var oldPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var newPasswordVisible by rememberSaveable { mutableStateOf(false) }
@@ -351,61 +356,28 @@ private fun AccountContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                OutlinedTextField(
-                    value = oldPassword,
-                    onValueChange = { oldPassword = it },
+                PasswordOutlineTextField(
+                    state = oldPassword,
+                    visible = oldPasswordVisible,
+                    onToggleVisible = { oldPasswordVisible = !oldPasswordVisible },
                     label = { Text(stringResource(R.string.old_password)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { oldPasswordVisible = !oldPasswordVisible }) {
-                            Icon(
-                                imageVector = if (oldPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = null
-                            )
-                        }
-                    },
                     modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (oldPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium
                 )
 
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = { newPassword = it },
+                PasswordOutlineTextField(
+                    state = newPassword,
+                    visible = newPasswordVisible,
+                    onToggleVisible = { newPasswordVisible = !newPasswordVisible },
                     label = { Text(stringResource(R.string.new_password)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { newPasswordVisible = !newPasswordVisible }) {
-                            Icon(
-                                imageVector = if (newPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = null
-                            )
-                        }
-                    },
                     modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium
                 )
 
-                OutlinedTextField(
-                    value = newPasswordConfirm,
-                    onValueChange = { newPasswordConfirm = it },
+                PasswordOutlineTextField(
+                    state = newPasswordConfirm,
+                    visible = confirmPasswordVisible,
+                    onToggleVisible = { confirmPasswordVisible = !confirmPasswordVisible },
                     label = { Text(stringResource(R.string.confirm_new_password)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                            Icon(
-                                imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = null
-                            )
-                        }
-                    },
                     modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium
                 )
 
                 TextButton(
@@ -423,17 +395,22 @@ private fun AccountContent(
 
                 Button(
                     onClick = {
-                        if (newPassword != newPasswordConfirm) {
+                        if (newPassword.text.toString() != newPasswordConfirm.text.toString()) {
                             GlobalToasts.show(passwordNotMatch, level = GlobalToasts.ToastLevel.WARNING)
                         } else {
-                            onUpdatePassword(oldPassword, newPassword, newPasswordConfirm)
-                            oldPassword = ""
-                            newPassword = ""
-                            newPasswordConfirm = ""
+                            onUpdatePassword(
+                                oldPassword.text.toString(),
+                                newPassword.text.toString(),
+                                newPasswordConfirm.text.toString()
+                            )
+                            oldPassword.clearText()
+                            newPassword.clearText()
+                            newPasswordConfirm.clearText()
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting && oldPassword.isNotBlank() && newPassword.isNotBlank() && newPasswordConfirm.isNotBlank(),
+                    enabled = !isSubmitting && oldPassword.text.isNotBlank() &&
+                        newPassword.text.isNotBlank() && newPasswordConfirm.text.isNotBlank(),
                 ) {
                     if (isUpdatingPassword) {
                         LoadingIndicator(
@@ -463,6 +440,40 @@ private fun AccountContent(
             Text(stringResource(R.string.logout), fontWeight = FontWeight.Medium)
         }
     }
+}
+
+/**
+ * 带显示/隐藏切换的密码输入框。隐藏态全遮罩（不受系统"显示密码"设置影响，与旧行为一致），
+ * 显示态明文并切换到可见密码键盘，避免 IME 仍按密码处理。
+ */
+@Composable
+private fun PasswordOutlineTextField(
+    state: TextFieldState,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedSecureTextField(
+        state = state,
+        modifier = modifier,
+        label = { label() },
+        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    imageVector = if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                    contentDescription = null
+                )
+            }
+        },
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = if (visible) KeyboardType.PasswordVisible else KeyboardType.Password,
+        ),
+        shape = MaterialTheme.shapes.medium,
+    )
 }
 
 @Preview(showBackground = true, widthDp = 420, heightDp = 900)
