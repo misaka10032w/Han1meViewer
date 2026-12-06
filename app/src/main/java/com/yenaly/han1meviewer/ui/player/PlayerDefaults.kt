@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.player
 
 import androidx.annotation.IntRange
-import com.yenaly.han1meviewer.ui.player.PlayerDefaults.speedArray
 
 /**
  * 播放器默认参数与常量。
@@ -13,9 +12,12 @@ import com.yenaly.han1meviewer.ui.player.PlayerDefaults.speedArray
 object PlayerDefaults {
 
     /**
-     * 滑动手势判定阈值（px）。
+     * 滑动手势判定阈值下限（px）。
      *
      * 手指位移超过该距离后，才会被识别为「横滑调进度 / 竖滑调亮度音量」的拖动手势。
+     * 实际阈值为 `max(GESTURE_THRESHOLD, 系统 touch slop)`：不能低于 touch slop，
+     * 否则播放器手势层会抢在进度条等子组件（同样以 touch slop 判定拖动）之前消费事件，
+     * 导致进度条无法拖动。
      */
     const val GESTURE_THRESHOLD = 10
 

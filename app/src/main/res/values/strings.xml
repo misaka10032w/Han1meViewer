@@ -503,6 +503,8 @@
     <string name="font_scale_xlarge">特大</string>
     <string name="ignore_system_display_size">忽略系統顯示大小</string>
     <string name="ignore_system_display_size_summary">系統「顯示大小」調大導致介面被擠壓時，保證介面邏輯寬度不小於 360dp（僅全螢幕時生效）</string>
+    <string name="auto_hide_bottom_nav_bar">自動隱藏底部導航列</string>
+    <string name="auto_hide_bottom_nav_bar_summary">關閉後，底部導航列始終顯示，不再隨滑動收起（僅手機版面生效）</string>
     <string name="auth_request">請驗證身份🥵</string>
     <string name="unlock_method">使用指紋、PIN碼或圖案解鎖</string>
     <string name="unlock_desc">我們需要確認是您本人开〇🍄💦</string>
@@ -864,6 +866,7 @@
     <string name="widget_pin_not_supported_manual_add">部分 ROM 不支援引導式添加，請手動添加小工具</string>
     <string name="cookies_label" translatable="false">Cookies</string>
     <string name="clarity">畫質</string>
+    <string name="video_version">版本</string>
     <string name="english_lang" translatable="false">English</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">上一年</string>

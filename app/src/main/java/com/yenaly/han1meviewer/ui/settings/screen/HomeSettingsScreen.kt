@@ -80,6 +80,7 @@ fun HomeSettingsScreen(
     onOpenAppLanguageSettings: (String) -> Unit,
     onAppFontScaleChange: (String) -> Unit,
     onIgnoreSystemDisplaySizeChange: (Boolean) -> Unit,
+    onAutoHideBottomNavBarChange: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onUpdatePopupIntervalDaysChange: (Int) -> Unit,
     onOpenFakeLauncherIcon: () -> Unit,
@@ -266,6 +267,15 @@ fun HomeSettingsScreen(
                         checked = state.ignoreSystemDisplaySize,
                         iconRes = R.drawable.baseline_aspect_ratio_24,
                         onCheckedChange = onIgnoreSystemDisplaySizeChange,
+                    )
+                }
+                item {
+                    SettingSwitchItem(
+                        title = stringResource(R.string.auto_hide_bottom_nav_bar),
+                        summary = stringResource(R.string.auto_hide_bottom_nav_bar_summary),
+                        checked = state.autoHideBottomNavBar,
+                        iconRes = R.drawable.baseline_bottom_nav_bar_24,
+                        onCheckedChange = onAutoHideBottomNavBarChange,
                     )
                 }
                 item {

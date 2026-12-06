@@ -312,7 +312,7 @@ java.lang.IllegalArgumentException: Key "xxxx" was already used.
 主要状态：
 
 - `hanimeVideoStateFlow`：视频加载状态。
-- `hanimeVideoFlow`：当前视频数据。
+- `hanimeVideoFlow`：当前视频数据；切换影片版本时只更新其中的 `videoUrls` / `currentVersionKey`（见 §8.7），不重发加载状态。
 - `videoHostUiStateFlow`（`VideoViewModel.VideoHostUiState`）：Tab、AppBar、PIP、播放器高度、评论角标、是否内嵌相关影片等 UI 状态。
 - `videoIntroUiStateMap`：按 `videoCode` 记录系列列表与简介列表的滚动位置。
 - `effects`：写操作结果（清单 / 关键帧 / 快速打卡）以 `UiEffect.Toast` 发出，由 `VideoRouteHostScreen` 的 `UiEffectHost` 展示；`CommentViewModel.effects` 同样在宿主收集。
@@ -365,7 +365,7 @@ ui/player/
     ├── PlayerGestureLayer.kt  Modifier.playerGestures 手势层
     ├── PlayerControls.kt      顶栏 / 底栏 / 电量时钟
     ├── PlayerSlider.kt        三层轨道进度条
-    ├── PlayerSideSheets.kt    气泡弹窗（倍速/清晰度/超分）+ 关键帧侧栏
+    ├── PlayerSideSheets.kt    气泡弹窗（倍速/清晰度/超分/版本）+ 关键帧侧栏
     ├── PlayerGestureIndicator.kt  音量/亮度/进度手势指示浮层
     └── KeyframeCountdown.kt   关键 H 帧倒计时
 
@@ -404,6 +404,7 @@ ui/video/screen/
 - **进度 ticker**：播放中以 100ms 周期轮询内核位置，保证关键帧倒计时 0.1s 精度；缓冲/暂停即停。
 - 收编音频焦点（`AUDIOFOCUS_GAIN_TRANSIENT`，丢失暂停、恢复续播）、非 WiFi 流量确认（`RequestWifiConfirmation` 事件交页面，由 `HanimeVideoPlayer` 内的 `ConfirmDialog` 状态驱动）、观看历史进度恢复（>5s 且允许恢复时自动 seek 并提示「从头开始」）、长按倍速（临时 ×N，抬起恢复）。
 - 换清晰度 = 释放重建内核 + `startPositionMs` 保持进度；旧值 `MediaPlayer` 内核回落 ExoPlayer。
+- 换版本（同一影片的「通常版 / 全裸版…」）= `switchVideoUrls` 整体替换清晰度 → 链接映射：已起播时同换清晰度，暂停态以 `startPaused` 重建并在 `onPrepared` 回到暂停态（内核以暂停方式就绪时不会再上报 `onPlaying`）；未起播 / 已播完 / 出错时回到 IDLE 并按新链接重新预加载，不自动起播。
 
 ### 8.4 视频 Surface（surface/PlayerSurface.kt）
 
@@ -421,7 +422,7 @@ ui/video/screen/
 手势层迁移自旧版 `HJzvdStd.onTouch` 全部行为：单击切换控件、双击播放暂停、长按临时倍速（触觉反馈）、横滑调进度（灵敏度可调、越界钳制、ERROR 态禁用）、左半屏竖滑亮度、右半屏竖滑音量。两个要点：
 
 - **消费让位**：拖动中若事件被子组件（弹窗列表、进度条）消费（`change.isConsumed`），手势立即放弃，否则拖列表仍会触发音量/亮度。
-- 倍速/清晰度/超分弹窗为**锚定气泡**（对话泡 + 指向按钮的三角，按锚点坐标与方向定位、水平钳制在播放器内），弹出期间控件保持显示；关键帧列表内容长，仍用右侧滑入面板。
+- 倍速/清晰度/超分/版本弹窗为**锚定气泡**（对话泡 + 指向按钮的三角，按锚点坐标与方向定位、水平钳制在播放器内），弹出期间控件保持显示；关键帧列表内容长，仍用右侧滑入面板。
 
 ### 8.6 页面层：折叠头部与布局
 
@@ -458,6 +459,18 @@ startVideo → (非WiFi? → RequestWifiConfirmation 事件 → 页面弹框 →
 ```text
 switchQuality(index) → 记录当前位置 → 释放重建内核（挂回 surface）→ prepare(startPositionMs=当前进度)
 ```
+
+换版本（同一影片的通常版 / 全裸版…，站点 `#variation-switcher-bar`）：
+
+```text
+底栏版本胶囊 → 版本气泡 → onSwitchVersion(index)
+→ VideoViewModel.switchVersion(key)：只替换 hanimeVideoFlow 里的 videoUrls / currentVersionKey
+→ VideoRouteHostScreen 以 hanimeVideoFlow.videoUrls 为 key 的 LaunchedEffect 感知变化
+→ controller.switchVideoUrls(videoUrls)：映射与当前相同则直接返回（首次加载与 setMedia 重复），
+   否则按当前状态换源（保留进度 / 暂停态保持暂停 / 未起播重新预加载）
+```
+
+版本数据由 `Parser.parseVideoVersions` 从页尾脚本的 `playbackVersions` 解析（仅多版本影片非空），下载沿用 `hanimeVideoFlow.videoUrls`，因此下载到的是当前选中的版本。
 
 进入/退出全屏：
 

@@ -122,6 +122,8 @@ data class AppearanceSettings(
     val language: String = "system",
     val fontScale: String = AppFontScale.DEFAULT.key,
     val ignoreSystemDisplaySize: Boolean = AppDisplayDensity.DEFAULT_ENABLED,
+    /** 手机版面下底部导航栏是否随滚动收起；关闭后始终显示。 */
+    val autoHideBottomNavBar: Boolean = false,
 )
 
 @Serializable

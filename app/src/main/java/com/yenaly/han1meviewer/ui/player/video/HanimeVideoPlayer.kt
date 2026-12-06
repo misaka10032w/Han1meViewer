@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -57,12 +58,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.ui.component.animation.WalkingCatAnimation
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.animation.WalkingCatAnimation
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController
 import com.yenaly.han1meviewer.ui.player.PlayerDefaults
 import com.yenaly.han1meviewer.ui.player.PlayerEvent
@@ -70,6 +71,7 @@ import com.yenaly.han1meviewer.ui.player.PlayerState
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
 import com.yenaly.han1meviewer.ui.player.kernel.KernelType
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -91,7 +93,7 @@ private val KeepScreenOnOwner = AtomicReference<Any?>(null)
  * 3. 手势层（[Modifier.playerGestures]）
  * 4. 控件层（顶栏/底栏/中键/锁/倒计时/迷你进度条）
  * 5. 浮层（手势指示、从头开始、重试）
- * 6. 侧边弹窗（倍速/清晰度/超分/关键帧）
+ * 6. 侧边弹窗（倍速/清晰度/超分/版本/关键帧）
  *
  * @param controller 播放器控制器（唯一状态来源）
  * @param playerSurface 可移动的视频 Surface（[com.yenaly.han1meviewer.ui.player.surface.rememberMovablePlayerSurface] 的返回值）
@@ -103,11 +105,15 @@ private val KeepScreenOnOwner = AtomicReference<Any?>(null)
  * @param videoInfoLoading 页面视频信息仍在加载（此时无可播链接，中键显示
  *   loading 而非播放键，避免点击触发「跳转浏览器」兜底）
  * @param onNoVideoUrl 无可播放链接时点击中键
+ * @param versionOptions 同一影片的版本列表（通常版 / 全裸版…），仅多版本影片非空；
+ *   非空时底栏显示当前版本胶囊，点击弹出气泡切换
+ * @param currentVersionIndex 当前版本在 [versionOptions] 中的下标
+ * @param onSwitchVersion 用户在气泡中选择了版本（下标同 [versionOptions]）；
+ *   播放器只负责上报，换源由页面经 [HanimePlayerController.switchVideoUrls] 完成
  * @param onAddHKeyframeAt 长按🥵在当前时刻添加关键帧（页面校验暂停状态）
  * @param onEditKeyframe 编辑关键帧
  * @param onDeleteKeyframe 删除关键帧
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HanimeVideoPlayer(
     controller: HanimePlayerController,
@@ -120,6 +126,9 @@ fun HanimeVideoPlayer(
     onGoHome: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onNoVideoUrl: () -> Unit,
+    versionOptions: List<PlayerVersionOption> = emptyList(),
+    currentVersionIndex: Int = 0,
+    onSwitchVersion: (Int) -> Unit = {},
     onAddHKeyframeAt: (positionMs: Long) -> Unit,
     onEditKeyframe: (HKeyframeEntity.Keyframe) -> Unit,
     onDeleteKeyframe: (HKeyframeEntity.Keyframe) -> Unit,
@@ -178,14 +187,13 @@ fun HanimeVideoPlayer(
     /** 长按倍速激活中（禁用拖动手势）。 */
     var speedBoostActive by remember { mutableStateOf(false) }
 
-    /** 进度条拖动中（冻结控件自动隐藏）。 */
+    /** 进度条拖动中（进度条/时间文本跟随拖动值，并冻结控件自动隐藏）。 */
     var sliderDragging by remember { mutableStateOf(false) }
 
-    /** 进度条拖动中的最新值（0..1），松手时 seek。 */
+    /** 进度条拖动中的最新值（0..1）：拖动期间驱动进度条/时间文本实时跟手；seek 以结束回调携带的最终值为准。 */
     var sliderDragValue by remember { mutableFloatStateOf(0f) }
 
-    // 播放中（含准备/缓冲）保持屏幕常亮；view 为 Activity 共享根 View，
-    // 用"最后写入者"所有权避免旧页 onDispose 覆盖新页的常亮标记
+    // 播放中（含准备/缓冲）保持屏幕常亮；
     DisposableEffect(controller, uiState.state) {
         val needKeepOn = uiState.state == PlayerState.PLAYING ||
                 uiState.state == PlayerState.BUFFERING ||
@@ -221,6 +229,13 @@ fun HanimeVideoPlayer(
         }
     }
 
+    // 手势锁只在全屏提供入口：退出全屏（返回键 / 重力旋转 / 画中画）后锁按钮不再展示
+    LaunchedEffect(isFullscreen, uiState.isGestureLocked) {
+        if (!isFullscreen && uiState.isGestureLocked) {
+            controller.setGestureLocked(false)
+        }
+    }
+
     // 控制器事件：流量确认 / 从头开始提示
     LaunchedEffect(controller) {
         controller.events.collect { event ->
@@ -249,21 +264,37 @@ fun HanimeVideoPlayer(
         },
         onDismiss = { wifiConfirmVisible = false },
     )
-    // 「从头开始」5 秒后自动隐藏
+    // 「从头开始」的显示时机
     LaunchedEffect(resumeVisible) {
-        if (resumeVisible) {
-            delay(5_000.milliseconds)
-            resumeVisible = false
+        if (!resumeVisible) return@LaunchedEffect
+        val settledState = snapshotFlow { uiState.state }.first {
+            it == PlayerState.PLAYING ||
+                    it == PlayerState.COMPLETED ||
+                    it == PlayerState.ERROR
         }
+        if (settledState == PlayerState.PLAYING) {
+            delay(5_000.milliseconds)
+        }
+        resumeVisible = false
     }
 
     val controlsVisible = controlsShown && !uiState.isGestureLocked
     // 总时长：起播后走 ticker（progress），起播前回退到预加载回填的 uiState.durationMs
     val duration = progress.durationMs.takeIf { it > 0 } ?: uiState.durationMs
-    val sliderValue = if (duration > 0) {
+    // 拖动中进度条跟随手指（而不是 ticker 的播放位置）：轨道填充、时间文本实时反映
+    // 目标位置；同时外部 value 与拖动值一致，PlayerSlider 内部的同步不会把 thumb 拉回
+    val sliderValue = if (sliderDragging) {
+        sliderDragValue.coerceIn(0f, 1f)
+    } else if (duration > 0) {
         progress.positionMs.toFloat() / duration
     } else {
         0f
+    }
+    // 拖动中时间文本显示目标时刻
+    val sliderPositionMs = if (sliderDragging && duration > 0) {
+        (sliderDragValue * duration).toLong()
+    } else {
+        progress.positionMs
     }
     val speedLabel = if (uiState.speedIndex == PlayerDefaults.DEF_SPEED_INDEX) {
         stringResource(R.string.speed)
@@ -385,7 +416,7 @@ fun HanimeVideoPlayer(
 
         // 3. 控件渐变衬底（跟随控件淡入淡出）
         AnimatedVisibility(
-            visible = controlsShown,
+            visible = controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -416,7 +447,7 @@ fun HanimeVideoPlayer(
 
         // 4. 顶栏：从上方滑入滑出 + 淡入淡出
         AnimatedVisibility(
-            visible = controlsShown,
+            visible = controlsVisible,
             modifier = Modifier.align(Alignment.TopCenter),
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
@@ -460,7 +491,8 @@ fun HanimeVideoPlayer(
         // 6. 中部控件（loading / 播放暂停）
         PlayerCenterArea(
             state = if (videoInfoLoading) PlayerState.PREPARING else uiState.state,
-            controlsShown = controlsShown,
+            controlsVisible = controlsVisible,
+            gestureLocked = uiState.isGestureLocked,
             onPlayClick = {
                 when {
                     // 视频信息尚未加载完成：无可播链接，且 loading 态下中键
@@ -479,7 +511,7 @@ fun HanimeVideoPlayer(
         // 7. 手势锁（全屏）
         AnimatedVisibility(
             visible = isFullscreen &&
-                    (if (uiState.isGestureLocked) lockVisible else controlsShown),
+                    (if (uiState.isGestureLocked) lockVisible else controlsVisible),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             FilledIconButton(
@@ -509,17 +541,18 @@ fun HanimeVideoPlayer(
 
         // 8. 底栏：从下方滑入滑出 + 淡入淡出
         AnimatedVisibility(
-            visible = controlsShown,
+            visible = controlsVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
             PlayerBottomBar(
-                currentTime = PlayerUtils.stringForTime(progress.positionMs),
+                currentTime = PlayerUtils.stringForTime(sliderPositionMs),
                 totalTime = PlayerUtils.stringForTime(duration),
                 progress = sliderValue,
                 buffered = progress.bufferedPercent / 100f,
                 isLooping = uiState.isLooping,
+                versionTitle = versionOptions.getOrNull(currentVersionIndex)?.title,
                 qualityLabel = uiState.qualities.getOrNull(uiState.currentQualityIndex)
                     ?: stringResource(R.string.clarity),
                 isFullscreen = isFullscreen,
@@ -528,12 +561,15 @@ fun HanimeVideoPlayer(
                     controlsShown = true
                     sliderDragValue = fraction
                 },
-                onProgressChangeFinished = {
+                // 以进度条最终值为准 seek
+                onProgressChangeFinished = { fraction ->
                     sliderDragging = false
                     if (duration > 0) {
-                        controller.seekTo((sliderDragValue * duration).toLong())
+                        controller.seekTo((fraction.coerceIn(0f, 1f) * duration).toLong())
                     }
                 },
+                // 已变更值后拖动被外层抢走：不 seek，仅解除「拖动中」让进度条恢复跟随播放
+                onProgressDragCancelled = { sliderDragging = false },
                 onToggleLooping = {
                     controller.setLooping(!uiState.isLooping)
                     GlobalToasts.show(
@@ -546,6 +582,9 @@ fun HanimeVideoPlayer(
                             GlobalToasts.ToastLevel.SUCCESS
                         },
                     )
+                },
+                onVersionClick = { coords ->
+                    openBubble(PlayerSheetType.Version, coords, preferAbove = true)
                 },
                 onQualityClick = { coords ->
                     openBubble(PlayerSheetType.Quality, coords, preferAbove = true)
@@ -568,12 +607,14 @@ fun HanimeVideoPlayer(
             )
         }
 
-        // 10. 「从头开始播放」
+        // 10. 「从头开始播放」：靠左下、底部控制条上方。
         AnimatedVisibility(
-            visible = resumeVisible,
+            visible = resumeVisible &&
+                    controlsVisible &&
+                    uiState.state != PlayerState.COMPLETED,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 92.dp),
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, bottom = 92.dp),
         ) {
             ElevatedButton(
                 onClick = {
@@ -581,6 +622,7 @@ fun HanimeVideoPlayer(
                     controller.restartFromBeginning()
                 },
                 shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(stringResource(R.string.start_from_beginning))
             }
@@ -592,7 +634,7 @@ fun HanimeVideoPlayer(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // 12. 气泡弹窗（倍速/清晰度/超分）：指向触发按钮，弹出期间控件保持显示
+        // 12. 气泡弹窗（倍速/清晰度/超分/版本）：指向触发按钮，弹出期间控件保持显示
         if (bubble != null) {
             // 点击气泡外区域关闭（吞掉点击，不透传给播放器手势）
             BubbleDismissScrim(
@@ -603,6 +645,7 @@ fun HanimeVideoPlayer(
                 PlayerSheetType.Speed -> PlayerDefaults.speedArray.size
                 PlayerSheetType.Quality -> uiState.qualities.size.coerceAtLeast(1)
                 PlayerSheetType.SuperResolution -> 3
+                PlayerSheetType.Version -> versionOptions.size.coerceAtLeast(1)
                 else -> 1
             }
             PlayerBubblePopup(
@@ -629,6 +672,15 @@ fun HanimeVideoPlayer(
                         onSelect = { index ->
                             controller.switchQuality(index)
                             bubble = null
+                        },
+                    )
+
+                    PlayerSheetType.Version -> VersionBubble(
+                        options = versionOptions,
+                        currentIndex = currentVersionIndex,
+                        onSelect = { index ->
+                            bubble = null
+                            if (index != currentVersionIndex) onSwitchVersion(index)
                         },
                     )
 
@@ -673,12 +725,15 @@ fun HanimeVideoPlayer(
 
 /**
  * 播放器中部区域：加载指示 / 播放暂停按钮 / 重试卡片。
+ *
+ * @param controlsVisible 控件层是否可见（播放中的暂停键随其显隐）
+ * @param gestureLocked 手势已锁定：只保留锁开关，播放键一并隐藏
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PlayerCenterArea(
     state: PlayerState,
-    controlsShown: Boolean,
+    controlsVisible: Boolean,
+    gestureLocked: Boolean,
     onPlayClick: () -> Unit,
     onPauseClick: () -> Unit,
     onRetry: () -> Unit,
@@ -696,39 +751,41 @@ private fun PlayerCenterArea(
                 RetryCard(onRetry = onRetry)
             }
 
-            // 暂停/完成/未开始：大播放键
+            // 暂停/完成/未开始：大播放键（手势锁定时与其它控件一起隐藏）
             PlayerState.PAUSED,
             PlayerState.COMPLETED,
             PlayerState.IDLE -> {
-                FilledIconButton(
-                    onClick = onPlayClick,
-                    modifier = Modifier.size(84.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                    )
-                }
-                if (state == PlayerState.COMPLETED) {
-                    Text(
-                        text = stringResource(R.string.player_replay),
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp),
-                    )
+                if (!gestureLocked) {
+                    FilledIconButton(
+                        onClick = onPlayClick,
+                        modifier = Modifier.size(84.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                    if (state == PlayerState.COMPLETED) {
+                        Text(
+                            text = stringResource(R.string.player_replay),
+                            color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp),
+                        )
+                    }
                 }
             }
 
             // 播放中：控件可见时显示小暂停键
             PlayerState.PLAYING -> {
-                if (controlsShown) {
+                if (controlsVisible) {
                     IconButton(onClick = onPauseClick) {
                         Icon(
                             imageVector = Icons.Outlined.Pause,

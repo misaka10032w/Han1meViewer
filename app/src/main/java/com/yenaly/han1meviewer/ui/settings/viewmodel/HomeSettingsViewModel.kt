@@ -180,6 +180,11 @@ class HomeSettingsViewModel @Inject constructor(
             it.copy(appearance = it.appearance.copy(ignoreSystemDisplaySize = enabled))
         }
 
+    fun setAutoHideBottomNavBar(enabled: Boolean) =
+        updateIfChanged({ it.appearance.autoHideBottomNavBar }, enabled) {
+            it.copy(appearance = it.appearance.copy(autoHideBottomNavBar = enabled))
+        }
+
     fun setPureBlackDarkMode(enabled: Boolean) = updateIfChanged({ it.appearance.pureBlack }, enabled) {
         it.copy(appearance = it.appearance.copy(pureBlack = enabled))
     }

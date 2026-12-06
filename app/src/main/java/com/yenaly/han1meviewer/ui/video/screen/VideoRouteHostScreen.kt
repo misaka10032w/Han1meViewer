@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.util.Log
 import android.util.Rational
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -81,52 +82,54 @@ import com.google.firebase.Firebase
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.analytics
 import com.google.firebase.analytics.logEvent
-import com.yenaly.han1meviewer.constant.FirebaseConstants
-import com.yenaly.han1meviewer.base.PermissionRequester
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.base.PermissionRequester
+import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.constant.HanimeConstants
-import com.yenaly.han1meviewer.util.getHanimeVideoLink
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.model.SearchOption
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.player.VideoPageHost
+import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.dialog.PermissionSettingsDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
-import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.navigation.VideoRoute
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController
 import com.yenaly.han1meviewer.ui.player.PlayerState
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
+import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.player.kernel.KernelType
 import com.yenaly.han1meviewer.ui.player.surface.rememberMovablePlayerSurface
 import com.yenaly.han1meviewer.ui.player.video.HanimeVideoPlayer
-import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
+import com.yenaly.han1meviewer.ui.player.video.PlayerVersionOption
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
-import com.yenaly.han1meviewer.util.ui.OrientationManager
-import com.yenaly.han1meviewer.util.ui.OrientationManager.ScreenOrientation
+import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
+import com.yenaly.han1meviewer.util.clip.copyToClipboard
 import com.yenaly.han1meviewer.util.ext.appScreenHeight
 import com.yenaly.han1meviewer.util.ext.appScreenWidth
 import com.yenaly.han1meviewer.util.ext.browse
 import com.yenaly.han1meviewer.util.ext.checkBadGuy
-import com.yenaly.han1meviewer.util.clip.copyToClipboard
 import com.yenaly.han1meviewer.util.file.loadAssetAs
+import com.yenaly.han1meviewer.util.getHanimeVideoLink
+import com.yenaly.han1meviewer.util.ui.OrientationManager
+import com.yenaly.han1meviewer.util.ui.OrientationManager.ScreenOrientation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import com.yenaly.han1meviewer.util.ext.dp as dpToPx
+
+private const val TAG = "VideoRouteHostScreen"
 
 /** 播放页宿主的对话框状态；同一时刻只会出现一个。 */
 private sealed interface HostDialog {
@@ -147,7 +150,6 @@ private sealed interface HostDialog {
  *   配合 [WindowInsetsControllerCompat] 隐藏系统栏与方向锁定；
  * - PiP、观看历史、自动连播、重力自动全屏等页面级逻辑自旧版等价迁移。
  */
-@OptIn(ExperimentalTime::class)
 @Composable
 fun VideoRouteHostScreen(
     activity: MainActivity,
@@ -158,8 +160,8 @@ fun VideoRouteHostScreen(
     val viewModel: VideoViewModel = hiltViewModel()
     val commentViewModel: CommentViewModel = hiltViewModel()
     val hostUiState by viewModel.videoHostUiStateFlow.collectAsStateWithLifecycle()
-    val relatedItems =
-        viewModel.hanimeVideoFlow.collectAsStateWithLifecycle().value?.relatedHanimes.orEmpty()
+    val hanimeVideo by viewModel.hanimeVideoFlow.collectAsStateWithLifecycle()
+    val relatedItems = hanimeVideo?.relatedHanimes.orEmpty()
 
     val genres by produceState(
         initialValue = emptyList(),
@@ -420,7 +422,9 @@ fun VideoRouteHostScreen(
         isInPipMode,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isInPipMode) {
-            runCatching { activity.setPictureInPictureParams(buildPipParams(true, pipEligible)) }
+            runCatching {
+                activity.setPictureInPictureParams(buildPipParams(true, pipEligible))
+            }.onFailure { Log.w(TAG, "Setting PiP autoEnter params failed", it) }
         }
     }
 
@@ -437,7 +441,7 @@ fun VideoRouteHostScreen(
                             .setAutoEnterEnabled(false)
                             .build()
                     )
-                }
+                }.onFailure { Log.w(TAG, "Clearing PiP autoEnter params failed", it) }
             }
         }
     }
@@ -447,6 +451,7 @@ fun VideoRouteHostScreen(
         // 刷新播放/暂停按钮；保留 sourceRectHint 与 autoEnter（展开回 app 后
         // 系统仍用这套参数，重置 autoEnter 会让下一次回桌面进不了 PiP）
         runCatching { activity.setPictureInPictureParams(buildPipParams(true, pipEligible)) }
+            .onFailure { Log.w(TAG, "Updating PiP actions failed", it) }
     }
 
     // PiP 小窗按钮图标随播放状态同步——播完/出错/音频焦点丢失等
@@ -568,6 +573,21 @@ fun VideoRouteHostScreen(
         }
     }
 
+    // 同影片版本切换（通常版 / 全裸版…）：模型里的 videoUrls 是唯一事实来源，
+    // 播放器跟随换源（保留进度）。首次加载时它与 setMedia 拿到的映射相同，
+    // switchVideoUrls 内部判等后直接返回，不会重复起播。
+    LaunchedEffect(controller, hanimeVideo?.videoUrls) {
+        hanimeVideo?.videoUrls?.let(controller::switchVideoUrls)
+    }
+
+    /** 版本切换入口数据（仅多版本影片非空）；顺序与 [HanimeVideo.versions] 一致。 */
+    val versionOptions = hanimeVideo?.versions.orEmpty().map {
+        PlayerVersionOption(title = it.title, durationText = it.durationText)
+    }
+    val currentVersionIndex =
+        hanimeVideo?.versions.orEmpty().indexOfFirst { it.key == hanimeVideo?.currentVersionKey }
+            .coerceAtLeast(0)
+
     // ---------------- 播放状态联动（滚动锁定 / 已看 / 自动连播） ----------------
 
     fun markWatchedIfReachedThreshold() {
@@ -659,7 +679,7 @@ fun VideoRouteHostScreen(
         }
     }
 
-    val actions = remember(activity, scope, viewModel, genres) {
+    val actions = remember(activity, scope, viewModel, genres, controller) {
         VideoRouteActions(
             context = activity,
             scope = scope,
@@ -676,6 +696,7 @@ fun VideoRouteHostScreen(
             onPendingDownloadPromptChange = { pendingDownloadPrompt = it },
             getCheckedQuality = { checkedQuality },
             setCheckedQuality = { checkedQuality = it },
+            getCurrentVideoUrl = { controller.currentVideoUrl },
             onStoragePermissionDenied = { activity.navigator.goBack() },
             onRequestUnsubscribeConfirm = { artist -> unsubscribeArtist = artist },
             onRequestDownloadPermissionSettings = { dialog = HostDialog.DownloadPermission },
@@ -713,6 +734,11 @@ fun VideoRouteHostScreen(
                 if (fullscreen) exitFullscreen() else enterFullscreen()
             },
             onNoVideoUrl = { currentOnNoVideoUrl() },
+            versionOptions = versionOptions,
+            currentVersionIndex = currentVersionIndex,
+            onSwitchVersion = { index ->
+                hanimeVideo?.versions?.getOrNull(index)?.let { viewModel.switchVersion(it.key) }
+            },
             onAddHKeyframeAt = { positionMs ->
                 if (!controller.isPlaying) {
                     dialog = HostDialog.AddKeyframe(positionMs, videoTitle ?: "Untitled")
@@ -1184,6 +1210,7 @@ private fun VideoTabsHost(
         onRequestOpenOfficialDownloadPage = actions::openOfficialDownloadPage,
         onRequestOpenDownloadPermissionSettings = onDownloadPermissionDialogRequest,
         onOpenWebPage = actions::openVideoWebPage,
+        onOpenExternalPlayer = actions::openVideoInExternalPlayer,
         onOpenOriginalComic = actions::openOriginalComic,
         onOpenShare = { content, title ->
             ShareCompat.IntentBuilder(activity)

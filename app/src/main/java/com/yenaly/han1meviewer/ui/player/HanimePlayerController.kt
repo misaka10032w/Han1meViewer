@@ -106,6 +106,19 @@ class HanimePlayerController(
     /** 预加载的内核是否已就绪（可被 startVideo 直接续用）。 */
     private var preloadedReady = false
 
+    /**
+     * 本次内核以暂停方式准备（[reprepareKernel] 的 `startPaused`），就绪后须回到暂停态。
+     * 以暂停方式就绪时内核不会再上报 onPlaying，mpv 更不会补 onPaused，
+     * 控制器须在 [onPrepared] 自行收尾；每次 [reprepareKernel] 重新赋值。
+     */
+    private var resumePausedAfterPrepare = false
+
+    /**
+     * 媒体尚未经 [setMedia] 设置时收到的换源请求（页面模型先于加载状态到达，
+     * 如旋转重建后已选中非默认版本），[setMedia] 时以它为准。
+     */
+    private var pendingVideoUrls: ResolutionLinkMap? = null
+
     // ---------------- 音频焦点 ----------------
 
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -173,7 +186,10 @@ class HanimePlayerController(
         preloadedReady = false
         if (Preferences.disableMobileDataWarning) wifiTipShowed = true
 
-        val links = videoUrls.entries.map { it.key to it.value.link }
+        // 页面模型先于加载状态到达时，switchVideoUrls 已记下当前版本的映射，这里以其为准
+        val effectiveUrls = pendingVideoUrls ?: videoUrls
+        pendingVideoUrls = null
+        val links = effectiveUrls.entries.map { it.key to it.value.link }
         qualityLinks = links
 
         val preferredQuality = Preferences.videoQuality
@@ -304,6 +320,64 @@ class HanimePlayerController(
     }
 
     /**
+     * 整体替换清晰度 → 链接映射：同一影片切换到另一个版本（站点 `#variation-switcher-bar`）。
+     *
+     * 与 [switchQuality] 的区别在于换的是另一个视频文件，两边的清晰度档位可能不同：
+     * 优先沿用当前清晰度，其次用户默认清晰度，都没有则取最高档。
+     * - 尚未起播 / 已播完 / 出错：静默换源并重新预加载，维持海报态（不自动起播）；
+     * - 已起播：保留当前进度，播放中继续播放，暂停态加载完成后仍保持暂停。
+     *
+     * 新映射与当前一致时直接返回：页面以模型为唯一事实来源，首次加载会与 [setMedia] 重复调用。
+     * 媒体尚未经 [setMedia] 设置时只记下映射，由 [setMedia] 应用。
+     */
+    fun switchVideoUrls(videoUrls: ResolutionLinkMap) {
+        val links = videoUrls.entries.map { it.key to it.value.link }
+        if (links.isEmpty() || links == qualityLinks) return
+        if (!_uiState.value.hasMedia) {
+            pendingVideoUrls = videoUrls
+            return
+        }
+
+        val state = _uiState.value
+        val previousQuality = qualityLinks.getOrNull(state.currentQualityIndex)?.first
+        val preferredQuality = Preferences.videoQuality
+        val newIndex = links.indexOfFirst { it.first == previousQuality }.takeIf { it >= 0 }
+            ?: links.indexOfFirst { it.first == preferredQuality }.takeIf { it >= 0 }
+            ?: 0
+        qualityLinks = links
+        _uiState.update {
+            it.copy(qualities = links.map { link -> link.first }, currentQualityIndex = newIndex)
+        }
+        Log.i(
+            TAG,
+            "switchVideoUrls: qualities=${links.map { it.first }}, index=$newIndex, state=${state.state}"
+        )
+
+        when (state.state) {
+            PlayerState.PLAYING, PlayerState.BUFFERING, PlayerState.PREPARING -> {
+                val position = kernel.currentPositionMs
+                _uiState.update { it.copy(state = PlayerState.PREPARING) }
+                reprepareKernel(positionMs = position)
+            }
+
+            PlayerState.PAUSED -> {
+                val position = kernel.currentPositionMs
+                _uiState.update { it.copy(state = PlayerState.PREPARING) }
+                reprepareKernel(positionMs = position, startPaused = true)
+            }
+
+            else -> {
+                // IDLE / COMPLETED / ERROR：回到海报态，作废预加载并按新链接重新预加载
+                _uiState.update { it.copy(state = PlayerState.IDLE) }
+                _progress.value = PlayerProgress()
+                preloadedUrl = null
+                preloadedReady = false
+                preload()
+            }
+        }
+    }
+
+    /**
      * 释放并按当前状态重建内核，随后以给定位置准备媒体。
      *
      * 重建后先把当前 surface 挂回新内核（MPV 必须在 loadfile 前 attach surface，
@@ -314,6 +388,7 @@ class HanimePlayerController(
     private fun reprepareKernel(positionMs: Long, startPaused: Boolean = false) {
         preloadedUrl = null
         preloadedReady = false
+        resumePausedAfterPrepare = startPaused
         kernel.release()
         kernel = PlayerKernelFactory.create(kernel.type, appContext)
         kernel.listener = this
@@ -338,6 +413,7 @@ class HanimePlayerController(
     fun release() {
         preloadedUrl = null
         preloadedReady = false
+        pendingVideoUrls = null
         stopTicker()
         abandonAudioFocus()
         kernel.release()
@@ -462,8 +538,29 @@ class HanimePlayerController(
     override fun onPrepared() {
         if (preloadedUrl != null) {
             // 预加载就绪：标记可续用，回填时长并按钳制规则预定位历史进度
+            resumePausedAfterPrepare = false
             preloadedReady = true
             onPreloadReady()
+            return
+        }
+        if (resumePausedAfterPrepare) {
+            // 暂停态换源就绪（如切换影片版本）：回到暂停态并按新文件刷新进度。
+            // 就绪前用户已点播放则不作处理，随后的 onPlaying 会正常进入播放态。
+            resumePausedAfterPrepare = false
+            if (!kernel.isPlaying) {
+                _uiState.update {
+                    if (it.state == PlayerState.PREPARING || it.state == PlayerState.BUFFERING) {
+                        it.copy(state = PlayerState.PAUSED)
+                    } else {
+                        it
+                    }
+                }
+                _progress.value = PlayerProgress(
+                    positionMs = kernel.currentPositionMs,
+                    durationMs = kernel.durationMs.takeIf { it > 0 } ?: _progress.value.durationMs,
+                    bufferedPercent = _progress.value.bufferedPercent,
+                )
+            }
         }
     }
 
@@ -558,8 +655,11 @@ class HanimePlayerController(
     }
 
     override fun onError(error: Throwable?) {
-        if (preloadedUrl != null && _uiState.value.state == PlayerState.IDLE) {
-            // 预加载失败：静默放弃，用户点播放时走正常起播
+        if (_uiState.value.state == PlayerState.IDLE) {
+            // IDLE 下只可能有预加载在跑，其失败静默放弃，用户点播放时走正常起播。
+            // 按状态而非 preloadedUrl 判定以保证幂等：换源时旧内核（mpv 为进程级单例）
+            // 迟到的伪 END_FILE 可能连续送达，第一条已清空 preloadedUrl，若只认它
+            // 第二条就会误落成 ERROR 态。
             Log.w(TAG, "preload failed, ignore: $error")
             preloadedUrl = null
             preloadedReady = false
@@ -658,6 +758,15 @@ class HanimePlayerController(
     /** 总时长（ms）。 */
     val durationMs: Long
         get() = kernel.durationMs
+
+    /**
+     * 当前清晰度的播放直链（「用外部播放器打开」使用）。
+     *
+     * 与内核实际加载的是同一份 [qualityLinks]（切清晰度/版本后同步更新），
+     * 媒体未设置或链接为空时返回 null。
+     */
+    val currentVideoUrl: String?
+        get() = qualityLinks.getOrNull(_uiState.value.currentQualityIndex)?.second
 
     /** 视频是否为竖屏/方形视频（决定全屏方向锁定：此类视频全屏保持竖屏，提高空间利用率）。 */
     val isPortraitVideo: Boolean

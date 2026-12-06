@@ -14,14 +14,13 @@ fun Navigator.navigateTopLevelDestination(
     destination: MainTopLevelDestination,
     isLoggedIn: Boolean,
     onRequireLogin: () -> Unit,
-): Boolean {
+) {
     if (destination.requiresLogin && !isLoggedIn) {
         onRequireLogin()
-        return false
+        return
     }
 
     navigate(topLevelKeyFor(destination, state))
-    return true
 }
 
 /**

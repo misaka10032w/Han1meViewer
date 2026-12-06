@@ -15,6 +15,7 @@ data class HomeSettingsUiState(
     val appFontScaleKey: String,
     val appFontScaleLabel: String,
     val ignoreSystemDisplaySize: Boolean,
+    val autoHideBottomNavBar: Boolean,
     val allowPipMode: Boolean,
     val allowResumePlayback: Boolean,
     val showPlayedIndicator: Boolean,

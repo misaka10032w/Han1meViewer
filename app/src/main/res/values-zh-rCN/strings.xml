@@ -489,6 +489,8 @@
     <string name="font_scale_xlarge">特大</string>
     <string name="ignore_system_display_size">忽略系统显示大小</string>
     <string name="ignore_system_display_size_summary">系统「显示大小」调大导致界面被挤压时，保证界面逻辑宽度不小于 360dp（仅全屏时生效）</string>
+    <string name="auto_hide_bottom_nav_bar">自动隐藏底部导航栏</string>
+    <string name="auto_hide_bottom_nav_bar_summary">关闭后，底部导航栏始终显示，不再随滑动收起（仅手机布局生效）</string>
     <string name="auth_request">请验证身份🥵</string>
     <string name="unlock_method">使用指纹、PIN 或图案解锁</string>
     <string name="unlock_desc">我们需要确认开〇的是你本人🍄💦</string>
@@ -835,6 +837,7 @@
     <string name="storage_permission_denied_toast">拒绝后将无法保存下载内容</string>
     <string name="widget_pin_not_supported_manual_add">部分 ROM 不支持引导式添加，请手动添加小组件</string>
     <string name="clarity">清晰度</string>
+    <string name="video_version">版本</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">上一年</string>
     <string name="next_year">下一年</string>

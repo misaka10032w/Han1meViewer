@@ -21,6 +21,7 @@ import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MySubscriptions
 import com.yenaly.han1meviewer.logic.model.Playlists
 import com.yenaly.han1meviewer.logic.model.PostCommentResult
+import com.yenaly.han1meviewer.logic.model.ResolutionLinkMap
 import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.model.UserAccount
@@ -29,6 +30,7 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import com.yenaly.han1meviewer.util.toVideoCode
 import kotlinx.datetime.LocalDate
+import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Comment
@@ -51,6 +53,17 @@ object Parser {
 
         // AV 站的 CDN 節點（t26 / t27 / t30 等）可能已失效，需要統一切換成可用的 t33
         val avCdnHost = Regex("""^(\s*(?:https?:)?//)t\d+\.cdn2020\.com(?=[/:]|\z)""", RegexOption.IGNORE_CASE)
+
+        // 同影片不同版本（#variation-switcher-bar）：資料在頁尾腳本的版本表 JSON 陣列，
+        // 陣列內的物件不含巢狀陣列，非貪婪匹配到第一個 `];` 即為陣列結尾
+        val playbackVersions = Regex(
+            """\bvar\s+playbackVersions\s*=\s*(\[.*?])\s*;""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        // 頁面標記的當前版本 key（影片頁 `<video>` 來源即該版本）
+        val activeVersionKey = Regex("""\bvar\s+activeKey\s*=\s*"([^"]*)"""")
+        // 版本只給單條 sd 連結時，從檔名推斷清晰度，如 `409596-v1-1080p.mp4` → 1080
+        val resolutionInUrl = Regex("""-(\d+)p\.""", RegexOption.IGNORE_CASE)
     }
 
     fun extractTokenFromLoginPage(body: String): String {
@@ -349,6 +362,77 @@ object Parser {
         return Regex.avCdnHost.replace(url) { "${it.groupValues[1]}t33.cdn2020.com" }
     }
 
+    /**
+     * 解析同一影片的不同版本（站點 `#variation-switcher-bar`，如「通常版 / 全裸版」）。
+     *
+     * 站點在影片頁頁尾腳本內嵌 `var playbackVersions = [...]`（每項含 key / title /
+     * duration_text / qualities，缺 qualities 時只有單條 sd 連結），以
+     * `#variation-switcher-bar button[data-var-key]` 渲染切換按鈕，`var activeKey` 標記當前版本。
+     * 這裡以按鈕順序為準（按鈕即使用者可見的版本），找不到按鈕時按腳本順序。
+     *
+     * @return 版本列表（僅多版本且每個版本都有可用連結時非空，單版本不展示切換入口）
+     * 與頁面標記的當前版本 key（無法確定時為 null）
+     */
+    private fun parseVideoVersions(parseBody: Element): Pair<List<HanimeVideo.Version>, String?> {
+        val empty = emptyList<HanimeVideo.Version>() to null
+        val script = parseBody.select("script")
+            .firstOrNull { it.data().contains("playbackVersions") }?.data() ?: return empty
+        val versionsJson = Regex.playbackVersions.find(script)?.groups?.get(1)?.value ?: return empty
+
+        val versionByKey = LinkedHashMap<String, HanimeVideo.Version>()
+        runCatching {
+            val array = JSONArray(versionsJson)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val key = item.optString("key").takeIf { it.isNotBlank() } ?: continue
+                val videoUrls = parseVersionVideoUrls(item)
+                if (videoUrls.isEmpty()) continue
+                versionByKey[key] = HanimeVideo.Version(
+                    key = key,
+                    title = item.optString("title").ifBlank { key },
+                    durationText = item.optString("duration_text").takeIf { it.isNotBlank() },
+                    videoUrls = videoUrls,
+                )
+            }
+        }.onFailure { Log.w("parseVideoVersions", "playbackVersions parse failed", it) }
+        if (versionByKey.isEmpty()) return empty
+
+        val bar = parseBody.getElementById("variation-switcher-bar")
+        val barButtons = bar?.select("button[data-var-key]")
+        // 按鈕順序即展示順序；無按鈕時按腳本順序
+        val orderedKeys = barButtons?.map { it.attr("data-var-key") }
+            ?.filter { versionByKey.containsKey(it) }
+            ?.takeIf { it.isNotEmpty() }
+            ?: versionByKey.keys.toList()
+        val activeKey = Regex.activeVersionKey.find(script)?.groups?.get(1)?.value
+            ?: barButtons?.firstOrNull { it.hasClass("active") }?.attr("data-var-key")
+        val versions = orderedKeys.mapNotNull(versionByKey::get)
+        return versions.takeIf { it.size > 1 }.orEmpty() to
+                activeKey?.takeIf { key -> versions.any { it.key == key } }
+    }
+
+    /**
+     * 版本物件 → 清晰度 → 連結映射：優先取 `qualities`（清晰度 → 連結），
+     * 否則取單條 `sd` 連結（網頁把它當 720p 播放，檔名帶清晰度時以檔名為準）。
+     */
+    private fun parseVersionVideoUrls(item: JSONObject): ResolutionLinkMap {
+        val resolution = HanimeResolution()
+        val qualities = item.optJSONObject("qualities")
+        if (qualities != null && qualities.length() > 0) {
+            qualities.keys().forEach { quality ->
+                val link = qualities.optString(quality).takeIf { it.isNotBlank() }
+                    ?: return@forEach
+                resolution.parseResolution(quality, fixAvCdnHost(link))
+            }
+        } else {
+            val sd = item.optString("sd").takeIf { it.isNotBlank() }
+                ?: return resolution.toResolutionLinkMap()
+            val height = Regex.resolutionInUrl.find(sd)?.groups?.get(1)?.value ?: "720"
+            resolution.parseResolution(height, fixAvCdnHost(sd))
+        }
+        return resolution.toResolutionLinkMap()
+    }
+
     fun hanimeVideoVer2(body: String): PageState<HanimeVideo> {
         val parseBody = Jsoup.parse(body).body()
         val csrfToken = parseBody.selectFirst("input[name=_token]")?.attr("value") // csrf token
@@ -592,6 +676,9 @@ object Parser {
             }
         }
 
+        // 同影片不同版本（#variation-switcher-bar）：單版本影片返回空列表
+        val (videoVersions, currentVersionKey) = parseVideoVersions(parseBody)
+
         val artistAvatarUrl = parseBody
             .select("div.video-details-wrapper > div > a > div > img[style*='position: absolute'][style*='border-radius: 50%']")
             .attr("src")
@@ -650,7 +737,9 @@ object Parser {
                 csrfToken = csrfToken,
                 currentUserId = currentUserId,
                 originalComic = originalComic,
-                commentCount = commentCount
+                commentCount = commentCount,
+                versions = videoVersions,
+                currentVersionKey = currentVersionKey,
             )
         )
     }

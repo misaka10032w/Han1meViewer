@@ -271,6 +271,7 @@ class ExoPlayerKernel(
             if (released) {
                 // 构建期间页面已释放：自行释放，避免孤儿播放器（纯音频、无人可停）
                 runCatching { player.release() }
+                    .onFailure { Log.w(TAG, "Releasing orphan player failed", it) }
                 thread.quitSafely()
                 return@post
             }

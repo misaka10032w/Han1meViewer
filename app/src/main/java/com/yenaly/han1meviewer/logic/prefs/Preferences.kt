@@ -5,7 +5,6 @@ import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
 import com.yenaly.han1meviewer.util.net.CookieString
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /**
@@ -57,7 +56,6 @@ object Preferences {
         get() = s.update.useCiUpdateChannel
 
     // Check if show update dialog.
-    @OptIn(ExperimentalTime::class)
     val isUpdateDialogVisible: Boolean
         get() {
             val now = Clock.System.now()
@@ -155,6 +153,10 @@ object Preferences {
     /** 「显示大小」兼容模式：保证逻辑宽度不小于 [com.yenaly.han1meviewer.base.AppDisplayDensity.MIN_LOGICAL_WIDTH_DP]。 */
     val ignoreSystemDisplaySize: Boolean
         get() = s.appearance.ignoreSystemDisplaySize
+
+    /** 手机版面下底部导航栏是否随滚动收起。 */
+    val autoHideBottomNavBar: Boolean
+        get() = s.appearance.autoHideBottomNavBar
 
     // 網路
 
