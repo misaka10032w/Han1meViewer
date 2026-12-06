@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,44 +37,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.firebase.Firebase
-import com.google.firebase.analytics.analytics
 import com.yenaly.han1meviewer.BuildConfig
-import com.yenaly.han1meviewer.constant.HA1_GITHUB_FORUM_URL
-import com.yenaly.han1meviewer.constant.HA1_GITHUB_ISSUE_URL
-import com.yenaly.han1meviewer.app.HanimeApplication
-import com.yenaly.han1meviewer.constant.HanimeConstants
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.base.AppLocale
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.constant.HA1_GITHUB_FORUM_URL
+import com.yenaly.han1meviewer.constant.HA1_GITHUB_ISSUE_URL
+import com.yenaly.han1meviewer.constant.HanimeConstants
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.dialog.LicenseDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.home.model.defaultHomeCategoryPreferenceItems
 import com.yenaly.han1meviewer.ui.home.model.hiddenHomeCategoryKeys
 import com.yenaly.han1meviewer.ui.home.model.homeCategoryOrder
-import com.yenaly.han1meviewer.ui.home.model.saveHomeCategoryPreferences
-import com.yenaly.han1meviewer.util.ext.runAfterUiSettles
-import com.yenaly.han1meviewer.ui.settings.screen.HomeSettingsScreen
-import com.yenaly.han1meviewer.ui.component.dialog.LicenseDialog
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsCategory
 import com.yenaly.han1meviewer.ui.navigation.settings.isDeviceSecureCompat
 import com.yenaly.han1meviewer.ui.navigation.settings.isPipPermissionGranted
 import com.yenaly.han1meviewer.ui.navigation.settings.openPipPermissionSettings
 import com.yenaly.han1meviewer.ui.navigation.settings.toIntervalDaysPrettyString
 import com.yenaly.han1meviewer.ui.settings.model.HomeSettingsUiState
-import com.yenaly.han1meviewer.ui.theme.ThemeColorPreset
+import com.yenaly.han1meviewer.ui.settings.screen.HomeSettingsScreen
 import com.yenaly.han1meviewer.ui.settings.viewmodel.HomeSettingsViewModel
+import com.yenaly.han1meviewer.ui.theme.ThemeColorPreset
 import com.yenaly.han1meviewer.util.ext.ActivityManager
-import com.yenaly.han1meviewer.util.ui.ThemeUtils
 import com.yenaly.han1meviewer.util.ext.browse
+import com.yenaly.han1meviewer.util.ext.runAfterUiSettles
+import com.yenaly.han1meviewer.util.ui.ThemeUtils
 
-@SuppressLint("LocalContextGetResourceValueCall")
-@OptIn(ExperimentalMaterial3Api::class)
 /** 本页对话框互斥，用一个 sealed 状态代替一组布尔 */
 private sealed interface HomeSettingsDialog {
     data object ClearCacheConfirm : HomeSettingsDialog
@@ -85,6 +77,7 @@ private sealed interface HomeSettingsDialog {
     data object LauncherPicker : HomeSettingsDialog
 }
 
+@SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 fun SettingsCategoryRouteScreen(
     category: SettingsCategory,
@@ -119,8 +112,8 @@ fun SettingsCategoryRouteScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val versionState by activity.appSession.versionFlow.collectAsStateWithLifecycle()
-    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
     val viewModel: HomeSettingsViewModel = hiltViewModel()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     // 本页对话框互斥，用一个 sealed 状态代替一组布尔
     var dialog by remember { mutableStateOf<HomeSettingsDialog?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
@@ -128,7 +121,6 @@ fun SettingsCategoryRouteScreen(
     val requestPipAlert = stringResource(R.string.request_pip_alert)
     val notSetSysLock = stringResource(R.string.not_set_sys_lock)
     val cacheEmpty = stringResource(R.string.cache_empty)
-    val fakeIconHint = stringResource(R.string.fake_icon_hint)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -204,6 +196,7 @@ fun SettingsCategoryRouteScreen(
     }
     val uiState = remember(settings, updateSummary, cacheSummary, launcherItems, context) {
         buildHomeSettingsUiState(
+            settings = settings,
             context = context,
             launcherItems = launcherItems,
             updateSummary = updateSummary,
@@ -215,18 +208,13 @@ fun SettingsCategoryRouteScreen(
         category = category,
         state = uiState,
         onVideoLanguageChange = { value ->
-            if (value != Preferences.videoLanguage) {
-                AppDataStore.settings.set { it.copy(player = it.player.copy(videoLanguage = value)) }
+            if (viewModel.setVideoLanguage(value)) {
                 dialog = HomeSettingsDialog.RestartConfirm
             }
         },
-        onVideoQualityChange = { value ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(videoQuality = value)) }
-            GlobalToasts.show(context.getString(R.string.success_value, value), level = GlobalToasts.ToastLevel.SUCCESS)
-        },
+        onVideoQualityChange = viewModel::setVideoQuality,
         onDarkModeChange = { value ->
-            if (value != Preferences.useDarkMode) {
-                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(darkMode = value)) }
+            if (viewModel.setDarkMode(value)) {
                 // MainActivity 已声明 uiMode，AppCompat 会原地更新资源而不是重建；
                 // 先等待弹窗关闭再切换，避免切换瞬间压在弹窗动画上
                 coroutineScope.runAfterUiSettles {
@@ -238,97 +226,53 @@ fun SettingsCategoryRouteScreen(
             if (enabled && !isPipPermissionGranted(context)) {
                 GlobalToasts.show(requestPipAlert, level = GlobalToasts.ToastLevel.WARNING)
                 openPipPermissionSettings(context)
-                AppDataStore.settings.set { it.copy(player = it.player.copy(allowPipMode = false)) }
+                viewModel.setAllowPipMode(false)
                 return@HomeSettingsScreen
             }
-            AppDataStore.settings.set { it.copy(player = it.player.copy(allowPipMode = enabled)) }
+            viewModel.setAllowPipMode(enabled)
         },
-        onAllowResumePlaybackChange = { enabled ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(allowResumePlayback = enabled)) }
-        },
-        onShowPlayedIndicatorChange = { enabled ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(showPlayedIndicator = enabled)) }
-        },
-        onWatchedProgressThresholdChange = { threshold ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(watchedProgressThreshold = threshold)) }
-        },
-        onSearchPaginationChange = { enabled ->
-            AppDataStore.settings.set { it.copy(home = it.home.copy(searchPagination = enabled)) }
-        },
-        onRelatedVideoAsTabChange = { enabled ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(relatedVideoAsTab = enabled)) }
-        },
-        onSearchArtistIgnoreVideoTypeChange = { enabled ->
-            AppDataStore.settings.set { it.copy(home = it.home.copy(searchArtistIgnoreVideoType = enabled)) }
-        },
-        onDisableMobileDataWarningChange = { enabled ->
-            AppDataStore.settings.set { it.copy(player = it.player.copy(disableMobileDataWarning = enabled)) }
-        },
-        onDisablePredictiveBackChange = { enabled ->
-            AppDataStore.settings.set { it.copy(misc = it.misc.copy(disablePredictiveBack = enabled)) }
-        },
-        onShowExitConfirmChange = { enabled ->
-            AppDataStore.settings.set { it.copy(misc = it.misc.copy(exitConfirm = enabled)) }
-        },
-        onDisableCommentsChange = { enabled ->
-            AppDataStore.settings.set { it.copy(home = it.home.copy(disableComments = enabled)) }
-        },
-        onSearchGridColumnsConfigChange = { config ->
-            AppDataStore.settings.set { it.copy(home = it.home.copy(searchGridColumns = config)) }
-        },
-        onHorizontalCardCountConfigChange = { config ->
-            AppDataStore.settings.set { it.copy(home = it.home.copy(horizontalCardCount = config)) }
-        },
-        onThemeColorChange = { key ->
-            AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(themeColor = key)) }
-        },
-        onPureBlackDarkModeChange = { enabled ->
-            if (enabled != Preferences.pureBlackDarkMode) {
-                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(pureBlack = enabled)) }
-            }
-        },
-        onHomeCategoryPreferencesChange = { order, hiddenKeys ->
-            saveHomeCategoryPreferences(order, hiddenKeys)
-        },
-        onUseCIUpdateChannelChange = { value ->
-            AppDataStore.settings.set { it.copy(update = it.update.copy(useCiUpdateChannel = value)) }
-            activity.appSession.getLatestVersion()
-        },
+        onAllowResumePlaybackChange = viewModel::setAllowResumePlayback,
+        onShowPlayedIndicatorChange = viewModel::setShowPlayedIndicator,
+        onWatchedProgressThresholdChange = viewModel::setWatchedProgressThreshold,
+        onSearchPaginationChange = viewModel::setSearchPagination,
+        onRelatedVideoAsTabChange = viewModel::setRelatedVideoAsTab,
+        onSearchArtistIgnoreVideoTypeChange = viewModel::setSearchArtistIgnoreVideoType,
+        onDisableMobileDataWarningChange = viewModel::setDisableMobileDataWarning,
+        onDisablePredictiveBackChange = viewModel::setDisablePredictiveBack,
+        onShowExitConfirmChange = viewModel::setShowExitConfirm,
+        onDisableCommentsChange = viewModel::setDisableComments,
+        onSearchGridColumnsConfigChange = viewModel::setSearchGridColumns,
+        onHorizontalCardCountConfigChange = viewModel::setHorizontalCardCount,
+        onThemeColorChange = viewModel::setThemeColor,
+        onPureBlackDarkModeChange = viewModel::setPureBlackDarkMode,
+        onHomeCategoryPreferencesChange = viewModel::setHomeCategoryPreferences,
+        onUseCIUpdateChannelChange = viewModel::setUseCiUpdateChannel,
         onUseAnalyticsChange = { value ->
             if (!value) {
                 dialog = HomeSettingsDialog.Analytics
                 return@HomeSettingsScreen
             }
-            AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = true)) }
-            Firebase.analytics.setAnalyticsCollectionEnabled(true)
+            viewModel.setAnalyticsEnabled(true)
         },
         onUseLockScreenChange = { value ->
             if (value && !isDeviceSecureCompat(context)) {
                 GlobalToasts.show(notSetSysLock, level = GlobalToasts.ToastLevel.WARNING)
                 return@HomeSettingsScreen
             }
-            AppDataStore.settings.set { it.copy(home = it.home.copy(useLockScreen = value)) }
+            viewModel.setUseLockScreen(value)
         },
         onOpenPlayerSettings = onNavigateToPlayerSettings,
         onOpenAppLanguageSettings = { value ->
-            if (Preferences.appLanguage != value) {
-                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(language = value)) }
+            if (viewModel.setAppLanguage(value)) {
                 // MainActivity 声明了 locale|layoutDirection，AppCompat / 框架会
                 // 原地更新 Resources，不再重建 Activity。
                 AppLocale.applyAppLanguage(value)
             }
         },
         onAppFontScaleChange = { key ->
-            val pref = AppFontScale.fromKey(key)
-            if (pref != Preferences.appFontScale) {
-                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(fontScale = pref.key)) }
-            }
+            viewModel.setAppFontScale(AppFontScale.fromKey(key))
         },
-        onIgnoreSystemDisplaySizeChange = { enabled ->
-            if (enabled != Preferences.ignoreSystemDisplaySize) {
-                AppDataStore.settings.set { it.copy(appearance = it.appearance.copy(ignoreSystemDisplaySize = enabled)) }
-            }
-        },
+        onIgnoreSystemDisplaySizeChange = viewModel::setIgnoreSystemDisplaySize,
         onCheckUpdate = {
             val currentVersion = versionState
             if (currentVersion is PageState.Success && currentVersion.info != null) {
@@ -337,9 +281,7 @@ fun SettingsCategoryRouteScreen(
                 activity.appSession.getLatestVersion(forceShow = true)
             }
         },
-        onUpdatePopupIntervalDaysChange = { days ->
-            AppDataStore.settings.set { it.copy(update = it.update.copy(popupIntervalDays = days)) }
-        },
+        onUpdatePopupIntervalDaysChange = viewModel::setUpdatePopupIntervalDays,
         onOpenFakeLauncherIcon = { dialog = HomeSettingsDialog.LauncherPicker },
         onOpenOpenSourceLicense = { dialog = HomeSettingsDialog.LicenseScreen },
         onOpenAboutPage = onNavigateToAboutPage,
@@ -409,8 +351,7 @@ fun SettingsCategoryRouteScreen(
             content = { Text(text = analyticsMessage) },
             onConfirm = { dialog = null },
             onDismiss = {
-                AppDataStore.settings.set { it.copy(misc = it.misc.copy(analyticsEnabled = false)) }
-                Firebase.analytics.setAnalyticsCollectionEnabled(false)
+                viewModel.setAnalyticsEnabled(false)
                 dialog = null
             },
         )
@@ -451,11 +392,7 @@ fun SettingsCategoryRouteScreen(
                     launcherItems.forEach { item ->
                         TextButton(
                             onClick = {
-                                AppDataStore.settings.set { it.copy(misc = it.misc.copy(fakeLauncherIcon = item.alias)) }
-                                (context.applicationContext as? HanimeApplication)?.switchLauncher(
-                                    item.alias
-                                )
-                                GlobalToasts.show(fakeIconHint, level = GlobalToasts.ToastLevel.INFO)
+                                viewModel.setFakeLauncherIcon(item.alias)
                                 dialog = null
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -489,61 +426,67 @@ private data class LauncherItem(
 )
 
 private fun buildHomeSettingsUiState(
+    settings: AppSettings,
     context: Context,
     launcherItems: List<LauncherItem>,
     updateSummary: String,
     cacheSummary: String,
 ): HomeSettingsUiState {
-    val currentAlias = Preferences.fakeLauncherIcon
-    val currentItem = launcherItems.find { it.alias == currentAlias } ?: launcherItems.first()
-    val videoLanguageLabel = when (Preferences.videoLanguage) {
+    val player = settings.player
+    val appearance = settings.appearance
+    val home = settings.home
+    val misc = settings.misc
+    val update = settings.update
+    val currentItem = launcherItems.find { it.alias == misc.fakeLauncherIcon } ?: launcherItems.first()
+    val videoLanguageLabel = when (player.videoLanguage) {
         "zht" -> context.getString(R.string.traditional_chinese)
         "zhs" -> context.getString(R.string.simplified_chinese)
-        else -> Preferences.videoLanguage
+        else -> player.videoLanguage
     }
-    val darkModeLabel = when (Preferences.useDarkMode) {
+    val darkModeLabel = when (appearance.darkMode) {
         "follow_system" -> context.getString(R.string.follow_system)
         "always_off" -> context.getString(R.string.always_off)
         "always_on" -> context.getString(R.string.always_on)
-        else -> Preferences.useDarkMode
+        else -> appearance.darkMode
     }
-    val appLanguageValue = Preferences.appLanguage
-    val appLanguageLabel = when (appLanguageValue) {
+    val appLanguageLabel = when (appearance.language) {
         "system" -> context.getString(R.string.follow_system)
         "zh-rCN" -> context.getString(R.string.simplified_chinese)
         "zh" -> context.getString(R.string.traditional_chinese)
         "ja" -> context.getString(R.string.japanese_lang)
         "en" -> context.getString(R.string.english_lang)
-        else -> appLanguageValue
+        else -> appearance.language
     }
-    val searchGridColumnsConfig = Preferences.searchGridColumnsConfig
-    val horizontalCardCountConfig = Preferences.horizontalCardCountConfig
+    val fontScale = AppFontScale.fromKey(appearance.fontScale)
+    val themeColor = ThemeColorPreset.fromKey(appearance.themeColor)
+    val searchGridColumnsConfig = home.searchGridColumns
+    val horizontalCardCountConfig = home.horizontalCardCount
     return HomeSettingsUiState(
-        videoLanguage = Preferences.videoLanguage,
+        videoLanguage = player.videoLanguage,
         videoLanguageLabel = videoLanguageLabel,
-        defaultVideoQuality = Preferences.videoQuality,
-        darkMode = Preferences.useDarkMode,
+        defaultVideoQuality = player.videoQuality,
+        darkMode = appearance.darkMode,
         darkModeLabel = darkModeLabel,
-        appLanguage = appLanguageValue,
+        appLanguage = appearance.language,
         appLanguageLabel = appLanguageLabel,
-        appFontScaleKey = Preferences.appFontScale.key,
-        appFontScaleLabel = context.getString(Preferences.appFontScale.displayNameRes),
-        ignoreSystemDisplaySize = Preferences.ignoreSystemDisplaySize,
-        allowPipMode = Preferences.allowPipMode,
-        allowResumePlayback = Preferences.allowResumePlayback,
-        showPlayedIndicator = Preferences.showPlayedIndicator,
-        watchedProgressThreshold = Preferences.watchedProgressThreshold,
-        searchPagination = Preferences.searchPagination,
-        relatedVideoAsTab = Preferences.relatedVideoAsTab,
-        searchArtistIgnoreVideoType = Preferences.searchArtistIgnoreVideoType,
-        disableMobileDataWarning = Preferences.disableMobileDataWarning,
-        disablePredictiveBack = Preferences.disablePredictiveBack,
-        showExitConfirm = Preferences.showExitConfirm,
-        disableComments = Preferences.disableComments,
-        collapseDownloadedGroup = Preferences.collapseDownloadedGroup,
-        useCIUpdateChannel = Preferences.useCIUpdateChannel,
-        useAnalytics = Preferences.isAnalyticsEnabled,
-        useLockScreen = Preferences.useLockScreen,
+        appFontScaleKey = fontScale.key,
+        appFontScaleLabel = context.getString(fontScale.displayNameRes),
+        ignoreSystemDisplaySize = appearance.ignoreSystemDisplaySize,
+        allowPipMode = player.allowPipMode,
+        allowResumePlayback = player.allowResumePlayback,
+        showPlayedIndicator = player.showPlayedIndicator,
+        watchedProgressThreshold = player.watchedProgressThreshold,
+        searchPagination = home.searchPagination,
+        relatedVideoAsTab = player.relatedVideoAsTab,
+        searchArtistIgnoreVideoType = home.searchArtistIgnoreVideoType,
+        disableMobileDataWarning = player.disableMobileDataWarning,
+        disablePredictiveBack = misc.disablePredictiveBack,
+        showExitConfirm = misc.exitConfirm,
+        disableComments = home.disableComments,
+        collapseDownloadedGroup = settings.download.collapseDownloadedGroup,
+        useCIUpdateChannel = update.useCiUpdateChannel,
+        useAnalytics = misc.analyticsEnabled,
+        useLockScreen = home.useLockScreen,
         fakeLauncherIconName = currentItem.name,
         updateSummary = updateSummary,
         cacheSummary = cacheSummary,
@@ -553,13 +496,13 @@ private fun buildHomeSettingsUiState(
         ),
         updatePopupIntervalSummary = toIntervalDaysPrettyString(
             context,
-            Preferences.updatePopupIntervalDays
+            update.popupIntervalDays
         ),
-        updatePopupIntervalDays = Preferences.updatePopupIntervalDays,
+        updatePopupIntervalDays = update.popupIntervalDays,
         dynamicColorEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-        themeColorKey = Preferences.themeColor ?: ThemeColorPreset.DEFAULT.key,
-        themeColorName = context.getString(ThemeColorPreset.fromKey(Preferences.themeColor).displayNameRes),
-        pureBlackDarkMode = Preferences.pureBlackDarkMode,
+        themeColorKey = appearance.themeColor ?: ThemeColorPreset.DEFAULT.key,
+        themeColorName = context.getString(themeColor.displayNameRes),
+        pureBlackDarkMode = appearance.pureBlack,
         searchGridColumnsSummary = listOf(
             searchGridColumnsConfig.compactColumns,
             searchGridColumnsConfig.mediumColumns,
@@ -577,6 +520,6 @@ private fun buildHomeSettingsUiState(
         homeCategoryItems = defaultHomeCategoryPreferenceItems,
         homeCategoryOrder = homeCategoryOrder,
         hiddenHomeCategoryKeys = hiddenHomeCategoryKeys,
-        useAvHomeCategoryTitles = Preferences.baseUrl == HanimeConstants.HANIME_URL[3],
+        useAvHomeCategoryTitles = settings.network.baseUrl == HanimeConstants.HANIME_URL[3],
     )
 }
