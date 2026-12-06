@@ -67,8 +67,26 @@ enum class PlayerSheetType {
     /** Anime4K 超分（仅 MPV 内核）。 */
     SuperResolution,
 
+    /** 同一影片的版本（通常版 / 全裸版…，站点 `#variation-switcher-bar`）。 */
+    Version,
+
     /** 关键 H 帧列表。 */
     Keyframes,
+}
+
+/**
+ * 版本切换入口的显示数据（播放器层不感知网络模型，由页面从 [com.yenaly.han1meviewer.logic.model.HanimeVideo.Version] 转换）。
+ *
+ * @property title 版本名，底栏胶囊与气泡行都展示
+ * @property durationText 该版本时长文字（如 `06:15`），仅气泡行展示；站点未提供时为 null
+ */
+data class PlayerVersionOption(
+    val title: String,
+    val durationText: String? = null,
+) {
+    /** 气泡行文字：「版本名 (时长)」，与站点按钮一致。 */
+    val label: String
+        get() = durationText?.takeIf { it.isNotBlank() }?.let { "$title ($it)" } ?: title
 }
 
 /**
@@ -263,6 +281,24 @@ internal fun QualityBubble(
     qualities.forEachIndexed { index, item ->
         BubbleOptionItem(
             text = item,
+            selected = index == currentIndex,
+            onClick = { onSelect(index) },
+        )
+    }
+}
+
+/**
+ * 影片版本气泡内容（通常版 / 全裸版…）。
+ */
+@Composable
+internal fun VersionBubble(
+    options: List<PlayerVersionOption>,
+    currentIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    options.forEachIndexed { index, item ->
+        BubbleOptionItem(
+            text = item.label,
             selected = index == currentIndex,
             onClick = { onSelect(index) },
         )

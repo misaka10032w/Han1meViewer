@@ -34,6 +34,11 @@ object FirebaseConstants {
     const val EVENT_VIDEO_QUALITY_SWITCH = "video_quality_switch"
 
     /**
+     * 切换同一影片的版本（通常版 / 全裸版…）
+     */
+    const val EVENT_VIDEO_VERSION_SWITCH = "video_version_switch"
+
+    /**
      * 进入/退出画中画
      */
     const val EVENT_VIDEO_PIP = "video_pip"
@@ -131,6 +136,16 @@ object FirebaseConstants {
      * 切换前清晰度（video_quality_switch 事件）
      */
     const val PARAM_FROM_QUALITY = "from_quality"
+
+    /**
+     * 影片版本 key，如 main / v1（video_version_switch 事件）
+     */
+    const val PARAM_VIDEO_VERSION = "video_version"
+
+    /**
+     * 切换前影片版本 key（video_version_switch 事件）
+     */
+    const val PARAM_FROM_VIDEO_VERSION = "from_video_version"
 
     /**
      * 方式/类型，如登录方式 password、评论类型 video

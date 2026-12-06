@@ -835,6 +835,7 @@
     <string name="storage_permission_denied_toast">拒绝后将无法保存下载内容</string>
     <string name="widget_pin_not_supported_manual_add">部分 ROM 不支持引导式添加，请手动添加小组件</string>
     <string name="clarity">清晰度</string>
+    <string name="video_version">版本</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">上一年</string>
     <string name="next_year">下一年</string>

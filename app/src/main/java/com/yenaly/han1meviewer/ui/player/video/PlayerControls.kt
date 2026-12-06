@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -87,7 +87,6 @@ internal fun FrostedGlassBar(
  * @param onClick 点击回调，携带按钮的 [androidx.compose.ui.layout.LayoutCoordinates]
  * （供气泡弹窗定位锚点）
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CompactChip(
     text: String,
@@ -298,8 +297,10 @@ internal fun PlayerTopBar(
 /**
  * 播放器底栏。
  *
- * 时间（当前/总时长）+ 进度条（含缓冲）+ 循环 + 清晰度 + 全屏切换。
- * 清晰度点击回调携带按钮锚点坐标，供气泡弹窗定位。
+ * 时间（当前/总时长）+ 进度条（含缓冲）+ 循环 + 版本（多版本影片才有）+ 清晰度 + 全屏切换。
+ * 版本/清晰度点击回调携带按钮锚点坐标，供气泡弹窗定位。
+ *
+ * @param versionTitle 当前版本名（如「通常版」），null 表示单版本影片、不展示切换入口
  */
 @Composable
 internal fun PlayerBottomBar(
@@ -308,11 +309,13 @@ internal fun PlayerBottomBar(
     progress: Float,
     buffered: Float,
     isLooping: Boolean,
+    versionTitle: String?,
     qualityLabel: String,
     isFullscreen: Boolean,
     onProgressChange: (Float) -> Unit,
     onProgressChangeFinished: () -> Unit,
     onToggleLooping: () -> Unit,
+    onVersionClick: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
     onQualityClick: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -361,19 +364,16 @@ internal fun PlayerBottomBar(
                     )
                 }
                 Spacer(modifier = Modifier.width(2.dp))
-                val qualityCoords = remember {
-                    mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+                // 版本（通常版 / 全裸版…）：仅多版本影片展示，点击弹出气泡切换
+                if (versionTitle != null) {
+                    BarTextButton(
+                        text = versionTitle,
+                        onClick = onVersionClick,
+                        textMaxWidth = 64.dp,
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
                 }
-                Text(
-                    text = qualityLabel,
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .onGloballyPositioned { qualityCoords.value = it }
-                        .clickable { qualityCoords.value?.let(onQualityClick) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
+                BarTextButton(text = qualityLabel, onClick = onQualityClick)
                 Spacer(modifier = Modifier.width(2.dp))
                 IconButton(
                     onClick = onToggleFullscreen,
@@ -392,5 +392,41 @@ internal fun PlayerBottomBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * 底栏文字按钮（清晰度 / 版本共用）：点击回调携带自身锚点坐标，供气泡弹窗定位。
+ *
+ * @param textMaxWidth 文字最大宽度，超出省略（版本名长短不定，避免挤掉全屏键）
+ * @param trailing 尾部内容（如版本的下拉箭头），不需要时为 null
+ */
+@Composable
+private fun BarTextButton(
+    text: String,
+    onClick: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
+    textMaxWidth: androidx.compose.ui.unit.Dp? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val coords = remember {
+        mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .onGloballyPositioned { coords.value = it }
+            .clickable { coords.value?.let(onClick) }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = 0.72f),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (textMaxWidth != null) Modifier.widthIn(max = textMaxWidth) else Modifier,
+        )
+        trailing?.invoke()
     }
 }

@@ -830,6 +830,7 @@ Recommendations are as follows:\n
     <string name="storage_permission_denied_toast">Downloads cannot be saved without storage permission</string>
     <string name="widget_pin_not_supported_manual_add">Some ROMs do not support guided widget pinning. Please add the widget manually.</string>
     <string name="clarity">Clarity</string>
+    <string name="video_version">Version</string>
     <string name="success_value">Success: %1$s</string>
     <string name="previous_year">Previous year</string>
     <string name="next_year">Next year</string>

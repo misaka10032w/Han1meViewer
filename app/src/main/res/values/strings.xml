@@ -864,6 +864,7 @@
     <string name="widget_pin_not_supported_manual_add">部分 ROM 不支援引導式添加，請手動添加小工具</string>
     <string name="cookies_label" translatable="false">Cookies</string>
     <string name="clarity">畫質</string>
+    <string name="video_version">版本</string>
     <string name="english_lang" translatable="false">English</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">上一年</string>

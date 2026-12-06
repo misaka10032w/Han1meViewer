@@ -823,6 +823,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="storage_permission_denied_toast">ストレージ権限がないとダウンロードを保存できません</string>
     <string name="widget_pin_not_supported_manual_add">一部のROMはウィジェットのガイド付き追加に対応していません。手動で追加してください。</string>
     <string name="clarity">画質</string>
+    <string name="video_version">バージョン</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">前年</string>
     <string name="next_year">翌年</string>

@@ -46,7 +46,26 @@ data class HanimeVideo(
      * 不能用已加載的評論列表大小。
      */
     @Transient val commentCount: Int? = null,
+
+    /**
+     * 同一影片的不同版本（例如「通常版 / 全裸版」）。
+     *
+     * 來自站點影片頁的 `#variation-switcher-bar`（資料在頁尾腳本的 `playbackVersions`）。
+     * 僅多版本影片非空；單版本影片為空列表，介面不展示切換入口。
+     * 本地播放（下載的檔案只有下載時選中的那一個版本）同樣為空。
+     */
+    @Transient val versions: List<Version> = emptyList(),
+
+    /**
+     * [videoUrls] 當前對應的版本 key（例如 `main` / `v1`）；無版本資訊時為 null。
+     * 切換版本後與 [videoUrls] 同步更新，兩者始終一致。
+     */
+    @Transient val currentVersionKey: String? = null,
 ) {
+
+    /** 當前版本；無版本資訊或 key 不匹配時為 null。 */
+    val currentVersion: Version?
+        get() = versions.firstOrNull { it.key == currentVersionKey }
 
     val ratingCount: Int?
         get() = if (favTimes != null || unlikesCount != null) {
@@ -111,6 +130,25 @@ data class HanimeVideo(
     data class Playlist(
         val playlistName: String?,
         val video: List<HanimeInfo>,
+    )
+
+    /**
+     * 影片的一個版本。
+     *
+     * [videoUrls] 為該版本的清晰度 → 連結映射，結構與 [HanimeVideo.videoUrls] 完全一致，
+     * 切換版本時把它整體賦給 [HanimeVideo.videoUrls]，播放器據此換源即可，
+     * 下載也隨之取得當前版本的連結。
+     *
+     * @property key 版本唯一標識（站點 `data-var-key`，主版本為 `main`）
+     * @property title 版本名稱，如「通常版」「全裸版」
+     * @property durationText 該版本時長文字（如 `06:15`），站點未提供時為 null
+     */
+    @Serializable
+    data class Version(
+        val key: String,
+        val title: String,
+        val durationText: String?,
+        val videoUrls: ResolutionLinkMap,
     )
 
     @Serializable

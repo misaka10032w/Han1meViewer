@@ -64,6 +64,7 @@ CF 质询（拦截器触发，param: source=被质询域名）与首页内容被
 - `view_item`（GA4 标准）：item_id=videoCode、from_download、is_local
 - `playback_start`：quality、kernel、method(start/retry)
 - `video_quality_switch`：from_quality、quality、kernel
+- `video_version_switch`：video_code、from_video_version、video_version（同一影片的版本 key，如 main / v1）
 - `video_pip`：video_code
 
 ### 4. 互动
