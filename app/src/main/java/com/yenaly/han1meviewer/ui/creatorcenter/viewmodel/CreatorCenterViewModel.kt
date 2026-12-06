@@ -14,6 +14,7 @@ import com.yenaly.han1meviewer.ui.creatorcenter.model.CreatorCenterUiState
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -57,6 +58,17 @@ class CreatorCenterViewModel @Inject constructor(@ApplicationContext private val
         wrap = { accumulated, incoming -> incoming.copy(hanimeInfo = accumulated) },
         totalPages = { it.maxPage },
     )
+
+    init {
+        // 加载仍由页面按当前标签触发，这里只负责登出时清空本账号的数据
+        observeLoginState(
+            onLogin = {},
+            onLogout = {
+                uploaded.clear()
+                uploading.clear()
+            },
+        )
+    }
 
     val uiState: StateFlow<CreatorCenterUiState> = combine(
         _selectedTab,
@@ -102,6 +114,4 @@ class CreatorCenterViewModel @Inject constructor(@ApplicationContext private val
     fun loadMoreUploading() = uploading.loadMore()
 
     fun goToPageUploading(page: Int) = uploading.goToPage(page)
-
-    fun isLoggedIn(): Boolean = Preferences.isAlreadyLogin && Preferences.savedUserId.isNotBlank()
 }

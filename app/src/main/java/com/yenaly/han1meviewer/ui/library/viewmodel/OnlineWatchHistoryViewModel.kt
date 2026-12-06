@@ -18,6 +18,7 @@ import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,6 +62,14 @@ class OnlineWatchHistoryViewModel @Inject constructor(
     )
 
     val state: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
+
+    init {
+        observeLoginState(
+            // 登出后列表已清空，登录新账号时自动加载，不必重新进入页面
+            onLogin = { if (state.value.dataOrNull == null) refresh() },
+            onLogout = { loader.clear() },
+        )
+    }
 
     /** 换了排序时清空重载。 */
     fun refresh(sort: OnlineWatchHistorySort = _selectedSort.value) {

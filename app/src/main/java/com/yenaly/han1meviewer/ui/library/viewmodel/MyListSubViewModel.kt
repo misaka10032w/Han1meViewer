@@ -10,11 +10,13 @@ import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +46,14 @@ abstract class MyListSubViewModel(
     )
 
     val itemsState: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
+
+    init {
+        observeLoginState(
+            // 登出后列表已清空，登录新账号时自动加载，不必重新进入页面
+            onLogin = { if (itemsState.value.dataOrNull == null) refresh() },
+            onLogout = { loader.clear() },
+        )
+    }
 
     /** 某页加载完成后的钩子，例如记录 csrfToken。 */
     protected open fun onPageLoaded(info: MyListItems<HanimeInfo>) {}

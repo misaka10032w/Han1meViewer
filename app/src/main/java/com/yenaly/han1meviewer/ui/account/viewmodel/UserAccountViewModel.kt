@@ -12,6 +12,7 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -40,6 +41,19 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
     val submittingState = _submittingState.asStateFlow()
 
     private var loadJob: Job? = null
+
+    init {
+        observeLoginState(
+            // 登出后状态是"未登录"，登录新账号时重新加载；加载中说明页面的首次请求已在途，不打断
+            onLogin = { if (_accountState.value is PageState.Error) loadAccount(forceReload = true) },
+            onLogout = {
+                loadJob?.cancel()
+                _accountState.value = PageState.Error(
+                    IllegalStateException(context.getString(R.string.not_logged_in_currently))
+                )
+            },
+        )
+    }
 
     fun loadAccount(forceReload: Boolean = false) {
         if (!forceReload && _accountState.value is PageState.Success) return

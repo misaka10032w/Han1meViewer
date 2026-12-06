@@ -12,12 +12,14 @@ import com.yenaly.han1meviewer.logic.model.Playlists
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.playlist.model.PlaylistUiState
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +89,17 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
     )
 
     val playlistStateFlow: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> = playlistLoader.state
+
+    init {
+        observeLoginState(
+            // 登出后列表已清空，登录新账号时自动加载，不必重新进入页面
+            onLogin = { if (playlistsLoader.state.value.dataOrNull == null) refreshMyPlayList() },
+            onLogout = {
+                playlistsLoader.clear()
+                clearPlaylistItems()
+            },
+        )
+    }
 
     /** 弹层刷新总是清空旧内容重新加载（仍在飞的上一个清单的请求会被打断）。 */
     fun refreshPlaylistItems(listCode: String) {
