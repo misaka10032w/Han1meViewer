@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -104,6 +106,22 @@ class VideoViewModel @Inject constructor(
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
+
+    val settings: StateFlow<AppSettings> = AppDataStore.settings.state
+
+    // ---------- 简介页各弹层里的设置写入：界面只传值 ----------
+
+    fun setDownloadAutoGroup(enabled: Boolean) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = enabled)) }
+
+    fun setGroupNameFromSeriesName(value: Boolean) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameFromSeriesName = value)) }
+
+    fun setGroupNameTraditional(value: Boolean?) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameTraditional = value)) }
+
+    fun setAutoPlayNext(enabled: Boolean) =
+        AppDataStore.settings.set { it.copy(player = it.player.copy(autoPlayNext = enabled)) }
 
     /**
      * 评论数角标独立成流：评论数据在进场后异步到达，若放在

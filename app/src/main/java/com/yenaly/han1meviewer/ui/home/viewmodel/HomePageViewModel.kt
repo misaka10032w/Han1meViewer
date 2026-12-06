@@ -11,6 +11,7 @@ import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
@@ -37,6 +40,20 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
+
+    val settings: StateFlow<AppSettings> = AppDataStore.settings.state
+
+    /** 更新弹窗弹出时记下时间，配合弹窗间隔决定下次是否再弹。 */
+    fun markUpdatePopupShown() {
+        viewModelScope.launch {
+            AppDataStore.settings.update {
+                it.copy(update = it.update.copy(lastPopupTime = Clock.System.now().epochSeconds))
+            }
+        }
+    }
+
+    fun acceptUsageNotice() =
+        AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
 
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()

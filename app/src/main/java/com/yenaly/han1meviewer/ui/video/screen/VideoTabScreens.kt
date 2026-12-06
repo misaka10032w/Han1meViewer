@@ -71,6 +71,7 @@ fun RenderVideoIntroductionContent(
 ) {
     val videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value
     val video = viewModel.hanimeVideoFlow.collectAsStateWithLifecycle().value
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val videoShareText = video?.title?.let { title ->
         getHanimeShareText(title, videoCode)
     }.orEmpty()
@@ -140,6 +141,16 @@ fun RenderVideoIntroductionContent(
             onIntroductionLinkClick = onIntroductionLinkClick,
             downloadGroups = viewModel.downloadGroups.collectAsStateWithLifecycle().value,
             recommendedGroupId = viewModel.recommendedGroupId.collectAsStateWithLifecycle().value,
+            downloadAutoGroup = settings.download.autoGroup,
+            groupNameFromSeriesName = settings.download.groupNameFromSeriesName,
+            // 繁简转换是三态设置，空值表示跟随视频标题语言
+            groupNameTraditional = settings.download.groupNameTraditional
+                ?: (settings.player.videoLanguage == "zht"),
+            autoPlayNext = settings.player.autoPlayNext,
+            onDownloadAutoGroupChange = viewModel::setDownloadAutoGroup,
+            onGroupNameFromSeriesNameChange = viewModel::setGroupNameFromSeriesName,
+            onGroupNameTraditionalChange = viewModel::setGroupNameTraditional,
+            onAutoPlayNextChange = viewModel::setAutoPlayNext,
         )
     }
 }

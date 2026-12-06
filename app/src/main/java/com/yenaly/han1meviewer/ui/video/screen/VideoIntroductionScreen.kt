@@ -2,7 +2,6 @@ package com.yenaly.han1meviewer.ui.video.screen
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,35 +85,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.model.ResolutionLinkMap
 import com.yenaly.han1meviewer.logic.entity.CheckInRecordEntity
 import com.yenaly.han1meviewer.logic.entity.CheckInType
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.model.ResolutionLinkMap
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
-import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.text.ExpandableRichText
-import com.yenaly.han1meviewer.ui.component.settings.PawSwitch
-import com.yenaly.han1meviewer.ui.component.dialog.PermissionSettingsDialog
-import com.yenaly.han1meviewer.ui.component.video.TagChipGroup
-import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
-import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
-import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
-import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.dialog.PermissionSettingsDialog
+import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
+import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
+import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
+import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyRow
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeVideoIntroduction
+import com.yenaly.han1meviewer.ui.component.settings.PawSwitch
+import com.yenaly.han1meviewer.ui.component.text.ExpandableRichText
+import com.yenaly.han1meviewer.ui.component.video.TagChipGroup
+import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.video.rememberCardResponsiveWidth
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
@@ -203,6 +199,15 @@ fun VideoIntroductionScreen(
      * 同系列已使用的分组 id，作为自动分组的推荐项
      */
     recommendedGroupId: Int? = null,
+    // 弹层里几个开关的当前值与写入回调：值来自设置，写入由页面交给 ViewModel。默认值同设置项的默认值
+    downloadAutoGroup: Boolean = true,
+    groupNameFromSeriesName: Boolean = false,
+    groupNameTraditional: Boolean = false,
+    autoPlayNext: Boolean = false,
+    onDownloadAutoGroupChange: (Boolean) -> Unit = {},
+    onGroupNameFromSeriesNameChange: (Boolean) -> Unit = {},
+    onGroupNameTraditionalChange: (Boolean) -> Unit = {},
+    onAutoPlayNextChange: (Boolean) -> Unit = {},
 ) {
     val maxScreenWidth = LocalWindowInfo.current.containerSize.width.dp
 
@@ -247,6 +252,14 @@ fun VideoIntroductionScreen(
                 onIntroductionLinkClick = onIntroductionLinkClick,
                 downloadGroups = downloadGroups,
                 recommendedGroupId = recommendedGroupId,
+                downloadAutoGroup = downloadAutoGroup,
+                groupNameFromSeriesName = groupNameFromSeriesName,
+                groupNameTraditional = groupNameTraditional,
+                autoPlayNext = autoPlayNext,
+                onDownloadAutoGroupChange = onDownloadAutoGroupChange,
+                onGroupNameFromSeriesNameChange = onGroupNameFromSeriesNameChange,
+                onGroupNameTraditionalChange = onGroupNameTraditionalChange,
+                onAutoPlayNextChange = onAutoPlayNextChange,
             )
 
             state is PageState.Error -> ErrorContent(
@@ -268,7 +281,6 @@ fun VideoIntroductionScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VideoIntroductionContent(
     video: HanimeVideo,
@@ -303,6 +315,14 @@ private fun VideoIntroductionContent(
     onIntroductionLinkClick: (String) -> Unit,
     downloadGroups: List<DownloadGroupEntity>,
     recommendedGroupId: Int?,
+    downloadAutoGroup: Boolean,
+    groupNameFromSeriesName: Boolean,
+    groupNameTraditional: Boolean,
+    autoPlayNext: Boolean,
+    onDownloadAutoGroupChange: (Boolean) -> Unit,
+    onGroupNameFromSeriesNameChange: (Boolean) -> Unit,
+    onGroupNameTraditionalChange: (Boolean) -> Unit,
+    onAutoPlayNextChange: (Boolean) -> Unit,
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState(
@@ -333,6 +353,12 @@ private fun VideoIntroductionContent(
             prompt = downloadPrompt,
             groups = downloadGroups,
             recommendedGroupId = recommendedGroupId,
+            initialAutoGroup = downloadAutoGroup,
+            initialNameFromSeriesName = groupNameFromSeriesName,
+            initialNameTraditional = groupNameTraditional,
+            writeAutoGroup = onDownloadAutoGroupChange,
+            writeNameFromSeriesName = onGroupNameFromSeriesNameChange,
+            writeNameTraditional = onGroupNameTraditionalChange,
             onDismiss = onDismissDownloadPrompt,
             onConfirm = onConfirmDownloadPrompt,
             onOpenOfficial = {
@@ -354,6 +380,8 @@ private fun VideoIntroductionContent(
     if (dialog == IntroDialog.PlaylistSheet && video.playlist != null) {
         PlaylistBottomSheet(
             playlist = video.playlist,
+            initialAutoPlayNext = autoPlayNext,
+            writeAutoPlayNext = onAutoPlayNextChange,
             onDismiss = { dialog = null },
             onOpenVideo = {
                 dialog = null
@@ -574,22 +602,26 @@ private fun DownloadGroupEntity.matchesGroupQuery(query: String): Boolean {
     return name.toSimplified().contains(trimmed.toSimplified(), ignoreCase = true)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DownloadConfirmDialog(
     video: HanimeVideo,
     prompt: DownloadPromptState,
     groups: List<DownloadGroupEntity>,
     recommendedGroupId: Int?,
+    // 三个开关的当前值与写入回调；写入由页面交给 ViewModel
+    initialAutoGroup: Boolean,
+    initialNameFromSeriesName: Boolean,
+    initialNameTraditional: Boolean,
+    writeAutoGroup: (Boolean) -> Unit,
+    writeNameFromSeriesName: (Boolean) -> Unit,
+    writeNameTraditional: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (autoGroupName: String?) -> Unit,
     onOpenOfficial: () -> Unit,
 ) {
-    var autoGroup by remember { mutableStateOf(Preferences.downloadAutoGroup) }
-    var nameFromSeriesName by remember {
-        mutableStateOf(Preferences.downloadGroupNameFromSeriesName)
-    }
-    var nameTraditional by remember { mutableStateOf(Preferences.downloadGroupNameTraditional) }
+    var autoGroup by remember { mutableStateOf(initialAutoGroup) }
+    var nameFromSeriesName by remember { mutableStateOf(initialNameFromSeriesName) }
+    var nameTraditional by remember { mutableStateOf(initialNameTraditional) }
     var groupName by remember {
         mutableStateOf(video.suggestedGroupName(nameFromSeriesName, nameTraditional))
     }
@@ -615,13 +647,13 @@ private fun DownloadConfirmDialog(
 
     fun onNameSourceChange(fromSeriesName: Boolean) {
         nameFromSeriesName = fromSeriesName
-        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameFromSeriesName = fromSeriesName)) }
+        writeNameFromSeriesName(fromSeriesName)
         regenerateGroupName()
     }
 
     fun onScriptConversionChange(toTraditional: Boolean) {
         nameTraditional = toTraditional
-        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameTraditional = toTraditional)) }
+        writeNameTraditional(toTraditional)
         regenerateGroupName()
     }
 
@@ -715,7 +747,7 @@ private fun DownloadConfirmDialog(
                             checked = autoGroup,
                             onCheckedChange = { checked ->
                                 autoGroup = checked
-                                AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = checked)) }
+                                writeAutoGroup(checked)
                             },
                         )
                     }
@@ -861,7 +893,6 @@ private fun <T> DownloadGroupOptionRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickCheckInDialog(
     video: HanimeVideo,
@@ -955,6 +986,8 @@ private fun MyListDialog(
 @Composable
 private fun PlaylistBottomSheet(
     playlist: HanimeVideo.Playlist,
+    initialAutoPlayNext: Boolean,
+    writeAutoPlayNext: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onOpenVideo: (HanimeInfo) -> Unit,
 ) {
@@ -967,7 +1000,7 @@ private fun PlaylistBottomSheet(
     val playingIndex = remember(uniquePlaylistVideos) {
         uniquePlaylistVideos.indexOfFirst { it.isPlaying }.coerceAtLeast(0)
     }
-    var autoPlayNext by remember { mutableStateOf(Preferences.autoPlayNext) }
+    var autoPlayNext by remember { mutableStateOf(initialAutoPlayNext) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1030,7 +1063,7 @@ private fun PlaylistBottomSheet(
                         checked = autoPlayNext,
                         onCheckedChange = { checked ->
                             autoPlayNext = checked
-                            AppDataStore.settings.set { it.copy(player = it.player.copy(autoPlayNext = checked)) }
+                            writeAutoPlayNext(checked)
                         },
                     )
                 }
@@ -1225,7 +1258,6 @@ private fun ArtistSection(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TitleSection(video: HanimeVideo, onCopyText: (String) -> Unit) {
     val primaryTitle = video.chineseTitle?.takeIf { it.isNotBlank() } ?: video.title
@@ -1434,7 +1466,6 @@ private fun ExpandableIntroductionSection(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ActionSection(
     isFav: Boolean,
@@ -1496,7 +1527,6 @@ private fun ActionSection(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoActionButton(
     iconRes: Int,
@@ -1600,7 +1630,6 @@ private fun PlaylistSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RelatedVideosSection(
     videos: List<HanimeInfo>,

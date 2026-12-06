@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.constant.FirebaseConstants
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.CloudFlareBlockedException
 import com.yenaly.han1meviewer.logic.model.github.Latest
@@ -56,8 +55,6 @@ import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.HUpdateWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 @Composable
 fun MainActivityContent(
@@ -90,7 +87,8 @@ fun MainActivityContent(
         val scope = rememberCoroutineScope()
         var currentMainDestination by remember { mutableStateOf(MainDestinationSpec.Home) }
         var pendingUpdate by remember { mutableStateOf<Latest?>(null) }
-        var usageNoticeVisible by remember { mutableStateOf(!Preferences.usageNoticeAccepted) }
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        var usageNoticeVisible by remember { mutableStateOf(!settings.misc.usageNoticeAccepted) }
         val updateDownloadBackground = stringResource(R.string.update_download_background)
 
         val homeState by viewModel.homePageFlow.collectAsStateWithLifecycle()
@@ -114,9 +112,7 @@ fun MainActivityContent(
         }
         LaunchedEffect(Unit) {
             activity.appSession.pendingUpdateDialog.collect { latest ->
-                AppDataStore.settings.update {
-                    it.copy(update = it.update.copy(lastPopupTime = Clock.System.now().epochSeconds))
-                }
+                viewModel.markUpdatePopupShown()
                 pendingUpdate = latest
             }
         }
@@ -152,7 +148,7 @@ fun MainActivityContent(
                     isLoggedIn = isLoggedIn,
                     avatarUrl = headerAvatarUrl,
                     username = headerUsername,
-                    currentSite = Preferences.baseUrl,
+                    currentSite = settings.network.baseUrl,
                     onRequireLogin = onRequireLogin,
                     onSwitchSiteClick = onSwitchSiteClick,
                     onLogoutClick = onLogoutClick,
@@ -196,7 +192,7 @@ fun MainActivityContent(
                 UsageNoticeDialog(
                     visible = usageNoticeVisible,
                     onAccepted = {
-                        AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
+                        viewModel.acceptUsageNotice()
                         usageNoticeVisible = false
                     },
                     onDeclined = { activity.finish() },
@@ -208,7 +204,7 @@ fun MainActivityContent(
             ChoiceDialog(
                 title = stringResource(R.string.confirm_switch_site),
                 options = buildDomainOptions(activity),
-                selectedValue = Preferences.baseUrl,
+                selectedValue = settings.network.baseUrl,
                 onDismiss = { activity.dismissSiteSwitch() },
                 onSelect = { targetUrl -> activity.switchSite(targetUrl) },
             )
