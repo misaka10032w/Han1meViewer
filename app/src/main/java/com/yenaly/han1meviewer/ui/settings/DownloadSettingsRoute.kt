@@ -9,11 +9,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,11 +17,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -37,6 +30,7 @@ import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
 import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.dialog.ImportProgressDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
@@ -251,27 +245,12 @@ fun DownloadSettingsRouteScreen(
     }
 
     if (importInProgress) {
-        // 不可交互的进度弹窗（无按钮、不可取消），对话框原语均带确认按钮，故直接使用 AlertDialog
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.import_progress)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.importing))
-                    LinearProgressIndicator(
-                        progress = {
-                            if (importTotal > 0) importMigrated.toFloat() / importTotal else 0f
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val percent = if (importTotal > 0) importMigrated * 100 / importTotal else 0
-                    Text(
-                        stringResource(R.string.import_progress_format)
-                            .format(importMigrated, importTotal, percent)
-                    )
-                }
-            },
-            confirmButton = {},
+        ImportProgressDialog(
+            visible = true,
+            title = stringResource(R.string.import_progress),
+            statusText = stringResource(R.string.importing),
+            imported = importMigrated,
+            total = importTotal,
         )
     }
 }
