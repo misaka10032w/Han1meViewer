@@ -273,6 +273,7 @@ fun SettingsCategoryRouteScreen(
             viewModel.setAppFontScale(AppFontScale.fromKey(key))
         },
         onIgnoreSystemDisplaySizeChange = viewModel::setIgnoreSystemDisplaySize,
+        onAutoHideBottomNavBarChange = viewModel::setAutoHideBottomNavBar,
         onCheckUpdate = {
             val currentVersion = versionState
             if (currentVersion is PageState.Success && currentVersion.info != null) {
@@ -472,6 +473,7 @@ private fun buildHomeSettingsUiState(
         appFontScaleKey = fontScale.key,
         appFontScaleLabel = context.getString(fontScale.displayNameRes),
         ignoreSystemDisplaySize = appearance.ignoreSystemDisplaySize,
+        autoHideBottomNavBar = appearance.autoHideBottomNavBar,
         allowPipMode = player.allowPipMode,
         allowResumePlayback = player.allowResumePlayback,
         showPlayedIndicator = player.showPlayedIndicator,

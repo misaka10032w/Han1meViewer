@@ -132,6 +132,7 @@ fun MainActivityContent(
         MainActivityScaffold(
             selectedDestination = selectedTopLevelDestination,
             showNavigationSuite = currentMainDestination.showNavigationSuite,
+            autoHideBottomNavBar = settings.appearance.autoHideBottomNavBar,
             onDestinationSelected = { destination ->
                 appNavigator.navigateTopLevelDestination(
                     destination = destination,

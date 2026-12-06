@@ -489,6 +489,8 @@
     <string name="font_scale_xlarge">特大</string>
     <string name="ignore_system_display_size">忽略系统显示大小</string>
     <string name="ignore_system_display_size_summary">系统「显示大小」调大导致界面被挤压时，保证界面逻辑宽度不小于 360dp（仅全屏时生效）</string>
+    <string name="auto_hide_bottom_nav_bar">自动隐藏底部导航栏</string>
+    <string name="auto_hide_bottom_nav_bar_summary">关闭后，底部导航栏始终显示，不再随滑动收起（仅手机布局生效）</string>
     <string name="auth_request">请验证身份🥵</string>
     <string name="unlock_method">使用指纹、PIN 或图案解锁</string>
     <string name="unlock_desc">我们需要确认开〇的是你本人🍄💦</string>

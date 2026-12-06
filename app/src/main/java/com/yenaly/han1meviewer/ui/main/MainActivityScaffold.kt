@@ -56,12 +56,16 @@ private val RailItemSpacing = 4.dp
  *
  * 展开宽度下导航轨可通过第五个箭头按钮折叠/展开标签；详情页面通过
  * [showNavigationSuite] 控制导航组件显示或隐藏。
+ *
+ * @param autoHideBottomNavBar 手机底部导航栏是否随滚动收起；关闭后始终显示，
+ * 由「设置 → 外观」中的开关控制。
  */
 @Composable
 fun MainActivityScaffold(
     selectedDestination: MainTopLevelDestination?,
     showNavigationSuite: Boolean,
     onDestinationSelected: (MainTopLevelDestination) -> Boolean,
+    autoHideBottomNavBar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
@@ -82,11 +86,13 @@ fun MainActivityScaffold(
             bottomBarVisible = true
         }
     }
-    LaunchedEffect(isBottomNavigation) {
+    LaunchedEffect(isBottomNavigation, autoHideBottomNavBar) {
+        // 切换为非手机版面或关闭自动隐藏时，收起状态不再有意义，复位为显示
         bottomBarVisible = true
     }
 
-    val navigationVisible = showNavigationSuite && (!isBottomNavigation || bottomBarVisible)
+    val navigationVisible = showNavigationSuite &&
+            (!isBottomNavigation || !autoHideBottomNavBar || bottomBarVisible)
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(navigationVisible) {
         navigationSuiteState.snapTo(
@@ -119,12 +125,14 @@ fun MainActivityScaffold(
     val hideThreshold = with(density) { 4.dp.toPx() }
     val currentShowNavigationSuite by rememberUpdatedState(showNavigationSuite)
     val currentBottomNavigation by rememberUpdatedState(isBottomNavigation)
+    val currentAutoHideBottomNavBar by rememberUpdatedState(autoHideBottomNavBar)
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput ||
                     !currentBottomNavigation ||
-                    !currentShowNavigationSuite
+                    !currentShowNavigationSuite ||
+                    !currentAutoHideBottomNavBar
                 ) {
                     return Offset.Zero
                 }

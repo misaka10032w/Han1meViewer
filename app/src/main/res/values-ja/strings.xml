@@ -492,6 +492,8 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="font_scale_xlarge">特大</string>
     <string name="ignore_system_display_size">システムの表示サイズを無視</string>
     <string name="ignore_system_display_size_summary">システムの「表示サイズ」拡大でUIが圧縮される場合、論理幅を 360dp 以上に保ちます（全画面時のみ）</string>
+    <string name="auto_hide_bottom_nav_bar">ボトムナビゲーションを自動で隠す</string>
+    <string name="auto_hide_bottom_nav_bar_summary">オフにすると、スクロールしてもボトムナビゲーションバーが隠れず常に表示されます（スマートフォンレイアウトのみ）</string>
     <string name="auth_request">本人確認🥵</string>
     <string name="unlock_method">指紋、PINまたはパターンロックを使用</string>
     <string name="unlock_desc">〇いているのがあなた本人か確認必要🍄💦</string>

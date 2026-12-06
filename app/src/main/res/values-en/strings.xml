@@ -484,6 +484,8 @@ Recommendations are as follows:\n
     <string name="font_scale_xlarge">Extra large</string>
     <string name="ignore_system_display_size">Ignore system display size</string>
     <string name="ignore_system_display_size_summary">When a larger system \"Display size\" squeezes the UI, keep the logical width at 360dp or more (full-screen only)</string>
+    <string name="auto_hide_bottom_nav_bar">Auto-hide bottom navigation bar</string>
+    <string name="auto_hide_bottom_nav_bar_summary">When off, the bottom navigation bar stays visible and no longer hides while scrolling (phone layout only)</string>
     <string name="auth_request">Verify Your Identity🥵</string>
     <string name="unlock_method">Use fingerprint, PIN, or pattern to unlock</string>
     <string name="unlock_desc">We need to confirm it\'s really you Mast****tion🍄💦</string>
