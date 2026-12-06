@@ -11,6 +11,7 @@ import com.yenaly.han1meviewer.logic.model.PostCommentResult
 import com.yenaly.han1meviewer.logic.model.ReportReason
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
@@ -53,9 +54,13 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
 
     private val commentUiStateMap = mutableMapOf<String, CommentUiState>()
 
-    /** 当前登录用户 id，随评论列表一起到达。 */
+    /**
+     * 当前登录用户 id。页面只在评论列表的第一批响应里给出，分页加载（第二批起）和预取的列表都不带，
+     * 此时用已保存的登录用户 id 兜底，否则举报、发表评论会因缺 userId 失败。
+     */
     val currentUserId: String?
         get() = commentLoader.state.value.dataOrNull?.items?.currentUserId
+            ?: Preferences.savedUserId.takeIf { it.isNotBlank() }
 
     // 评论分批加载（每批 100 条）：载荷里的 nextCommentOffset 是游标，fetch 按页码换算；
     // PagedList.hasMore 与 hasMoreComments 同步，刷新 / 加载下一批的进度在 Success 的标记里
