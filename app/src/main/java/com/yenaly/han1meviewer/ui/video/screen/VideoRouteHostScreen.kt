@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.util.Log
 import android.util.Rational
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -127,6 +128,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import com.yenaly.han1meviewer.util.ext.dp as dpToPx
+
+private const val TAG = "VideoRouteHostScreen"
 
 /** 播放页宿主的对话框状态；同一时刻只会出现一个。 */
 private sealed interface HostDialog {
@@ -419,7 +422,9 @@ fun VideoRouteHostScreen(
         isInPipMode,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isInPipMode) {
-            runCatching { activity.setPictureInPictureParams(buildPipParams(true, pipEligible)) }
+            runCatching {
+                activity.setPictureInPictureParams(buildPipParams(true, pipEligible))
+            }.onFailure { Log.w(TAG, "Setting PiP autoEnter params failed", it) }
         }
     }
 
@@ -436,7 +441,7 @@ fun VideoRouteHostScreen(
                             .setAutoEnterEnabled(false)
                             .build()
                     )
-                }
+                }.onFailure { Log.w(TAG, "Clearing PiP autoEnter params failed", it) }
             }
         }
     }
@@ -446,6 +451,7 @@ fun VideoRouteHostScreen(
         // 刷新播放/暂停按钮；保留 sourceRectHint 与 autoEnter（展开回 app 后
         // 系统仍用这套参数，重置 autoEnter 会让下一次回桌面进不了 PiP）
         runCatching { activity.setPictureInPictureParams(buildPipParams(true, pipEligible)) }
+            .onFailure { Log.w(TAG, "Updating PiP actions failed", it) }
     }
 
     // PiP 小窗按钮图标随播放状态同步——播完/出错/音频焦点丢失等

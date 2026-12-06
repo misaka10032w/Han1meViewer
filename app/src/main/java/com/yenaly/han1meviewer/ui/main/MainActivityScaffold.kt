@@ -64,7 +64,7 @@ private val RailItemSpacing = 4.dp
 fun MainActivityScaffold(
     selectedDestination: MainTopLevelDestination?,
     showNavigationSuite: Boolean,
-    onDestinationSelected: (MainTopLevelDestination) -> Boolean,
+    onDestinationSelected: (MainTopLevelDestination) -> Unit,
     autoHideBottomNavBar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -282,7 +282,7 @@ private fun MainActivityScaffoldPhonePreview() {
         MainActivityScaffold(
             selectedDestination = MainTopLevelDestination.Home,
             showNavigationSuite = true,
-            onDestinationSelected = { true },
+            onDestinationSelected = {},
         ) {
             Box(modifier = Modifier.fillMaxSize())
         }
@@ -296,7 +296,7 @@ private fun MainActivityScaffoldTabletPreview() {
         MainActivityScaffold(
             selectedDestination = MainTopLevelDestination.ContentLibrary,
             showNavigationSuite = true,
-            onDestinationSelected = { true },
+            onDestinationSelected = {},
         ) {
             Box(modifier = Modifier.fillMaxSize())
         }

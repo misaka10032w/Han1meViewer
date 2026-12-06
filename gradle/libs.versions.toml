@@ -1,16 +1,16 @@
 [versions]
 # Plugins
 aboutlibraries = "15.3.0"
-androidGradle = "9.3.1"
+androidGradle = "9.5.3"
 biometric = "1.4.0"
 coilCompose = "3.6.3"
 composeAvatarCropper = "1.0.0"
 coreSplashscreen = "1.2.0"
 crashx = "7.0.1"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 materialIconsCore = "1.7.8"
-serializationPlugin = "2.4.10"
-ksp = "2.3.11"
+serializationPlugin = "2.5.0"
+ksp = "2.3.15"
 # Dependencies
 coreKtx = "1.19.1"
 appcompat = "1.8.0"
