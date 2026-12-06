@@ -45,5 +45,10 @@ fun UiEffect.Toast.show(context: Context) {
 }
 
 fun UiEffect.Message.show(context: Context) {
-    GlobalToasts.show(text ?: context.getString(fallbackResId), level = level)
+    val message = when {
+        text != null -> text
+        formatArgs.isEmpty() -> context.getString(fallbackResId)
+        else -> context.getString(fallbackResId, *formatArgs.toTypedArray())
+    }
+    GlobalToasts.show(message, level = level)
 }

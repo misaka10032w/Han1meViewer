@@ -29,24 +29,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.constant.PREVIEW_COMMENT_PREFIX
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
+import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.preview.screen.shiftMonthCode
 import com.yenaly.han1meviewer.ui.preview.screen.toNormalDateLabel
 import com.yenaly.han1meviewer.ui.comment.screen.ChildCommentScreen
-import com.yenaly.han1meviewer.ui.comment.screen.CommentMessage
 import com.yenaly.han1meviewer.ui.comment.screen.CommentScreen
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.comment.viewmodel.PreviewCommentPrefetcher
 import com.yenaly.han1meviewer.ui.navigation.PreviewCommentRoute
-import com.yenaly.han1meviewer.util.ext.application
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.yenaly.han1meviewer.ui.preview.screen.currentDateCode as currentMonthCode
 
@@ -92,7 +88,6 @@ fun PreviewCommentRouteScreen(
     val prefetchedComments = commentState.collectAsStateWithLifecycle().value.dataOrNull?.items?.videoComment.orEmpty()
     val hasPrefetchedComments = prefetchedComments.isNotEmpty() &&
             viewModel.lastCommentCode == route.dateCode
-    val reportMessages = remember { MutableSharedFlow<CommentMessage>() }
 
     LaunchedEffect(currentDateCode) {
         if (!initialPrefetchConsumed &&
@@ -115,25 +110,6 @@ fun PreviewCommentRouteScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.commentLikeFlow.collect { state ->
-            if (state is PageState.Success) {
-                viewModel.handleCommentLike(state.info)
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.reportMessage.collect { msg ->
-            val text = if (msg.args.isNotEmpty()) {
-                activity.getString(msg.resId, *msg.args.toTypedArray())
-            } else {
-                activity.getString(msg.resId)
-            }
-            reportMessages.emit(CommentMessage(text))
-        }
-    }
-
     childCommentId?.let { currentCommentId ->
         ModalBottomSheet(
             onDismissRequest = {
@@ -148,20 +124,8 @@ fun PreviewCommentRouteScreen(
                 viewModel.getCommentReply(currentCommentId)
             }
             BottomSheetHandler()
-            val mappedReportFlow = remember(viewModel.reportMessage) {
-                viewModel.reportMessage.map { message ->
-                    val text = if (message.args.isNotEmpty()) {
-                        application.getString(message.resId, *message.args.toTypedArray())
-                    } else {
-                        application.getString(message.resId)
-                    }
-                    CommentMessage(text)
-                }
-            }
             ChildCommentScreen(
                 commentStateFlow = viewModel.videoReplyStateFlow,
-                reportMessageFlow = mappedReportFlow,
-                commentLikeStateFlow = viewModel.commentLikeFlow,
                 reportReasons = viewModel.reportReason,
                 isAlreadyLogin = Preferences.isAlreadyLogin,
                 onRetry = { viewModel.getCommentReply(currentCommentId) },
@@ -190,7 +154,6 @@ fun PreviewCommentRouteScreen(
                         unlikeCommentStatus = comment.post.unlikeCommentStatus,
                     )
                 },
-                onCommentLikeSuccess = viewModel::handleCommentLike,
                 onReplyStateChange = { isReplying ->
                     if (isReplying) {
                         scope.launch { childSheetState.expand() }
@@ -234,7 +197,6 @@ fun PreviewCommentRouteScreen(
         key(currentDateCode) {
             CommentScreen(
                 commentStateFlow = commentState,
-                reportMessageFlow = reportMessages,
                 currentSortType = viewModel.currentSortType,
                 reportReasons = viewModel.reportReason,
                 isPreviewCommentPrefetched = hasPrefetchedComments,
@@ -244,9 +206,7 @@ fun PreviewCommentRouteScreen(
                     if (!Preferences.isAlreadyLogin) return@CommentScreen
                     val replyTargetId = comment.replyTargetIdOrNull
                     if (replyTargetId == null) {
-                        scope.launch {
-                            reportMessages.emit(CommentMessage(activity.getString(R.string.there_is_a_small_issue)))
-                        }
+                        GlobalToasts.show(activity.getString(R.string.there_is_a_small_issue))
                         return@CommentScreen
                     }
                     viewModel.postReply(replyTargetId, text)
@@ -308,9 +268,7 @@ fun PreviewCommentRouteScreen(
                 onComposeComment = { text ->
                     viewModel.currentUserId?.let { id ->
                         viewModel.postComment(id, currentDateCode, PREVIEW_COMMENT_PREFIX, text)
-                    } ?: scope.launch {
-                        reportMessages.emit(CommentMessage(activity.getString(R.string.there_is_a_small_issue)))
-                    }
+                    } ?: GlobalToasts.show(activity.getString(R.string.there_is_a_small_issue))
                 },
                 initialFirstVisibleItemIndex = commentUiState.firstVisibleItemIndex,
                 initialFirstVisibleItemScrollOffset = commentUiState.firstVisibleItemScrollOffset,

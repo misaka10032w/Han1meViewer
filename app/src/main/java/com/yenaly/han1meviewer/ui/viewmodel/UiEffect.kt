@@ -20,11 +20,12 @@ interface UiEffect {
         val formatArgs: List<Any> = emptyList(),
     ) : UiEffect
 
-    /** 动态文案：[text] 为空时展示 [fallbackResId]。 */
+    /** 动态文案：[text] 为空时展示 [fallbackResId]，带 [formatArgs] 时按资源格式化。 */
     data class Message(
         val text: String?,
         @StringRes val fallbackResId: Int,
         val level: GlobalToasts.ToastLevel = GlobalToasts.ToastLevel.INFO,
+        val formatArgs: List<Any> = emptyList(),
     ) : UiEffect
 
     /** 发表了一条评论；[counted] 为 true 表示已本地插入列表，评论角标需要 +1。 */

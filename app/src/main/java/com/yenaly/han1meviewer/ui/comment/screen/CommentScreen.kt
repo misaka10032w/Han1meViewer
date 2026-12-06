@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.ReportReason
-import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
@@ -72,21 +71,15 @@ import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.preview.fakeCommentList
 import com.yenaly.han1meviewer.util.text.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.text.safeSortedBy
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommentScreen(
     modifier: Modifier = Modifier,
     commentStateFlow: StateFlow<PageState<PagedList<VideoComments>>>,
-    reportMessageFlow: Flow<CommentMessage>,
-    // 主评论的点赞结果：成功后由页面决定反馈（此前只有子评论面板接了这条流）
-    commentLikeStateFlow: Flow<PageState<VideoCommentArgs>>? = null,
-    onCommentLikeSuccess: (VideoCommentArgs) -> Unit = {},
     currentSortType: StateFlow<CommentSortType>,
     reportReasons: List<ReportReason>,
     isPreviewCommentPrefetched: Boolean,
@@ -119,7 +112,6 @@ fun CommentScreen(
     var replyText by remember { mutableStateOf(TextFieldValue("")) }
     var composeText by remember { mutableStateOf(TextFieldValue("")) }
     var selectedReasonIndex by remember { mutableIntStateOf(-1) }
-    var latestReportMessage by remember { mutableStateOf<String?>(null) }
     val refreshingState = rememberPullToRefreshState()
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialFirstVisibleItemIndex,
@@ -127,20 +119,6 @@ fun CommentScreen(
     )
     val loginFirstText = stringResource(R.string.login_first)
     val commentTooShortText = stringResource(R.string.comment_too_short)
-    LaunchedEffect(commentLikeStateFlow) {
-        commentLikeStateFlow?.collect { likeState ->
-            if (likeState is PageState.Success) onCommentLikeSuccess(likeState.info)
-        }
-    }
-
-    LaunchedEffect(reportMessageFlow) {
-        reportMessageFlow.collect {
-            latestReportMessage = it.text
-            if (it.text.isNotBlank()) {
-                GlobalToasts.show(it.text)
-            }
-        }
-    }
 
     val sortedComments = remember(comments, sortType) {
         sortComments(comments, sortType)
@@ -288,10 +266,7 @@ fun CommentScreen(
                             )
                         },
                         empty = {
-                            EmptyContent(
-                                hint = stringResource(R.string.comment_not_found),
-                                subHint = latestReportMessage ?: ""
-                            )
+                            EmptyContent(hint = stringResource(R.string.comment_not_found))
                         },
                     ) {
                         // 播放页禁用 item 入场动画：折叠联动会持续扩展视口，
@@ -446,8 +421,6 @@ private fun sortText(type: CommentSortType): String = when (type) {
     CommentSortType.MOST_DISLIKES -> stringResource(R.string.sort_most_dislikes)
 }
 
-data class CommentMessage(val text: String)
-
 @Composable
 private fun rememberCommentFabVisibility(listState: LazyListState): State<Boolean> {
     return remember(listState) {
@@ -474,7 +447,6 @@ private fun CommentScreenPreview() {
         commentStateFlow = MutableStateFlow(
             PageState.Success(PagedList(VideoComments(fakeCommentList.toMutableList(), hasMoreComments = false), hasMore = false))
         ),
-        reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = listOf(
             ReportReason(
@@ -506,7 +478,6 @@ private fun CommentScreenEmptyPreview() {
         commentStateFlow = MutableStateFlow(
             PageState.Success(PagedList(VideoComments(fakeCommentList.toMutableList(), hasMoreComments = false), hasMore = false))
         ),
-        reportMessageFlow = flowOf(CommentMessage("")),
         currentSortType = MutableStateFlow(CommentSortType.LATEST),
         reportReasons = emptyList(),
         isPreviewCommentPrefetched = false,

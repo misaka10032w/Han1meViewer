@@ -18,8 +18,6 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
-import com.yenaly.han1meviewer.util.ext.application
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
 @Composable
@@ -148,14 +146,6 @@ fun VideoRouteContent(
                     RenderVideoCommentContent(
                         videoCode = videoCode,
                         viewModel = commentViewModel,
-                        reportMessages = remember { MutableSharedFlow() },
-                        getMessageText = { message ->
-                            if (message.args.isNotEmpty()) {
-                                application.getString(message.resId, *message.args.toTypedArray())
-                            } else {
-                                application.getString(message.resId)
-                            }
-                        },
                     )
                 }
             }
