@@ -300,6 +300,9 @@ internal fun PlayerTopBar(
  * 时间（当前/总时长）+ 进度条（含缓冲）+ 循环 + 版本（多版本影片才有）+ 清晰度 + 全屏切换。
  * 版本/清晰度点击回调携带按钮锚点坐标，供气泡弹窗定位。
  *
+ * @param onProgressChange 拖动中回调（0..1）
+ * @param onProgressChangeFinished 拖动/点击结束回调，携带进度条最终值（0..1），上层据此 seek
+ * @param onProgressDragCancelled 已变更值后拖动被外层抢走而终止（未发生 seek），上层仅解除「拖动中」状态
  * @param versionTitle 当前版本名（如「通常版」），null 表示单版本影片、不展示切换入口
  */
 @Composable
@@ -313,7 +316,8 @@ internal fun PlayerBottomBar(
     qualityLabel: String,
     isFullscreen: Boolean,
     onProgressChange: (Float) -> Unit,
-    onProgressChangeFinished: () -> Unit,
+    onProgressChangeFinished: (Float) -> Unit,
+    onProgressDragCancelled: () -> Unit,
     onToggleLooping: () -> Unit,
     onVersionClick: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
     onQualityClick: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit,
@@ -334,6 +338,7 @@ internal fun PlayerBottomBar(
                 buffered = buffered,
                 onValueChange = onProgressChange,
                 onValueChangeFinished = onProgressChangeFinished,
+                onDragCancelled = onProgressDragCancelled,
                 modifier = Modifier.height(16.dp),
             )
             Row(

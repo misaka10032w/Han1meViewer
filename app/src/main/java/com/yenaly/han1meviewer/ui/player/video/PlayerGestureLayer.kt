@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import com.yenaly.han1meviewer.ui.player.PlayerDefaults
@@ -51,6 +50,10 @@ enum class GestureIndicatorType { Progress, Volume, Brightness }
  * - 左半屏竖滑：调亮度（Activity window brightness）
  * - 右半屏竖滑：调音量（STREAM_MUSIC）
  * - 手势起始点在状态栏/导航栏区域时忽略
+ *
+ * 按下点落在可交互子组件（进度条、按钮、弹层等）上时，拖动手势完全交给子组件；
+ * 本层仅在子组件未接管指针时参与，且拖动阈值不低于系统 touch slop，保证不会抢在
+ * 子组件（如进度条的 draggable）之前消费事件。
  *
  * [enabled] 为 false（手势锁定）时全部手势禁用；
  * [dragEnabled] 为 false（长按倍速中）时拖动手势禁用，保持原实现行为。
@@ -104,9 +107,12 @@ fun Modifier.playerGestures(
         }
         .pointerInput(enabled, dragEnabled, sensitivity) {
             if (!enabled || !dragEnabled) return@pointerInput
-            val threshold = PlayerDefaults.GESTURE_THRESHOLD.toFloat()
+            val threshold = maxOf(
+                PlayerDefaults.GESTURE_THRESHOLD.toFloat(),
+                viewConfiguration.touchSlop,
+            )
             awaitEachGesture {
-                val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                val down = awaitFirstDown()
                 val downX = down.position.x
                 val downY = down.position.y
                 // 拖动的起点落在状态栏或导航栏区域时忽略
@@ -126,106 +132,107 @@ fun Modifier.playerGestures(
                 // IllegalArgumentException（线上崩溃），结束时也不能 seek 到无效位置。
                 var targetPositionValid = false
 
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    // 事件已被子组件（弹窗列表、进度条等）消费时，本次手势让位，
-                    // 否则拖动列表仍会触发音量/亮度/进度手势。
-                    if (change.isConsumed) return@awaitEachGesture
-                    if (!change.pressed) break
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        // 事件已被子组件（弹窗列表、进度条等）消费时，本次手势让位，
+                        // 否则拖动列表仍会触发音量/亮度/进度手势。
+                        if (change.isConsumed) return@awaitEachGesture
+                        if (!change.pressed) break
 
-                    val dx = change.position.x - downX
-                    val dy = change.position.y - downY
+                        val dx = change.position.x - downX
+                        val dy = change.position.y - downY
 
-                    if (!dragging) {
-                        val absDx = abs(dx)
-                        val absDy = abs(dy)
-                        if (absDx > threshold || absDy > threshold) {
-                            if (absDx >= threshold) {
-                                // 横滑调进度；ERROR 态不响应
-                                if (!currentSeekEnabled) return@awaitEachGesture
-                                horizontal = true
-                                dragging = true
-                                gestureDownPosition = currentPosition()
-                            } else {
-                                dragging = true
-                                if (downX < appScreenWidth * 0.5f) {
-                                    // 左半屏调亮度
-                                    changeBrightness = true
-                                    gestureDownBrightness = readCurrentBrightness(window)
+                        if (!dragging) {
+                            val absDx = abs(dx)
+                            val absDy = abs(dy)
+                            if (absDx > threshold || absDy > threshold) {
+                                if (absDx >= threshold) {
+                                    // 横滑调进度；ERROR 态不响应
+                                    if (!currentSeekEnabled) return@awaitEachGesture
+                                    horizontal = true
+                                    dragging = true
+                                    gestureDownPosition = currentPosition()
                                 } else {
-                                    // 右半屏调音量
-                                    gestureDownVolume =
-                                        audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                                }
-                            }
-                        }
-                    }
-
-                    if (dragging) {
-                        if (horizontal) {
-                            val duration = currentDuration()
-                            if (duration > 0) {
-                                targetPositionValid = true
-                                val delta = dx * duration / (size.width * sensitivity)
-                                targetPosition = (gestureDownPosition + delta.toLong())
-                                    .coerceIn(0L, duration)
-                                currentOnIndicator(
-                                    GestureIndicatorData(
-                                        type = GestureIndicatorType.Progress,
-                                        percent = targetPosition.toFloat() / duration,
-                                        text = PlayerUtils.stringForTime(targetPosition),
-                                        subtitle = PlayerUtils.stringForTime(duration),
-                                    )
-                                )
-                            }
-                        } else {
-                            val deltaY = -dy
-                            if (changeBrightness) {
-                                val deltaV = 255f * deltaY * 3f / size.height
-                                val newBrightness =
-                                    ((gestureDownBrightness + deltaV) / 255f).coerceIn(0.01f, 1f)
-                                window?.let { w ->
-                                    w.attributes = w.attributes.apply {
-                                        screenBrightness = newBrightness
+                                    dragging = true
+                                    if (downX < appScreenWidth * 0.5f) {
+                                        // 左半屏调亮度
+                                        changeBrightness = true
+                                        gestureDownBrightness = readCurrentBrightness(window)
+                                    } else {
+                                        // 右半屏调音量
+                                        gestureDownVolume =
+                                            audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
                                     }
                                 }
-                                val percent =
-                                    ((gestureDownBrightness + deltaV) / 255f).coerceIn(0f, 1f)
-                                currentOnIndicator(
-                                    GestureIndicatorData(
-                                        type = GestureIndicatorType.Brightness,
-                                        percent = percent,
-                                        text = "${(percent * 100).toInt()}%",
-                                    )
-                                )
-                            } else {
-                                val max =
-                                    audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                        ?: break
-                                val deltaV = (max * deltaY * 3f / size.height).toInt()
-                                val newVolume = (gestureDownVolume + deltaV).coerceIn(0, max)
-                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, 0)
-                                val percent =
-                                    ((gestureDownVolume + deltaV).coerceIn(0, max)).toFloat() / max
-                                currentOnIndicator(
-                                    GestureIndicatorData(
-                                        type = GestureIndicatorType.Volume,
-                                        percent = percent,
-                                        text = "${(percent * 100).toInt()}%",
-                                    )
-                                )
                             }
                         }
-                        change.consume()
-                    }
-                }
 
-                if (dragging) {
-                    if (horizontal && targetPositionValid) {
+                        if (dragging) {
+                            if (horizontal) {
+                                val duration = currentDuration()
+                                if (duration > 0) {
+                                    targetPositionValid = true
+                                    val delta = dx * duration / (size.width * sensitivity)
+                                    targetPosition = (gestureDownPosition + delta.toLong())
+                                        .coerceIn(0L, duration)
+                                    currentOnIndicator(
+                                        GestureIndicatorData(
+                                            type = GestureIndicatorType.Progress,
+                                            percent = targetPosition.toFloat() / duration,
+                                            text = PlayerUtils.stringForTime(targetPosition),
+                                            subtitle = PlayerUtils.stringForTime(duration),
+                                        )
+                                    )
+                                }
+                            } else {
+                                val deltaY = -dy
+                                if (changeBrightness) {
+                                    val deltaV = 255f * deltaY * 3f / size.height
+                                    val newBrightness =
+                                        ((gestureDownBrightness + deltaV) / 255f).coerceIn(0.01f, 1f)
+                                    window?.let { w ->
+                                        w.attributes = w.attributes.apply {
+                                            screenBrightness = newBrightness
+                                        }
+                                    }
+                                    val percent =
+                                        ((gestureDownBrightness + deltaV) / 255f).coerceIn(0f, 1f)
+                                    currentOnIndicator(
+                                        GestureIndicatorData(
+                                            type = GestureIndicatorType.Brightness,
+                                            percent = percent,
+                                            text = "${(percent * 100).toInt()}%",
+                                        )
+                                    )
+                                } else {
+                                    val max =
+                                        audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                            ?: break
+                                    val deltaV = (max * deltaY * 3f / size.height).toInt()
+                                    val newVolume = (gestureDownVolume + deltaV).coerceIn(0, max)
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, 0)
+                                    val percent =
+                                        ((gestureDownVolume + deltaV).coerceIn(0, max)).toFloat() / max
+                                    currentOnIndicator(
+                                        GestureIndicatorData(
+                                            type = GestureIndicatorType.Volume,
+                                            percent = percent,
+                                            text = "${(percent * 100).toInt()}%",
+                                        )
+                                    )
+                                }
+                            }
+                            change.consume()
+                        }
+                    }
+
+                    if (dragging && horizontal && targetPositionValid) {
                         currentOnSeekTo(targetPosition)
                     }
-                    currentOnIndicator(null)
+                } finally {
+                    if (dragging) currentOnIndicator(null)
                 }
             }
         }
