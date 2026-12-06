@@ -2,7 +2,9 @@ package com.yenaly.han1meviewer.ui.viewmodel
 
 import androidx.annotation.StringRes
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
@@ -37,4 +39,30 @@ internal fun refreshResultEffect(success: Boolean): UiEffect.Toast =
 /** 供 PagedListLoader 的 onUserRefreshFinished 直接引用。 */
 internal fun MutableSharedFlow<UiEffect>.emitRefreshResult(success: Boolean) {
     tryEmit(refreshResultEffect(success))
+}
+
+internal fun MutableSharedFlow<UiEffect>.emitSuccess(@StringRes resId: Int) {
+    tryEmit(UiEffect.Toast(resId, GlobalToasts.ToastLevel.SUCCESS))
+}
+
+internal fun MutableSharedFlow<UiEffect>.emitFailure(@StringRes resId: Int) {
+    tryEmit(UiEffect.Toast(resId, GlobalToasts.ToastLevel.ERROR))
+}
+
+/**
+ * 收集一次写操作的结果流并按统一规则反馈：成功时执行 [onSuccess]，失败时提示 [failedResId]。
+ * Empty / NoMoreData 一律视为失败（原来各处处理不一），Loading 不提示。
+ */
+internal suspend fun <T> MutableSharedFlow<UiEffect>.collectActionResult(
+    result: Flow<PageState<T>>,
+    @StringRes failedResId: Int,
+    onSuccess: suspend (T) -> Unit,
+) {
+    result.collect { state ->
+        when (state) {
+            is PageState.Success -> onSuccess(state.info)
+            PageState.Loading -> Unit
+            else -> emitFailure(failedResId)
+        }
+    }
 }

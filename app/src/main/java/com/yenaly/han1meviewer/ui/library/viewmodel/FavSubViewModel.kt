@@ -10,9 +10,7 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,9 +24,6 @@ class FavSubViewModel @Inject constructor(@ApplicationContext context: Context) 
         csrfToken = info.csrfToken
     }
 
-    private val _deleteMyFavVideoFlow = MutableSharedFlow<PageState<Boolean>>()
-    val deleteMyFavVideoFlow = _deleteMyFavVideoFlow.asSharedFlow()
-
     fun deleteMyFavVideo(videoCode: String) {
         deleteItem(
             deleteCall = {
@@ -39,9 +34,7 @@ class FavSubViewModel @Inject constructor(@ApplicationContext context: Context) 
                     token = csrfToken,
                 )
             },
-            emitTo = _deleteMyFavVideoFlow,
             identifier = videoCode,
-            mapState = { it },
         )
     }
 }

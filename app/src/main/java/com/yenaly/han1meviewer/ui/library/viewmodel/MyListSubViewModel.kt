@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.library.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
@@ -11,7 +12,9 @@ import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
+import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
+import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,19 +54,15 @@ abstract class MyListSubViewModel(
 
     open fun clearMyListItems() = loader.clear()
 
-    protected fun <T, R> deleteItem(
-        deleteCall: suspend () -> Flow<PageState<T>>,
-        emitTo: MutableSharedFlow<PageState<R>>,
+    /** 删除一条记录：成功后从列表移除并提示，失败提示由 [collectActionResult] 统一给出。 */
+    protected fun deleteItem(
+        deleteCall: suspend () -> Flow<PageState<*>>,
         identifier: String,
-        mapState: (PageState<T>) -> PageState<R>,
-        isSuccess: (PageState<T>) -> Boolean = { it is PageState.Success },
     ) {
         viewModelScope.launch {
-            deleteCall().collect { deleteState ->
-                emitTo.emit(mapState(deleteState))
-                if (isSuccess(deleteState)) {
-                    loader.update { it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == identifier }) }
-                }
+            _effects.collectActionResult(deleteCall(), failedResId = R.string.delete_failed) {
+                loader.update { it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == identifier }) }
+                _effects.emitSuccess(R.string.delete_success)
             }
         }
     }

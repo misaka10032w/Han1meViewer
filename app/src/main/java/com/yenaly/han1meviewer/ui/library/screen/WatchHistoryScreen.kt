@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.library.screen
 
 import android.os.Parcelable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +26,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,37 +58,35 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.ui.component.layout.CollapsingHeaderBox
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.content.EmptyContent
+import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.layout.CollapsingHeaderBox
 import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.list.LoadMoreFooter
 import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.list.PaginationPager
-import com.yenaly.han1meviewer.ui.component.video.SelectableTag
-import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
-import com.yenaly.han1meviewer.ui.component.content.EmptyContent
-import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
+import com.yenaly.han1meviewer.ui.component.video.SelectableTag
+import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.video.rememberVideoGridColumns
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -119,7 +114,6 @@ fun WatchHistoryTabScreen(
     localHistoriesFlow: Flow<List<WatchHistoryEntity>>,
     onlineState: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>>,
     onlineSort: StateFlow<OnlineWatchHistorySort>,
-    onlineDeleteStateFlow: SharedFlow<PageState<Boolean>>,
     onBack: () -> Unit,
     onOpenLocalVideo: (WatchHistoryEntity) -> Unit,
     onDeleteLocalHistory: (WatchHistoryEntity) -> Unit,
@@ -234,7 +228,6 @@ fun WatchHistoryTabScreen(
                     else -> OnlineWatchHistoryScreen(
                         state = currentOnlineState,
                         sort = currentOnlineSort,
-                        deleteStateFlow = onlineDeleteStateFlow,
                         onOpenVideo = onOpenOnlineVideo,
                         onDeleteVideo = onDeleteOnlineVideo,
                         onRefresh = onRefreshOnline,
@@ -394,15 +387,10 @@ private fun WatchHistoryScreen(
     }
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-)
 @Composable
 private fun OnlineWatchHistoryScreen(
     state: PageState<PagedList<MyListItems<HanimeInfo>>>,
     sort: OnlineWatchHistorySort,
-    deleteStateFlow: SharedFlow<PageState<Boolean>>,
     onOpenVideo: (HanimeInfo) -> Unit,
     onDeleteVideo: (HanimeInfo) -> Unit,
     onRefresh: (OnlineWatchHistorySort) -> Unit,
@@ -413,22 +401,8 @@ private fun OnlineWatchHistoryScreen(
     val refreshState = rememberPullToRefreshState()
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var sortBarVisible by rememberSaveable { mutableStateOf(true) }
-    val deleteFailedText = stringResource(R.string.delete_failed)
-    val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
     val items = state.dataOrNull?.items?.hanimeInfo.orEmpty()
-
-    // 在线记录嵌在 Tab 页里没有自己的 Scaffold，删除反馈走全局 Toast 而不是页面级 Snackbar
-    LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
-        deleteStateFlow.collect { deleteState ->
-            when (deleteState) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(deleteFailedText, level = GlobalToasts.ToastLevel.ERROR)
-                is PageState.Success -> GlobalToasts.show(deleteSuccessText, level = GlobalToasts.ToastLevel.SUCCESS)
-                PageState.Loading -> Unit
-            }
-        }
-    }
 
     gridState.LoadMoreEffect(state, enabled = !searchPagination, onLoadMore = onLoadMore)
 
@@ -599,7 +573,6 @@ private fun OnlineWatchHistoryGrid(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WatchHistoryCard(
     history: WatchHistoryEntity,

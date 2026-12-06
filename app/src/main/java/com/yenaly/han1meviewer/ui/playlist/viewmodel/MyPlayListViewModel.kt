@@ -2,11 +2,11 @@ package com.yenaly.han1meviewer.ui.playlist.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.EMPTY_STRING
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
-import com.yenaly.han1meviewer.logic.model.ModifiedPlaylistArgs
 import com.yenaly.han1meviewer.logic.model.MyListItems
 import com.yenaly.han1meviewer.logic.model.Playlists
 import com.yenaly.han1meviewer.logic.session.AppSession
@@ -15,7 +15,9 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.ui.playlist.model.PlaylistUiState
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
+import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
+import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,9 @@ data class PlaylistSheetScrollState(
     val firstVisibleItemIndex: Int = 0,
     val firstVisibleItemScrollOffset: Int = 0,
 )
+
+/** 清单已被删除，页面需要关闭清单弹层。 */
+data object PlaylistDeleted : UiEffect
 
 /**
  * 播放清单。主列表和弹层（单个清单内的视频）各一个分页加载器。
@@ -151,48 +156,57 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
         return _playlistSheetScrollStates.value[listCode] ?: PlaylistSheetScrollState()
     }
 
-    // ---------- 动作结果 ----------
-
-    private val _deleteFromPlaylistFlow = MutableSharedFlow<PageState<Int>>()
-    val deleteFromPlaylistFlow = _deleteFromPlaylistFlow.asSharedFlow()
+    // ---------- 动作结果：提示与成功后的刷新都由 VM 发出，页面只收集 effects ----------
 
     // 从清单里移除某视频
     fun deleteFromPlaylist(itemId: String, position: Int) {
         viewModelScope.launch {
-            NetworkRepo.deleteMyListItems(itemId, position, appSession.csrfToken.value).collect {
-                _deleteFromPlaylistFlow.emit(it)
-                if (it is PageState.Success) {
-                    playlistLoader.update { payload ->
-                        if (position !in payload.hanimeInfo.indices) payload
-                        else payload.copy(
-                            hanimeInfo = payload.hanimeInfo.toMutableList().also { list -> list.removeAt(position) }
-                        )
-                    }
+            _effects.collectActionResult(
+                NetworkRepo.deleteMyListItems(itemId, position, appSession.csrfToken.value),
+                failedResId = R.string.delete_failed,
+            ) {
+                playlistLoader.update { payload ->
+                    if (position !in payload.hanimeInfo.indices) payload
+                    else payload.copy(
+                        hanimeInfo = payload.hanimeInfo.toMutableList().also { list -> list.removeAt(position) }
+                    )
                 }
+                // 清单内的视频数会变，主列表同步刷新
+                playlistsLoader.refresh()
+                _effects.emitSuccess(R.string.delete_success)
             }
         }
     }
 
-    private val _modifyPlaylistFlow = MutableSharedFlow<PageState<ModifiedPlaylistArgs>>()
-    val modifyPlaylistFlow = _modifyPlaylistFlow.asSharedFlow()
-    // 编辑 Playlist
+    // 编辑或删除 Playlist
     fun modifyPlaylist(listCode: String, title: String, desc: String, delete: Boolean) {
         viewModelScope.launch {
-            NetworkRepo.modifyPlaylist(listCode, title, desc, delete, appSession.csrfToken.value).collect {
-                _modifyPlaylistFlow.emit(it)
-                if (delete) clearPlaylistItems()
+            _effects.collectActionResult(
+                NetworkRepo.modifyPlaylist(listCode, title, desc, delete, appSession.csrfToken.value),
+                failedResId = R.string.modify_failed,
+            ) { result ->
+                if (result.isDeleted) {
+                    clearPlaylistItems()
+                    _effects.emitSuccess(R.string.delete_success)
+                    _effects.emit(PlaylistDeleted)
+                } else {
+                    _effects.emitSuccess(R.string.modify_success)
+                    refreshPlaylistItems(listCode)
+                }
+                playlistsLoader.refresh()
             }
         }
     }
-
-    private val _createPlaylistFlow = MutableSharedFlow<PageState<Unit>>()
-    val createPlaylistFlow = _createPlaylistFlow.asSharedFlow()
 
     // 创建 Playlist
     fun createPlaylist(title: String, description: String) {
         viewModelScope.launch {
-            NetworkRepo.createPlaylist(EMPTY_STRING, title, description, appSession.csrfToken.value).collect {
-                _createPlaylistFlow.emit(it)
+            _effects.collectActionResult(
+                NetworkRepo.createPlaylist(EMPTY_STRING, title, description, appSession.csrfToken.value),
+                failedResId = R.string.add_failed,
+            ) {
+                playlistsLoader.refresh()
+                _effects.emitSuccess(R.string.add_success)
             }
         }
     }

@@ -73,8 +73,17 @@ import com.yenaly.han1meviewer.ui.component.video.RetryableImage
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.MyPlayListViewModel
+import com.yenaly.han1meviewer.ui.playlist.viewmodel.PlaylistDeleted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+
+/** 播放清单面板的对话框状态；同一时刻只会出现一个。 */
+private sealed interface PlaylistSheetDialog {
+    data object DeletePlaylistConfirm : PlaylistSheetDialog
+    data class DeleteItemConfirm(val itemId: String, val title: String, val index: Int) : PlaylistSheetDialog
+    data object EditPlaylist : PlaylistSheetDialog
+}
 
 /**
  * 播放列表详情底部弹窗。
@@ -87,14 +96,6 @@ import kotlinx.coroutines.launch
  * @param vm 播放列表 ViewModel（弹窗内需要直接观察 ViewModel StateFlow）
  * @param context Android Context
  */
-
-/** 播放清单面板的对话框状态；同一时刻只会出现一个。 */
-private sealed interface PlaylistSheetDialog {
-    data object DeletePlaylistConfirm : PlaylistSheetDialog
-    data class DeleteItemConfirm(val itemId: String, val title: String, val index: Int) : PlaylistSheetDialog
-    data object EditPlaylist : PlaylistSheetDialog
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistBottomSheet(
@@ -109,10 +110,6 @@ fun PlaylistBottomSheet(
     val playlistState by vm.playlistStateFlow.collectAsState()
     val playlist = playlistState.dataOrNull?.items?.hanimeInfo.orEmpty()
     val unknownError = stringResource(R.string.unknown_error)
-    val modifyFailed = stringResource(R.string.modify_failed)
-    val deleteSuccess = stringResource(R.string.delete_success)
-    val modifySuccess = stringResource(R.string.modify_success)
-    val deleteFailed = stringResource(R.string.delete_failed)
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -186,44 +183,15 @@ fun PlaylistBottomSheet(
         }
     }
 
-    LaunchedEffect(Unit) {
-        vm.modifyPlaylistFlow.collect { result ->
-            when (result) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(modifyFailed, level = GlobalToasts.ToastLevel.ERROR)
-                PageState.Loading -> {}
-                is PageState.Success -> {
-                    if (result.info.isDeleted) {
-                        sheetState.hide()
-                        onDismiss()
-                        GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                        vm.refreshMyPlayList()
-                        return@collect
-                    }
-                    GlobalToasts.show(modifySuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    vm.refreshPlaylistItems(currentCode)
-                    vm.refreshMyPlayList()
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        vm.deleteFromPlaylistFlow.collect { result ->
-            when (result) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(deleteFailed, level = GlobalToasts.ToastLevel.ERROR)
-                is PageState.Loading -> {}
-                is PageState.Success -> {
-                    GlobalToasts.show(deleteSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    vm.refreshMyPlayList()
-                }
-            }
+    // 清单被删除后带动画收起弹层；提示由页面的 UiEffectHost 统一展示
+    LaunchedEffect(vm) {
+        vm.effects.filterIsInstance<PlaylistDeleted>().collect {
+            sheetState.hide()
+            onDismiss()
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaylistSheetContent(
     gridState: LazyGridState,

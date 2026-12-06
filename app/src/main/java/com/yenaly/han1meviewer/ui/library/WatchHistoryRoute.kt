@@ -20,7 +20,6 @@ fun WatchHistoryRouteScreen(
         localHistoriesFlow = localViewModel.loadAllWatchHistories(),
         onlineState = onlineViewModel.state,
         onlineSort = onlineViewModel.selectedSort,
-        onlineDeleteStateFlow = onlineViewModel.deleteFlow,
         onBack = onBack,
         onOpenLocalVideo = { onNavigateToVideo(it.videoCode) },
         onDeleteLocalHistory = localViewModel::deleteWatchHistory,

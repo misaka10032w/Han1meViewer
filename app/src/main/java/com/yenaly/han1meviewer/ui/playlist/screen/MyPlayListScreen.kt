@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +28,12 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
-import com.yenaly.han1meviewer.ui.component.appbar.rememberPinnedAppBarScrollBehavior
+import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.playlist.model.PlaylistEvent
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.MyPlayListViewModel
 
@@ -50,7 +48,6 @@ import com.yenaly.han1meviewer.ui.playlist.viewmodel.MyPlayListViewModel
  * @param onClickItem 点击视频项回调
  * @param onLongClickItem 长按视频项回调
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaylistScreen(
     viewModel: MyPlayListViewModel,
@@ -67,8 +64,6 @@ fun PlaylistScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var temporarilyHideSheetForNavigation by rememberSaveable { mutableStateOf(false) }
     var createPlaylistDialogVisible by rememberSaveable { mutableStateOf(false) }
-    val addFailed = stringResource(R.string.add_failed)
-    val addSuccess = stringResource(R.string.add_success)
 
     LaunchedEffect(Unit) {
         if (state is PageState.Loading && state.dataOrNull == null) viewModel.refreshMyPlayList()
@@ -82,20 +77,6 @@ fun PlaylistScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.createPlaylistFlow.collect { result ->
-            when (result) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(addFailed, level = GlobalToasts.ToastLevel.ERROR)
-                is PageState.Loading -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(addSuccess, level = GlobalToasts.ToastLevel.SUCCESS)
-                    viewModel.refreshMyPlayList()
-                }
-            }
-        }
     }
 
     val handleEvent: (PlaylistEvent) -> Unit = { event ->
