@@ -46,8 +46,20 @@ class AppSession @Inject constructor(
     /** 全局唯一，首页拉起或视频页加载时更新 */
     val csrfToken: StateFlow<String?> = _csrfToken.asStateFlow()
 
+    private val _runningWorkInfoCountFlow = MutableStateFlow(0)
+    val runningWorkInfoCountFlow: StateFlow<Int> = _runningWorkInfoCountFlow.asStateFlow()
+
     fun updateCsrfToken(token: String?) {
         _csrfToken.value = token
+    }
+
+    /**
+     * 服务端判定登录态失效：立即清掉 csrfToken，并清空本地登录态与 cookie。
+     * 令牌随后也会随登录态收集器再清一次，这里先清是为了保证之后的请求不再带旧令牌。
+     */
+    fun onSessionExpired() {
+        _csrfToken.value = null
+        logout()
     }
 
     private val _versionFlow = MutableStateFlow<PageState<Latest?>>(PageState.Loading)
@@ -55,8 +67,6 @@ class AppSession @Inject constructor(
 
     private val _pendingUpdateDialog = MutableSharedFlow<Latest>(extraBufferCapacity = 1)
     val pendingUpdateDialog = _pendingUpdateDialog.asSharedFlow()
-
-    val runningWorkInfoCountFlow = MutableStateFlow(0)
 
     init {
         // 本类在 Application 字段注入期间被构造，而 WorkManager 按需初始化会读取同一阶段的 hiltWorkerFactory；
@@ -86,7 +96,7 @@ class AppSession @Inject constructor(
             scope.launch(Dispatchers.IO) {
                 HanimeDownloadWorker.getRunningWorkInfoCount(context).collect { count ->
                     Log.d(HanimeDownloadWorker.TAG, "getRunningWorkInfoCount: $count")
-                    runningWorkInfoCountFlow.value = count
+                    _runningWorkInfoCountFlow.value = count
                     Firebase.crashlytics.setCustomKeys {
                         key(FirebaseConstants.RUNNING_DOWNLOAD_WORK_COUNT, count)
                     }

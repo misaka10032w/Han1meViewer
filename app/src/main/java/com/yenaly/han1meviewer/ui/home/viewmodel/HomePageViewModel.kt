@@ -12,7 +12,6 @@ import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.session.AppSession
-import com.yenaly.han1meviewer.logic.session.logout
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.home.model.HomeData
@@ -75,7 +74,7 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                     is PageState.Error -> {
                         announcementsDeferred.cancel()
                         if (networkState.throwable is LoginStateExpiredException) {
-                            logout()
+                            appSession.onSessionExpired()
                             _effects.tryEmit(
                                 UiEffect.Message(
                                     text = networkState.throwable.message,

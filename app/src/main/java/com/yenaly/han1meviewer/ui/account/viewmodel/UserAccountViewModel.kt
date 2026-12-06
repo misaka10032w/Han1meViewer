@@ -8,6 +8,7 @@ import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
 import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
@@ -29,7 +30,10 @@ import javax.inject.Inject
 data object ProfileChanged : UiEffect
 
 @HiltViewModel
-class UserAccountViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
+class UserAccountViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val appSession: AppSession,
+) : ViewModel() {
 
     private val _accountState = MutableStateFlow<PageState<UserAccount>>(PageState.Loading)
     val accountState = _accountState.asStateFlow()
@@ -71,6 +75,8 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
             NetworkRepo.getUserAccountPage(userId).collect { state ->
                 // 加载期间账号变了，这份资料不属于当前账号
                 if (userId != Preferences.savedUserId) return@collect
+                // 与首页、视频页一致：把页面带来的令牌更新进会话，本页的写请求统一读会话
+                if (state is PageState.Success) appSession.updateCsrfToken(state.info.csrfToken)
                 _accountState.value = state
             }
         }
@@ -81,7 +87,7 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
         submitAction(UserAccountSubmittingState.UpdatingProfile, refreshHome = true) {
             NetworkRepo.updateUserAccountProfile(
                 userId = account.userId,
-                csrfToken = account.csrfToken,
+                csrfToken = appSession.csrfToken.value,
                 name = name,
             )
         }
@@ -92,7 +98,7 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
         submitAction(UserAccountSubmittingState.UpdatingPassword, refreshHome = false) {
             NetworkRepo.updateUserAccountPassword(
                 userId = account.userId,
-                csrfToken = account.csrfToken,
+                csrfToken = appSession.csrfToken.value,
                 oldPassword = oldPassword,
                 newPassword = newPassword,
                 newPasswordConfirm = newPasswordConfirm,
@@ -105,7 +111,7 @@ class UserAccountViewModel @Inject constructor(@ApplicationContext private val c
         submitAction(UserAccountSubmittingState.UpdatingAvatar, refreshHome = true) {
             NetworkRepo.updateUserAccountAvatar(
                 userId = account.userId,
-                csrfToken = account.csrfToken,
+                csrfToken = appSession.csrfToken.value,
                 avatarFile = avatarFile,
             )
         }
