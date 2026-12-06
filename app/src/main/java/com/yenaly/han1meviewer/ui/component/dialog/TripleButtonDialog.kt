@@ -3,7 +3,6 @@ package com.yenaly.han1meviewer.ui.component.dialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,13 +34,13 @@ fun TripleButtonDialog(
     positiveEnabled: Boolean = true,
     content: (@Composable () -> Unit)? = null,
 ) {
-    if (!visible) return
-    val body: (@Composable () -> Unit) = content ?: message?.let { { Text(text = it) } } ?: {}
-
-    AlertDialog(
-        onDismissRequest = { if (cancelable) onDismiss() },
-        title = { Text(title) },
-        text = body,
+    HanimeDialog(
+        visible = visible,
+        title = title,
+        onDismiss = onDismiss,
+        cancelable = cancelable,
+        message = message,
+        content = content,
         confirmButton = {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

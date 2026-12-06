@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,17 +60,17 @@ fun TextInputDialog(
     enabled: Boolean = true,
     confirmEnabled: (List<String>) -> Boolean = { true },
 ) {
-    if (!visible) return
     // 须在父 composition 读，见 DialogBody
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    // 字段里的 lambda 影响 data class 相等性，用初始值作 key
-    val values = remember(fields.map { it.initialValue }) {
+    // 以 visible 作 key：每次显示都从初始值重新开始。字段里的 lambda 影响 data class 相等性，用初始值作另一个 key
+    val values = remember(visible, fields.map { it.initialValue }) {
         mutableStateListOf<String>().apply { addAll(fields.map { it.initialValue }) }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
+    HanimeDialog(
+        visible = visible,
+        title = title,
+        onDismiss = onDismiss,
+        content = {
             DialogBody(windowHeightPx) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
