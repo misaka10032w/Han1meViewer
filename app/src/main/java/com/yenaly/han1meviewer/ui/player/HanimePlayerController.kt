@@ -759,6 +759,15 @@ class HanimePlayerController(
     val durationMs: Long
         get() = kernel.durationMs
 
+    /**
+     * 当前清晰度的播放直链（「用外部播放器打开」使用）。
+     *
+     * 与内核实际加载的是同一份 [qualityLinks]（切清晰度/版本后同步更新），
+     * 媒体未设置或链接为空时返回 null。
+     */
+    val currentVideoUrl: String?
+        get() = qualityLinks.getOrNull(_uiState.value.currentQualityIndex)?.second
+
     /** 视频是否为竖屏/方形视频（决定全屏方向锁定：此类视频全屏保持竖屏，提高空间利用率）。 */
     val isPortraitVideo: Boolean
         get() = _uiState.value.videoWidth > 0 &&

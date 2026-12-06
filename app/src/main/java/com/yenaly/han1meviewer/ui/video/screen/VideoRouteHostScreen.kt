@@ -673,7 +673,7 @@ fun VideoRouteHostScreen(
         }
     }
 
-    val actions = remember(activity, scope, viewModel, genres) {
+    val actions = remember(activity, scope, viewModel, genres, controller) {
         VideoRouteActions(
             context = activity,
             scope = scope,
@@ -690,6 +690,7 @@ fun VideoRouteHostScreen(
             onPendingDownloadPromptChange = { pendingDownloadPrompt = it },
             getCheckedQuality = { checkedQuality },
             setCheckedQuality = { checkedQuality = it },
+            getCurrentVideoUrl = { controller.currentVideoUrl },
             onStoragePermissionDenied = { activity.navigator.goBack() },
             onRequestUnsubscribeConfirm = { artist -> unsubscribeArtist = artist },
             onRequestDownloadPermissionSettings = { dialog = HostDialog.DownloadPermission },
@@ -1203,6 +1204,7 @@ private fun VideoTabsHost(
         onRequestOpenOfficialDownloadPage = actions::openOfficialDownloadPage,
         onRequestOpenDownloadPermissionSettings = onDownloadPermissionDialogRequest,
         onOpenWebPage = actions::openVideoWebPage,
+        onOpenExternalPlayer = actions::openVideoInExternalPlayer,
         onOpenOriginalComic = actions::openOriginalComic,
         onOpenShare = { content, title ->
             ShareCompat.IntentBuilder(activity)
