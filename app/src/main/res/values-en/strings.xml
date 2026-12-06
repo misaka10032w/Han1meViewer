@@ -510,13 +510,12 @@ Recommendations are as follows:\n
     <string name="crop_avatar">Crop avatar</string>
     <string name="updating">Updating…</string>
     <string name="changing">Changing…</string>
-    <string name="title_activity_qrcode_scanner">Manual Cookies Input</string>
-    <string name="scan_for_cookies">Manual Cookies Input</string>
+    <string name="title_activity_manual_cookies">Manual Cookies Input</string>
+    <string name="manual_input_cookies">Manual Cookies Input</string>
     <string name="cookies_import_desc">Guide</string>
     <string name="cookies_import_title">How to import</string>
     <string name="cookies_import_dismiss">I see</string>
     <string name="import_cookies_intro">This import method can also alleviate login interception caused by cloudflare\n1. After logging in on the web version, find a way to obtain the Cookies - either mobile or computer will work.\n 2. The format should be approximately as shown in the image. Note! It should not contain double quotes at the beginning or end, and should not be a formatted Cookies sequence.\n Then use the \\\"Manual Import\\\" button to import.\n If after importing and refreshing the page it still shows as not logged in, then check your Cookies.</string>
-    <string name="request_camera">Please grant camera permission to scan the code</string>
     <string name="allow_pip_disc">Allow entering picture-in-picture mode when returning to the desktop \n(Picture-in-picture permission needs to be enabled)</string>
     <string name="allow_pip_title">Allow picture-in-picture mode</string>
     <string name="play_pause">Play/Pause</string>

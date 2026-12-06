@@ -2,10 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -42,7 +38,7 @@
         <activity
             android:name=".ui.activity.ManualInputCookiesActivity"
             android:exported="false"
-            android:label="@string/title_activity_qrcode_scanner"
+            android:label="@string/title_activity_manual_cookies"
             android:theme="@style/Theme.Hanime" />
 
         <activity

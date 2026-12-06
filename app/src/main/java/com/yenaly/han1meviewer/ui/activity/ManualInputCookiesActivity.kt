@@ -16,6 +16,12 @@ private const val TAG = "ManualInputCookies"
 
 @AndroidEntryPoint
 class ManualInputCookiesActivity : BaseActivity() {
+
+    companion object {
+        /** 回传给登录页的结果键，值为用户录入的 cookie 字符串。 */
+        const val EXTRA_COOKIE = "cookie"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HAnalytics.logScreenView("ManualInputCookies", "ManualInputCookiesActivity")
@@ -23,10 +29,10 @@ class ManualInputCookiesActivity : BaseActivity() {
             HanimeTheme {
                 ManualInputCookiesScreen(
                     onBack = { finish() },
-                    onCookieScanned = { scannedCookie ->
-                        Log.i(TAG, "手动输入: ${CookieString(scannedCookie).toLogString()}")
+                    onCookieEntered = { enteredCookie ->
+                        Log.i(TAG, "手动输入: ${CookieString(enteredCookie).toLogString()}")
                         val resultIntent = Intent().apply {
-                            putExtra("cookie", scannedCookie)
+                            putExtra(EXTRA_COOKIE, enteredCookie)
                         }
                         setResult(RESULT_OK, resultIntent)
                         finish()
