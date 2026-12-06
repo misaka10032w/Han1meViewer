@@ -33,22 +33,22 @@ import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 @Composable
 fun ManualInputCookiesScreen(
     onBack: () -> Unit,
-    onCookieScanned: (String) -> Unit,
+    onCookieEntered: (String) -> Unit,
 ) {
     HanimeScaffold(
-        title = stringResource(R.string.title_activity_qrcode_scanner),
+        title = stringResource(R.string.title_activity_manual_cookies),
         onBack = onBack,
     ) { innerPadding ->
-        ScanCookieContent(innerPadding, onCookieScanned)
+        ManualCookieContent(innerPadding, onCookieEntered)
     }
 }
 
 @Composable
-private fun ScanCookieContent(
+private fun ManualCookieContent(
     innerPadding: PaddingValues,
-    onCookieScanned: (String) -> Unit,
+    onCookieEntered: (String) -> Unit,
 ) {
-    val scannedText = remember { mutableStateOf("") }
+    val inputText = remember { mutableStateOf("") }
     var guideVisible by remember { mutableStateOf(true) }
 
     Box(
@@ -62,8 +62,8 @@ private fun ScanCookieContent(
 
         Column(modifier = Modifier.padding(16.dp)) {
             OutlinedTextField(
-                value = scannedText.value,
-                onValueChange = { scannedText.value = it },
+                value = inputText.value,
+                onValueChange = { inputText.value = it },
                 label = { Text(stringResource(R.string.cookies_label)) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -73,10 +73,10 @@ private fun ScanCookieContent(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Button(
-                enabled = scannedText.value.length > 100,
+                enabled = inputText.value.length > 100,
                 onClick = {
-                    if (scannedText.value.isEmpty() || scannedText.value.length < 100) return@Button
-                    onCookieScanned(scannedText.value)
+                    if (inputText.value.isEmpty() || inputText.value.length < 100) return@Button
+                    onCookieEntered(inputText.value)
                 },
                 modifier = Modifier.align(Alignment.End),
             ) {

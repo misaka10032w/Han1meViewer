@@ -3,7 +3,6 @@ package com.yenaly.han1meviewer.ui.library.screen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,26 +20,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
-import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
-import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
+import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -49,7 +45,6 @@ import kotlinx.coroutines.flow.flowOf
  * 渲染委托给 [VideoGridContent]。分页数据与进度都在 [state] 里。
  *
  * @param state 分页页状态
- * @param deleteStateFlow 删除操作结果流
  * @param titleRes 标题资源 ID
  * @param helpMessageRes 帮助信息资源 ID
  * @param deleteTitleRes 删除确认标题资源 ID
@@ -60,11 +55,9 @@ import kotlinx.coroutines.flow.flowOf
  * @param onLoadMore 加载更多回调
  * @param onGoToPage 跳转到指定页回调
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoGridScreen(
     state: PageState<PagedList<MyListItems<HanimeInfo>>>,
-    deleteStateFlow: Flow<PageState<Boolean>>,
     titleRes: Int,
     helpMessageRes: Int,
     deleteTitleRes: Int,
@@ -78,24 +71,11 @@ fun VideoGridScreen(
     val gridState = rememberLazyGridState()
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var helpDialogVisible by rememberSaveable { mutableStateOf(false) }
-    val deleteFailedText = stringResource(R.string.delete_failed)
-    val deleteSuccessText = stringResource(R.string.delete_success)
     val searchPagination = Preferences.searchPagination
     val items = state.dataOrNull?.items?.hanimeInfo.orEmpty()
 
     LaunchedEffect(Unit) {
         if (state is PageState.Loading) onRefresh()
-    }
-
-    LaunchedEffect(deleteStateFlow, deleteFailedText, deleteSuccessText) {
-        deleteStateFlow.collect { deleteState ->
-            when (deleteState) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(deleteFailedText, level = GlobalToasts.ToastLevel.ERROR)
-                is PageState.Success -> GlobalToasts.show(deleteSuccessText, level = GlobalToasts.ToastLevel.SUCCESS)
-                PageState.Loading -> Unit
-            }
-        }
     }
 
     gridState.LoadMoreEffect(state, enabled = !searchPagination, onLoadMore = onLoadMore)
@@ -186,7 +166,6 @@ private fun VideoGridScreenPreview() {
             state = PageState.Success(
                 PagedList(MyListItems(fakeHomePageVideos.take(6), maxPage = 10), page = 2, totalPages = 10)
             ),
-            deleteStateFlow = flowOf(PageState.Success(true)),
             titleRes = R.string.fav_video,
             helpMessageRes = R.string.long_press_to_cancel_fav,
             deleteTitleRes = R.string.delete_fav,

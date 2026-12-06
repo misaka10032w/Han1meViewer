@@ -32,9 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.model.PostCommentResult
 import com.yenaly.han1meviewer.logic.model.ReportReason
-import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.dialog.CommentReplyBar
@@ -51,26 +49,20 @@ import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeCommentList
 import com.yenaly.han1meviewer.util.text.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.text.safeSortedBy
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChildCommentScreen(
     commentStateFlow: StateFlow<PageState<List<VideoComments.VideoComment>>>,
-    reportMessageFlow: Flow<CommentMessage>,
-    postReplyStateFlow: Flow<PageState<PostCommentResult>>,
-    commentLikeStateFlow: Flow<PageState<VideoCommentArgs>>,
     reportReasons: List<ReportReason>,
     isAlreadyLogin: Boolean,
-    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
     onReply: (VideoComments.VideoComment, String) -> Unit,
     onReport: (VideoComments.VideoComment, ReportReason) -> Unit,
     onThumbUp: (VideoComments.VideoComment) -> Unit,
     onThumbDown: (VideoComments.VideoComment) -> Unit,
-    onCommentLikeSuccess: (VideoCommentArgs) -> Unit,
     onReplyStateChange: (Boolean) -> Unit = {},
 ) {
     val state by commentStateFlow.collectAsStateWithLifecycle()
@@ -84,46 +76,7 @@ fun ChildCommentScreen(
     var selectedReasonIndex by remember { mutableIntStateOf(-1) }
 
     val loginFirstText = stringResource(R.string.login_first)
-    val sendFailedText = stringResource(R.string.send_failed)
-    val sendingReplyText = stringResource(R.string.sending_reply)
     val commentTooShortText = stringResource(R.string.comment_too_short)
-
-    LaunchedEffect(reportMessageFlow) {
-        reportMessageFlow.collect { message ->
-            if (message.text.isNotBlank()) {
-                GlobalToasts.show(message.text)
-            }
-        }
-    }
-
-    LaunchedEffect(postReplyStateFlow) {
-        postReplyStateFlow.collect { replyState ->
-            when (replyState) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> GlobalToasts.show(sendFailedText, level = GlobalToasts.ToastLevel.ERROR)
-                PageState.Loading -> GlobalToasts.show(sendingReplyText)
-                // 成功提示由外層統一以 GlobalToasts 展示；這裡刷新子評論列表
-                is PageState.Success -> {
-                    onRefresh()
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(commentLikeStateFlow) {
-        commentLikeStateFlow.collect { likeState ->
-            when (likeState) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> {
-                    GlobalToasts.show(likeState.throwable.message ?: "unknown", level = GlobalToasts.ToastLevel.ERROR)
-                }
-
-                PageState.Loading -> Unit
-
-                is PageState.Success -> onCommentLikeSuccess(likeState.info)
-            }
-        }
-    }
 
     val sortedComments = remember(comments) {
         comments.safeSortedBy({ parseTimeStrToMinutes(it.date) }, descending = false)
@@ -198,7 +151,7 @@ fun ChildCommentScreen(
                 isError = initialError,
                 isEmpty = sortedComments.isEmpty(),
                 errorMessage = (state as? PageState.Error)?.throwable?.message ?: "",
-                onRetry = onRefresh,
+                onRetry = onRetry,
                 loading = {
                     LoadingContent(
                         modifier = Modifier
@@ -211,7 +164,7 @@ fun ChildCommentScreen(
                     ErrorContent(
                         title = stringResource(R.string.load_reply_failed),
                         message = (state as PageState.Error).throwable.message,
-                        onRetry = onRefresh,
+                        onRetry = onRetry,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 24.dp),
@@ -294,17 +247,6 @@ private fun ChildCommentScreenPreview() {
     ComponentPreview {
         ChildCommentScreen(
             commentStateFlow = MutableStateFlow(PageState.Success(fakeCommentList.toList())),
-            reportMessageFlow = flowOf(CommentMessage("")),
-            postReplyStateFlow = flowOf(PageState.Success(PostCommentResult())),
-            commentLikeStateFlow = flowOf(
-                PageState.Success(
-                    VideoCommentArgs(
-                        isPositive = true,
-                        commentPosition = 0,
-                        comment = fakeCommentList.first(),
-                    )
-                )
-            ),
             reportReasons = listOf(
                 ReportReason(
                     lang = ReportReason.Language(
@@ -316,12 +258,11 @@ private fun ChildCommentScreenPreview() {
                 )
             ),
             isAlreadyLogin = true,
-            onRefresh = {},
+            onRetry = {},
             onReply = { _, _ -> },
             onReport = { _, _ -> },
             onThumbUp = {},
             onThumbDown = {},
-            onCommentLikeSuccess = {},
         )
     }
 }
@@ -332,17 +273,13 @@ private fun ChildCommentScreenEmptyPreview() {
     ComponentPreview {
         ChildCommentScreen(
             commentStateFlow = MutableStateFlow(PageState.Success(emptyList())),
-            reportMessageFlow = flowOf(CommentMessage("")),
-            postReplyStateFlow = flowOf(PageState.Loading),
-            commentLikeStateFlow = flowOf(PageState.Loading),
             reportReasons = emptyList(),
             isAlreadyLogin = true,
-            onRefresh = {},
+            onRetry = {},
             onReply = { _, _ -> },
             onReport = { _, _ -> },
             onThumbUp = {},
             onThumbDown = {},
-            onCommentLikeSuccess = {},
         )
     }
 }

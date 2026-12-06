@@ -12,30 +12,42 @@ typealias ResolutionLinkMap = LinkedHashMap<String, HanimeLink>
 /**
  * 如果你在其他地方看到了 Quality，那就是 Resolution，我混用了。
  *
+ * 站点的 `<source>` 只给出视频高度（例如 720、1080、2160），播放器与下载列表需要
+ * 展示清晰度名称，因此这里统一按高度解析并输出「4K / 1080P / 720P」这类名称。
+ * 结果按高度从高到低排列，与站点给源的顺序无关；无法识别的高度放到最后，
+ * 避免被误当成最高画质。
+ *
  * @project Han1meViewer
  * @author Yenaly Liew
  * @time 2022/10/11 011 21:19
  */
 class HanimeResolution {
 
-    private val resArray = arrayOfNulls<Pair<String, HanimeLink>>(5)
+    /** 高度 →（清晰度名称, 链接），以高度为键可避免站点换序或重复给源造成错位。 */
+    private val resolutions = mutableMapOf<Int, Pair<String, HanimeLink>>()
+    private var unknownResolution: Pair<String, HanimeLink>? = null
 
     companion object {
 
-        // 目前hanime1有的分辨率好像就這些，暫時不考慮其他分辨率
+        // 目前 hanime1 常见的分辨率；新增档位（如 1440P）无需改解析逻辑
 
+        const val RES_4K = "4K"
+        const val RES_8K = "8K"
         const val RES_1080P = "1080P"
         const val RES_720P = "720P"
         const val RES_480P = "480P"
         const val RES_240P = "240P"
         const val RES_UNKNOWN = "Unknown"
+
+        /** 默认清晰度设置的可选项，按从低到高排列。 */
+        val QUALITY_OPTIONS = listOf(RES_480P, RES_720P, RES_1080P, RES_4K)
     }
 
     /**
-     * 解析分辨率，從高到低排列。
+     * 解析分辨率，最终按从高到低排列。
      *
-     * @param resString 分辨率
-     * @param resLink 分辨率對應網址
+     * @param resString 分辨率，可能是 `2160`、`2160P`、`4K`、`1080P` 或 `null`
+     * @param resLink 分辨率对应网址
      * @param type 例如 video/mp4
      */
     fun parseResolution(resString: String?, resLink: String, type: String? = null) {
@@ -43,17 +55,49 @@ class HanimeResolution {
             it.type.equals("video", ignoreCase = true)
         }
         val link = HanimeLink(resLink, mediaType?.subtype)
-        when (resString) {
-            RES_1080P -> resArray[0] = RES_1080P to link
-            RES_720P -> resArray[1] = RES_720P to link
-            RES_480P -> resArray[2] = RES_480P to link
-            RES_240P -> resArray[3] = RES_240P to link
-            null -> resArray[4] = RES_UNKNOWN to link
+        val height = parseHeight(resString)
+        if (height == null) {
+            unknownResolution = RES_UNKNOWN to link
+        } else {
+            resolutions[height] = qualityLabel(height) to link
         }
     }
 
     fun toResolutionLinkMap(): ResolutionLinkMap {
-        return resArray.filterNotNull().toMap(linkedMapOf())
+        return linkedMapOf<String, HanimeLink>().apply {
+            resolutions.entries.sortedByDescending { it.key }.forEach { (_, resolution) ->
+                put(resolution.first, resolution.second)
+            }
+            unknownResolution?.let { (quality, link) -> put(quality, link) }
+        }
+    }
+
+    /**
+     * 把站点给出的尺寸统一成视频高度。
+     *
+     * 既支持 `2160` / `2160P` 这种数字形式，也支持播放器菜单里的 `4K` / `8K`。
+     */
+    private fun parseHeight(resString: String?): Int? {
+        val normalized = resString
+            ?.trim()
+            ?.uppercase()
+            ?.removeSuffix("P")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return when (normalized) {
+            "4K", "UHD" -> 2160
+            "8K" -> 4320
+            else -> normalized.takeWhile { it.isDigit() }
+                .toIntOrNull()
+                ?.takeIf { it > 0 }
+        }
+    }
+
+    private fun qualityLabel(height: Int): String = when (height) {
+        2160 -> RES_4K
+        4320 -> RES_8K
+        else -> "${height}P"
     }
 }
 

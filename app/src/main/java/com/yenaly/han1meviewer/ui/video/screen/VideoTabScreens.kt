@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.logic.prefs.Preferences
@@ -31,20 +32,14 @@ import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.comment.screen.ChildCommentScreen
-import com.yenaly.han1meviewer.ui.comment.screen.CommentMessage
 import com.yenaly.han1meviewer.ui.comment.screen.CommentScreen
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
-import com.yenaly.han1meviewer.util.ext.application
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 @Composable
@@ -76,6 +71,7 @@ fun RenderVideoIntroductionContent(
 ) {
     val videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value
     val video = viewModel.hanimeVideoFlow.collectAsStateWithLifecycle().value
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val videoShareText = video?.title?.let { title ->
         getHanimeShareText(title, videoCode)
     }.orEmpty()
@@ -145,6 +141,16 @@ fun RenderVideoIntroductionContent(
             onIntroductionLinkClick = onIntroductionLinkClick,
             downloadGroups = viewModel.downloadGroups.collectAsStateWithLifecycle().value,
             recommendedGroupId = viewModel.recommendedGroupId.collectAsStateWithLifecycle().value,
+            downloadAutoGroup = settings.download.autoGroup,
+            groupNameFromSeriesName = settings.download.groupNameFromSeriesName,
+            // 繁简转换是三态设置，空值表示跟随视频标题语言
+            groupNameTraditional = settings.download.groupNameTraditional
+                ?: (settings.player.videoLanguage == "zht"),
+            autoPlayNext = settings.player.autoPlayNext,
+            onDownloadAutoGroupChange = viewModel::setDownloadAutoGroup,
+            onGroupNameFromSeriesNameChange = viewModel::setGroupNameFromSeriesName,
+            onGroupNameTraditionalChange = viewModel::setGroupNameTraditional,
+            onAutoPlayNextChange = viewModel::setAutoPlayNext,
         )
     }
 }
@@ -206,15 +212,10 @@ fun RenderVideoRelatedContent(
 fun RenderVideoCommentContent(
     videoCode: String,
     viewModel: CommentViewModel,
-    reportMessages: MutableSharedFlow<CommentMessage>,
-    getMessageText: (CommentViewModel.Message) -> String,
 ) {
+    val context = LocalContext.current
     val commentUiState = remember(videoCode) {
         viewModel.getCommentUiState(videoCode)
-    }
-    // 举报结果文案：主列表与子评论面板共用同一份 VM 流
-    val vmReportFlow = remember(viewModel.reportMessage) {
-        viewModel.reportMessage.map { message -> CommentMessage(getMessageText(message)) }
     }
     var childCommentId by remember { mutableStateOf(commentUiState.childCommentId) }
     val childSheetState = rememberBottomSheetState(
@@ -226,58 +227,6 @@ fun RenderVideoCommentContent(
         ),
     )
     val scope = rememberCoroutineScope()
-    // 發評論/回覆成功的反饋與兜底刷新：
-    // 正常路徑下新評論由 ViewModel 本地插入（網站響應自帶渲染 HTML），
-    // 不重新拉取——評論超過一批（100 條）時新評論不一定在第一頁，
-    // 盲目刷新反而看不到自己的評論，還會丟掉已加載的分頁。
-    LaunchedEffect(Unit) {
-        viewModel.postCommentFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        application.getString(R.string.comment_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    if (state.info.comment == null) {
-                        viewModel.getComment(VIDEO_COMMENT_PREFIX, videoCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message
-                        ?: application.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        viewModel.postReplyFlow.collect { state ->
-            when (state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Success -> {
-                    GlobalToasts.show(
-                        application.getString(R.string.reply_post_success),
-                        level = GlobalToasts.ToastLevel.SUCCESS,
-                    )
-                    if (state.info.comment == null) {
-                        viewModel.getComment(VIDEO_COMMENT_PREFIX, videoCode)
-                    }
-                }
-
-                is PageState.Error -> GlobalToasts.show(
-                    state.throwable.message
-                        ?: application.getString(R.string.send_failed),
-                    level = GlobalToasts.ToastLevel.ERROR,
-                )
-
-                PageState.Loading -> Unit
-            }
-        }
-    }
 
     HanimeTheme {
         // 评论数据请求与角标收集已上提到 VideoRouteContent：
@@ -299,12 +248,9 @@ fun RenderVideoCommentContent(
                 BottomSheetHandler()
                 ChildCommentScreen(
                     commentStateFlow = viewModel.videoReplyStateFlow,
-                    reportMessageFlow = vmReportFlow,
-                    postReplyStateFlow = viewModel.postReplyFlow,
-                    commentLikeStateFlow = viewModel.commentLikeFlow,
                     reportReasons = viewModel.reportReason,
                     isAlreadyLogin = isAlreadyLogin,
-                    onRefresh = { viewModel.getCommentReply(currentCommentId) },
+                    onRetry = { viewModel.getCommentReply(currentCommentId) },
                     onReply = { _, text ->
                         viewModel.postReply(currentCommentId, text)
                     },
@@ -333,7 +279,6 @@ fun RenderVideoCommentContent(
                             unlikeCommentStatus = comment.post.unlikeCommentStatus,
                         )
                     },
-                    onCommentLikeSuccess = viewModel::handleCommentLike,
                     onReplyStateChange = { isReplying ->
                         if (isReplying) {
                             scope.launch { childSheetState.expand() }
@@ -343,15 +288,8 @@ fun RenderVideoCommentContent(
             }
         }
 
-        // 页面本地的"有点问题"提示与 VM 的举报结果合并，主列表此前只接了前者
-        val sharedReportFlow = remember(reportMessages, vmReportFlow) {
-            merge(reportMessages.asSharedFlow(), vmReportFlow)
-        }
         CommentScreen(
             commentStateFlow = viewModel.videoCommentStateFlow,
-            reportMessageFlow = sharedReportFlow,
-            commentLikeStateFlow = viewModel.commentLikeFlow,
-            onCommentLikeSuccess = viewModel::handleCommentLike,
             currentSortType = viewModel.currentSortType,
             reportReasons = viewModel.reportReason,
             isPreviewCommentPrefetched = false,
@@ -361,9 +299,7 @@ fun RenderVideoCommentContent(
                 if (!isAlreadyLogin) return@CommentScreen
                 val replyTargetId = comment.replyTargetIdOrNull
                 if (replyTargetId == null) {
-                    scope.launch {
-                        reportMessages.emit(CommentMessage(getMessageText(CommentViewModel.Message(R.string.there_is_a_small_issue))))
-                    }
+                    GlobalToasts.show(context.getString(R.string.there_is_a_small_issue))
                     return@CommentScreen
                 }
                 viewModel.postReply(replyTargetId, text)
@@ -416,9 +352,7 @@ fun RenderVideoCommentContent(
             onViewMoreReplies = { comment ->
                 val replyTargetId = comment.replyTargetIdOrNull
                 if (replyTargetId == null) {
-                    scope.launch {
-                        reportMessages.emit(CommentMessage(getMessageText(CommentViewModel.Message(R.string.there_is_a_small_issue))))
-                    }
+                    GlobalToasts.show(context.getString(R.string.there_is_a_small_issue))
                     return@CommentScreen
                 }
                 childCommentId = replyTargetId
@@ -428,9 +362,7 @@ fun RenderVideoCommentContent(
             onComposeComment = {
                 viewModel.currentUserId?.let { id ->
                     viewModel.postComment(id, videoCode, VIDEO_COMMENT_PREFIX, it)
-                } ?: scope.launch {
-                    reportMessages.emit(CommentMessage(getMessageText(CommentViewModel.Message(R.string.there_is_a_small_issue))))
-                }
+                } ?: GlobalToasts.show(context.getString(R.string.there_is_a_small_issue))
             },
             onLoadMore = { viewModel.loadMoreComments() },
             initialFirstVisibleItemIndex = commentUiState.firstVisibleItemIndex,

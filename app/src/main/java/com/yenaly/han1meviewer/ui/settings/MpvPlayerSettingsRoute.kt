@@ -8,20 +8,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.ui.settings.screen.MpvChoiceDialog
 import com.yenaly.han1meviewer.ui.settings.screen.MpvPlayerSettingsScreen
 import com.yenaly.han1meviewer.ui.settings.screen.MpvPlayerSettingsUiState
+import com.yenaly.han1meviewer.ui.settings.viewmodel.MpvPlayerSettingsViewModel
 
 @Composable
 fun MpvPlayerSettingsRouteScreen() {
     val context = LocalContext.current
-    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
+    val viewModel: MpvPlayerSettingsViewModel = hiltViewModel()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var activeDialog by remember { mutableStateOf<MpvChoiceDialog?>(null) }
-    val uiState = remember(settings, context) { buildMpvPlayerSettingsUiState(context) }
+    val uiState = remember(settings, context) { buildMpvPlayerSettingsUiState(settings, context) }
 
     MpvPlayerSettingsScreen(
         state = uiState,
@@ -42,42 +44,23 @@ fun MpvPlayerSettingsRouteScreen() {
         onOpenHwdecDialog = { activeDialog = MpvChoiceDialog.Hwdec },
         onOpenCustomParamsDialog = { activeDialog = MpvChoiceDialog.CustomParams },
         onDismissDialog = { activeDialog = null },
-        onProfileChange = { profile ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(profile = profile)) }
-        },
-        onEnableGpuNextRendererChange = { enabled ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(gpuNextRenderer = enabled)) }
-        },
-        onInterpolationChange = { enabled ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(interpolation = enabled)) }
-        },
-        onDebandChange = { enabled ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(deband = enabled)) }
-        },
-        onFramedropChange = { enabled ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(framedrop = enabled)) }
-        },
-        onHwdecChange = { hwdec ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(hwdec = hwdec)) }
-        },
-        onCacheSecsChange = { secs ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(cacheSecs = secs)) }
-        },
-        onTlsVerifyChange = { enabled ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(tlsVerify = enabled)) }
-        },
-        onNetworkTimeoutChange = { timeout ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(networkTimeout = timeout)) }
-        },
-        onCustomParamsChange = { params ->
-            AppDataStore.settings.set { it.copy(mpv = it.mpv.copy(customParams = params)) }
-        },
+        onProfileChange = viewModel::setProfile,
+        onEnableGpuNextRendererChange = viewModel::setGpuNextRenderer,
+        onInterpolationChange = viewModel::setInterpolation,
+        onDebandChange = viewModel::setDeband,
+        onFramedropChange = viewModel::setFramedrop,
+        onHwdecChange = viewModel::setHwdec,
+        onCacheSecsChange = viewModel::setCacheSecs,
+        onTlsVerifyChange = viewModel::setTlsVerify,
+        onNetworkTimeoutChange = viewModel::setNetworkTimeout,
+        onCustomParamsChange = viewModel::setCustomParams,
     )
 }
 
-private fun buildMpvPlayerSettingsUiState(context: Context): MpvPlayerSettingsUiState {
-    val profile = Preferences.mpvProfile
-    val hwdec = Preferences.mpvHwdec
+private fun buildMpvPlayerSettingsUiState(settings: AppSettings, context: Context): MpvPlayerSettingsUiState {
+    val mpv = settings.mpv
+    val profile = mpv.profile
+    val hwdec = mpv.hwdec
     return MpvPlayerSettingsUiState(
         profile = profile,
         profileDisplay = when (profile) {
@@ -85,17 +68,17 @@ private fun buildMpvPlayerSettingsUiState(context: Context): MpvPlayerSettingsUi
             "gpu-hq" -> context.getString(R.string.profile_gpu_hq)
             else -> profile
         },
-        enableGpuNextRenderer = Preferences.enableGPUNextRenderer,
-        interpolation = Preferences.mpvInterpolation,
-        deband = Preferences.mpvDeband,
-        framedrop = Preferences.mpvFramedrop,
+        enableGpuNextRenderer = mpv.gpuNextRenderer,
+        interpolation = mpv.interpolation,
+        deband = mpv.deband,
+        framedrop = mpv.framedrop,
         hwdec = hwdec,
         hwdecDisplay = "${context.getString(R.string.mpv_hwdec_summary)} ($hwdec)",
-        cacheSecs = Preferences.mpvCacheSecs,
-        cacheSecsSummary = "${context.getString(R.string.mpv_cache_secs_summary)} (${Preferences.mpvCacheSecs} S)",
-        tlsVerify = Preferences.mpvTlsVerify,
-        networkTimeout = Preferences.mpvNetworkTimeout,
-        networkTimeoutSummary = "${context.getString(R.string.mpv_network_timeout_summary)} (${Preferences.mpvNetworkTimeout} S)",
-        customParams = Preferences.customMpvParams,
+        cacheSecs = mpv.cacheSecs,
+        cacheSecsSummary = "${context.getString(R.string.mpv_cache_secs_summary)} (${mpv.cacheSecs} S)",
+        tlsVerify = mpv.tlsVerify,
+        networkTimeout = mpv.networkTimeout,
+        networkTimeoutSummary = "${context.getString(R.string.mpv_network_timeout_summary)} (${mpv.networkTimeout} S)",
+        customParams = mpv.customParams,
     )
 }

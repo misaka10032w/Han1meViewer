@@ -32,12 +32,16 @@ import com.yenaly.han1meviewer.ui.account.screen.login.LoginDialog
 import com.yenaly.han1meviewer.ui.account.screen.login.LoginScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import com.yenaly.han1meviewer.util.net.CookieString
+import com.yenaly.han1meviewer.util.net.toLogString
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
+private const val TAG = "LoginActivity"
+
 @AndroidEntryPoint
 class LoginActivity : BaseActivity() {
-    private lateinit var scannerLauncher: ActivityResultLauncher<Intent>
+    private lateinit var manualCookieLauncher: ActivityResultLauncher<Intent>
     private var isRefreshing by mutableStateOf(true)
     private var showLoginDialog by mutableStateOf(false)
     private var isLoggingIn by mutableStateOf(false)
@@ -45,26 +49,16 @@ class LoginActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HAnalytics.logScreenView("Login", "LoginActivity")
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { isGranted ->
-            if (isGranted) {
-                scannerLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
-            } else {
-                GlobalToasts.show(getString(R.string.request_camera), level = GlobalToasts.ToastLevel.WARNING)
-            }
-        }
-
-        scannerLauncher = registerForActivityResult(
+        manualCookieLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
             if (result.resultCode == RESULT_OK) {
-                val cookie = result.data?.getStringExtra("cookie")
-                Log.i("LoginActivity", "扫描结果: $cookie")
-                // 二维码 Cookie 登录埋点（GA4 标准 login 事件）
+                val cookie = result.data?.getStringExtra(ManualInputCookiesActivity.EXTRA_COOKIE)
+                Log.i(TAG, "手动录入结果: ${CookieString(cookie.orEmpty()).toLogString()}")
+                // 手动录入 Cookie 登录埋点（GA4 标准 login 事件）
                 HAnalytics.logEvent(
                     FirebaseAnalytics.Event.LOGIN,
-                    FirebaseConstants.PARAM_METHOD to "qrcode_cookie",
+                    FirebaseConstants.PARAM_METHOD to "manual_cookie",
                     FirebaseConstants.PARAM_RESULT to "success",
                 )
                 login(cookie.toString())
@@ -87,7 +81,7 @@ class LoginActivity : BaseActivity() {
                     onBack = { onBackPressedDispatcher.onBackPressed() },
                     onRefresh = { webView?.loadUrl(HANIME_LOGIN_URL) },
                     onShowLoginDialog = { showLoginDialog = true },
-                    onOpenQrScanner = { openQrScanner() },
+                    onOpenManualCookieInput = { openManualCookieInput() },
                     webViewFactory = { createWebView() },
                 )
             }
@@ -119,7 +113,7 @@ class LoginActivity : BaseActivity() {
                     if (request.isRedirect && isSameUrl) {
                         val url = request.url
                         val cookieManager = CookieManager.getInstance().getCookie(url.host)
-                        Log.d("login_cookie", cookieManager.toString())
+                        Log.d(TAG, "登录 cookie: ${CookieString(cookieManager.orEmpty()).toLogString()}")
                         // WebView Cookie 登录埋点（GA4 标准 login 事件）
                         HAnalytics.logEvent(
                             FirebaseAnalytics.Event.LOGIN,
@@ -156,8 +150,8 @@ class LoginActivity : BaseActivity() {
         }
     }
 
-    private fun openQrScanner() {
-        scannerLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
+    private fun openManualCookieInput() {
+        manualCookieLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

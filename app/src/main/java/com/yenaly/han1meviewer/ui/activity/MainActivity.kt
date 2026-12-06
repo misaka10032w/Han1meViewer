@@ -268,11 +268,12 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
 
     fun switchSite(targetUrl: String) {
         showSiteSwitchConfirm = false
-        if (targetUrl == Preferences.baseUrl) return
+        // 与官方域名比较：启用自定义镜像站时 baseUrl 是镜像地址，与切换列表里的域名永远不相等
+        if (targetUrl == Preferences.domainName) return
         // 站点切换埋点
         HAnalytics.logEvent(
             FirebaseConstants.EVENT_SITE_SWITCH,
-            FirebaseConstants.PARAM_FROM_URL to Preferences.baseUrl,
+            FirebaseConstants.PARAM_FROM_URL to Preferences.domainName,
             FirebaseConstants.PARAM_TO_URL to targetUrl,
         )
         // 等设置落盘后再重启进程，否则新域名可能来不及保存

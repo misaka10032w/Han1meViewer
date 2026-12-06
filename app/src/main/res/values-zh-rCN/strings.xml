@@ -515,13 +515,12 @@
     <string name="crop_avatar">裁剪头像</string>
     <string name="updating">更新中…</string>
     <string name="changing">更改中…</string>
-    <string name="title_activity_qrcode_scanner">手动录入cookies</string>
-    <string name="scan_for_cookies">手动录入cookies</string>
+    <string name="title_activity_manual_cookies">手动录入cookies</string>
+    <string name="manual_input_cookies">手动录入cookies</string>
     <string name="import_cookies_intro">此种导入方式也可以缓解因cloudflare引起的登录拦截\n1.在网页版登录之后，想办法获取Cookies，只要你能获取到，手机和电脑都行。\n2.格式大概如图所示，注意！头尾不应包含双引号，并且不应是格式化后的Cookies序列。\n使用“手动导入”按钮的导入。\n如果导入完成之后刷新页面还是显示未登陆的状态，那就检查你的Cookies。</string>
     <string name="cookies_import_desc">引导图示</string>
     <string name="cookies_import_title">如何导入</string>
     <string name="cookies_import_dismiss">我知道了</string>
-    <string name="request_camera">请授予相机权限以扫码</string>
     <string name="allow_pip_disc">允许返回桌面时进入画中画模式 （需要开启画中画权限）</string>
     <string name="allow_pip_title">允许进入画中画模式</string>
     <string name="play_pause">播放/暂停</string>

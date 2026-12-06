@@ -2,6 +2,7 @@
 
 package com.yenaly.han1meviewer.logic.entity
 
+import android.util.Log
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.PrimaryKey
@@ -71,22 +72,38 @@ data class HKeyframeEntity(
         /**
          * 该关键帧的时间戳
          */
-        val position: Long,
+        val position: Long = 0,
         /**
          * 该关键帧的提示
          */
-        val prompt: String?,
+        val prompt: String? = null,
     )
 
     class KeyframeTypeConverter {
         @TypeConverter
         fun fromKeyframeList(keyframes: MutableList<Keyframe>): String =
-            Json.encodeToString(keyframes)
+            HKeyframeJson.encodeToString(keyframes)
 
         @TypeConverter
-        fun toKeyframeList(keyframes: String): MutableList<Keyframe> =
-            Json.decodeFromString(keyframes)
+        fun toKeyframeList(keyframes: String): MutableList<Keyframe> = runCatching {
+            HKeyframeJson.decodeFromString<MutableList<Keyframe>>(keyframes)
+        }.getOrElse {
+            // 单行损坏不能让整张表的查询失败
+            Log.e(TAG, "关键帧解析失败（${keyframes.length} 字符），按空列表处理", it)
+            mutableListOf()
+        }
     }
+}
+
+private const val TAG = "HKeyframeEntity"
+
+/**
+ * 关键帧的持久化与分享格式：读取时容忍未知、缺省、null 字段；写入时总是输出全部字段，旧版本才能导入新版本的分享串。
+ */
+internal val HKeyframeJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    encodeDefaults = true
 }
 
 /**

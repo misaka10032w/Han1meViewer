@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -103,6 +106,22 @@ class VideoViewModel @Inject constructor(
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
+
+    val settings: StateFlow<AppSettings> = AppDataStore.settings.state
+
+    // ---------- 简介页各弹层里的设置写入：界面只传值 ----------
+
+    fun setDownloadAutoGroup(enabled: Boolean) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = enabled)) }
+
+    fun setGroupNameFromSeriesName(value: Boolean) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameFromSeriesName = value)) }
+
+    fun setGroupNameTraditional(value: Boolean?) =
+        AppDataStore.settings.set { it.copy(download = it.download.copy(groupNameTraditional = value)) }
+
+    fun setAutoPlayNext(enabled: Boolean) =
+        AppDataStore.settings.set { it.copy(player = it.player.copy(autoPlayNext = enabled)) }
 
     /**
      * 评论数角标独立成流：评论数据在进场后异步到达，若放在
@@ -246,7 +265,13 @@ class VideoViewModel @Inject constructor(
     private fun isFromDownload(videoCode: String, localUri: String?) =
         videoCode == "-1" || localUri != null
 
+    private var loadVideoJob: Job? = null
+    private var currentVideoCode: String? = null
+
     fun getHanimeVideo(videoCode: String, localUri: String? = null) {
+        // 取消上一次未完成的加载，旧响应晚到也不会覆盖当前视频
+        loadVideoJob?.cancel()
+        currentVideoCode = videoCode
         if (videoCode == "-1") {
             val localPlayInfo = buildLocalPlayInfo(localUri)
             _hanimeVideoStateFlow.value = PageState.Success(localPlayInfo)
@@ -262,7 +287,8 @@ class VideoViewModel @Inject constructor(
             FirebaseConstants.PARAM_FROM_DOWNLOAD to fromDownload,
             FirebaseConstants.PARAM_IS_LOCAL to (localUri != null),
         )
-        viewModelScope.launch {
+        _hanimeVideoStateFlow.value = PageState.Loading
+        loadVideoJob = viewModelScope.launch {
             val flow = if (fromDownload) {
                 HCacheManager.loadHanimeVideoInfo(context, videoCode).map { hv ->
                     if (hv == null) {
@@ -275,6 +301,7 @@ class VideoViewModel @Inject constructor(
                 NetworkRepo.getHanimeVideo(videoCode)
             }
             flow.collect { state ->
+                if (videoCode != currentVideoCode) return@collect
                 val emitState = when {
                     localUri != null && state is PageState.Success -> {
                         val resolution = HanimeResolution()
@@ -336,8 +363,14 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
                 )
                 // 收藏 / 取消收藏都是同一个 toggle
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+                when (state) {
+                    is PageState.Success ->
+                        _hanimeVideoFlow.update { it?.rateVideo(isPositive = true) }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.add_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }
@@ -360,8 +393,14 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
                     FirebaseConstants.PARAM_METHOD to if (isPositive) "like" else "dislike",
                 )
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
+                when (state) {
+                    is PageState.Success ->
+                        _hanimeVideoFlow.update { it?.rateVideo(isPositive) }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.modify_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }
@@ -432,10 +471,15 @@ class VideoViewModel @Inject constructor(
                     FirebaseConstants.PARAM_METHOD to artistId,
                     FirebaseConstants.PARAM_IS_CANCEL to !subscribe,
                 )
-                if (state is PageState.Success) {
-                    _hanimeVideoFlow.update {
+                when (state) {
+                    is PageState.Success -> _hanimeVideoFlow.update {
                         it?.copy(artist = it.artist?.copy(post = it.artist.post?.copy(isSubscribed = subscribe)))
                     }
+
+                    is PageState.Error ->
+                        _effects.emit(UiEffect.Toast(R.string.modify_failed, GlobalToasts.ToastLevel.ERROR))
+
+                    else -> Unit
                 }
             }
         }

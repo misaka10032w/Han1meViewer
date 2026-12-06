@@ -1,8 +1,10 @@
 package com.yenaly.han1meviewer.util.net
 
 import android.util.Log
-import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.util.ext.shortHash
 import okhttp3.Cookie
+
+private const val TAG = "CookieString"
 
 @JvmInline
 value class CookieString(val cookie: String)
@@ -11,15 +13,13 @@ value class CookieString(val cookie: String)
  * 主要用於 [HCookieJar][com.yenaly.han1meviewer.logic.network.HCookieJar]，最好不要用到其他地方。
  */
 fun CookieString.toLoginCookieList(domain: String): List<Cookie> {
-    val cookieList = mutableListOf<Cookie>().also {
-        it += preferencesCookieList(domain)
-    }
-    cookie.split(';').forEach { cookie ->
+    val cookieList = mutableListOf<Cookie>()
+    cookie.split(';').forEachIndexed { index, cookie ->
         if (cookie.isNotBlank()) {
             val name = cookie.substringBefore('=').trim()
             val value = cookie.substringAfter('=').trim()
-            val cleanedName = name.filter { it.code in 0x20..0x7E && it != '\n' && it != '\r' }
-            val cleanValue = value.filter { it.code in 0x20..0x7E && it != '\n' && it != '\r' }
+            val cleanedName = name.cleanCookiePart()
+            val cleanValue = value.cleanCookiePart()
             if (cleanedName.isNotEmpty()) {
                 try {
                     cookieList += Cookie.Builder()
@@ -28,31 +28,25 @@ fun CookieString.toLoginCookieList(domain: String): List<Cookie> {
                         .value(cleanValue)
                         .build()
                 } catch (e: IllegalArgumentException) {
-                    Log.w(
-                        "CookieString",
-                        "无效Cookie: $cleanedName=$cleanValue, error=${e.message}"
-                    )
+                    // 只记录键名，不输出值
+                    Log.w(TAG, "无效片段已跳过: name=$cleanedName, error=${e.message}")
                 }
             } else {
-                Log.w("CookieString", "无效键值: $cookie")
+                Log.w(TAG, "第 ${index + 1} 段键名为空，已跳过")
             }
         }
     }
-    return cookieList.also {
-        Log.d("CookieString", "toCookieList: $it")
-    }
+    return cookieList
 }
 
-/**
- * 每次退出登入後都會清除cookie，但是這樣可能會清除掉很多保存在cookie中的偏好，比如影片語言之類。
- *
- * 讓[preferencesCookieList]成爲 存在偏好設置 但不存在個人信息 的[emptyList]
- */
-private fun preferencesCookieList(domain: String): List<Cookie> {
-    val videoLanguage = Preferences.videoLanguage
-    val videoLanguageCookie = Cookie.Builder().domain(domain)
-        .name("user_lang")
-        .value(videoLanguage)
-        .build()
-    return listOf(videoLanguageCookie)
-}
+/** 日志用：`name#哈希`。 */
+fun Cookie.toLogString(): String = "${name}#${value.shortHash()}"
+
+/** 日志用：输出为 `[name#哈希, …]`；键值的清洗规则与 [toLoginCookieList] 一致，哈希可直接对比。 */
+fun CookieString.toLogString(): String = cookie.split(';').mapNotNull { fragment ->
+    val name = fragment.substringBefore('=').cleanCookiePart()
+    if (name.isEmpty()) null else "$name#${fragment.substringAfter('=').cleanCookiePart().shortHash()}"
+}.joinToString(prefix = "[", postfix = "]")
+
+/** 去掉首尾空白与不可打印字符。 */
+private fun String.cleanCookiePart(): String = trim().filter { it.code in 0x20..0x7E }

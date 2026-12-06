@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.home.viewmodel
 
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.R
@@ -12,9 +11,10 @@ import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.model.Announcement
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.logic.session.AppSession
-import com.yenaly.han1meviewer.logic.session.logout
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.home.model.HomeData
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -31,24 +32,31 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class HomePageViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
-    data class SessionExpiredMessage(
-        val message: String?,
-        @param:StringRes val fallbackResId: Int,
-    )
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
 
+    val settings: StateFlow<AppSettings> = AppDataStore.settings.state
+
+    /** 更新弹窗弹出时记下时间，配合弹窗间隔决定下次是否再弹。 */
+    fun markUpdatePopupShown() {
+        viewModelScope.launch {
+            AppDataStore.settings.update {
+                it.copy(update = it.update.copy(lastPopupTime = Clock.System.now().epochSeconds))
+            }
+        }
+    }
+
+    fun acceptUsageNotice() =
+        AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
+
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()
-
-
-    private val _sessionExpiredMessage = MutableSharedFlow<SessionExpiredMessage>()
-    val sessionExpiredMessage = _sessionExpiredMessage
 
     private var homePageJob: Job? = null
 
@@ -83,11 +91,12 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                     is PageState.Error -> {
                         announcementsDeferred.cancel()
                         if (networkState.throwable is LoginStateExpiredException) {
-                            logout()
-                            _sessionExpiredMessage.emit(
-                                SessionExpiredMessage(
-                                    message = networkState.throwable.message,
+                            appSession.onSessionExpired()
+                            _effects.tryEmit(
+                                UiEffect.Message(
+                                    text = networkState.throwable.message,
                                     fallbackResId = R.string.login_state_expired,
+                                    level = GlobalToasts.ToastLevel.WARNING,
                                 )
                             )
                         }

@@ -3,7 +3,10 @@ package com.yenaly.han1meviewer.logic.network.interceptor
 import okhttp3.Interceptor
 import okhttp3.Response
 
-class SpeedLimitInterceptor(var maxSpeed: Long) : Interceptor {
+class SpeedLimitInterceptor(
+    // 每次请求时取值，设置改动后从下一次请求起生效；在途响应仍按开始时的值限速
+    private val maxSpeed: () -> Long,
+) : Interceptor {
 
     companion object {
         const val NO_LIMIT = 0L
@@ -23,7 +26,7 @@ class SpeedLimitInterceptor(var maxSpeed: Long) : Interceptor {
         val response = chain.proceed(chain.request())
         val body = response.body
         return response.newBuilder()
-            .body(SpeedLimitResponseBody(body, maxSpeed))
+            .body(SpeedLimitResponseBody(body, maxSpeed()))
             .build()
     }
 }

@@ -17,6 +17,7 @@ import com.yenaly.han1meviewer.logic.entity.WatchHistoryEntity
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.SearchOption
+import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -293,6 +294,20 @@ object DatabaseRepo {
 
         suspend fun updateCoverUri(videoCode: String, quality: String, coverUri: String) =
             hanimeDownloadDao.updateCoverUri(videoCode, quality, coverUri)
+
+        suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long) =
+            hanimeDownloadDao.updateProgress(videoCode, quality, downloadedLength)
+
+        suspend fun updateState(videoCode: String, quality: String, state: DownloadState) =
+            hanimeDownloadDao.updateState(videoCode, quality, state)
+
+        suspend fun finishState(
+            videoCode: String,
+            quality: String,
+            state: DownloadState,
+            downloadedLength: Long,
+            expectedState: DownloadState? = null,
+        ) = hanimeDownloadDao.finishState(videoCode, quality, state, downloadedLength, expectedState)
 
         suspend fun insertDefaultGroup() =
             downloadGroupDao.insertDefaultGroup()

@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.logic.prefs.HorizontalCardCountConfig
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.logic.prefs.SearchGridColumnsConfig
 import com.yenaly.han1meviewer.base.AppFontScale
 import com.yenaly.han1meviewer.ui.component.dialog.ChoiceDialog
@@ -112,7 +113,7 @@ fun HomeSettingsScreen(
     ChoiceDialog(
         visible = activeDialog == HomeSettingsChoiceDialog.VideoQuality,
         title = stringResource(R.string.default_video_quilty),
-        options = listOf("480P" to "480P", "720P" to "720P", "1080P" to "1080P"),
+        options = HanimeResolution.QUALITY_OPTIONS.map { it to it },
         selectedValue = state.defaultVideoQuality,
         onDismiss = { activeDialog = null },
         onSelect = {

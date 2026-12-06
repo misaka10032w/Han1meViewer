@@ -15,7 +15,10 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
+import com.yenaly.han1meviewer.ui.viewmodel.collectActionResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
+import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
+import com.yenaly.han1meviewer.ui.viewmodel.observeLoginState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,9 +40,6 @@ class OnlineWatchHistoryViewModel @Inject constructor(
 
     private val _selectedSort = MutableStateFlow(OnlineWatchHistorySort.Latest)
     val selectedSort = _selectedSort.asStateFlow()
-
-    private val _deleteFlow = MutableSharedFlow<PageState<Boolean>>()
-    val deleteFlow = _deleteFlow.asSharedFlow()
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
@@ -63,6 +63,14 @@ class OnlineWatchHistoryViewModel @Inject constructor(
 
     val state: StateFlow<PageState<PagedList<MyListItems<HanimeInfo>>>> get() = loader.state
 
+    init {
+        observeLoginState(
+            // 登出后列表已清空，登录新账号时自动加载，不必重新进入页面
+            onLogin = { if (state.value.dataOrNull == null) refresh() },
+            onLogout = { loader.clear() },
+        )
+    }
+
     /** 换了排序时清空重载。 */
     fun refresh(sort: OnlineWatchHistorySort = _selectedSort.value) {
         val sortChanged = _selectedSort.value != sort
@@ -79,23 +87,18 @@ class OnlineWatchHistoryViewModel @Inject constructor(
             ?.indexOfFirst { it.videoCode == item.videoCode } ?: -1
         if (position < 0) return
         viewModelScope.launch {
-            NetworkRepo.deleteOnlineWatchHistory(
-                videoCode = item.videoCode,
-                position = position,
-                csrfToken = appSession.csrfToken.value,
-            ).collect { state ->
-                when (state) {
-                    PageState.NoMoreData, PageState.Empty -> Unit
-                    is PageState.Success -> {
-                        loader.update {
-                            it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == item.videoCode })
-                        }
-                        _deleteFlow.emit(PageState.Success(true))
-                    }
-
-                    is PageState.Error -> _deleteFlow.emit(PageState.Error(state.throwable))
-                    PageState.Loading -> _deleteFlow.emit(PageState.Loading)
+            _effects.collectActionResult(
+                NetworkRepo.deleteOnlineWatchHistory(
+                    videoCode = item.videoCode,
+                    position = position,
+                    csrfToken = appSession.csrfToken.value,
+                ),
+                failedResId = R.string.delete_failed,
+            ) {
+                loader.update {
+                    it.copy(hanimeInfo = it.hanimeInfo.filterNot { v -> v.videoCode == item.videoCode })
                 }
+                _effects.emitSuccess(R.string.delete_success)
             }
         }
     }

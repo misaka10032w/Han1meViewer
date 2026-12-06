@@ -168,11 +168,14 @@ class DownloadViewModel @Inject constructor(
         }
     }
 
-    /** 删除下载记录及其媒体目录（私有存储 / SAF 均在此处理）。 */
-    fun deleteDownload(videoCode: String, quality: String) {
+    /**
+     * 删除某视频的下载：整个目录（私有存储 / SAF 均在此处理）连同它名下所有清晰度的记录。
+     * 目录删除失败时也删记录，否则条目会一直留在列表里删不掉。
+     */
+    fun deleteDownload(videoCode: String) {
         viewModelScope.launch(Dispatchers.IO) {
             SafFileManager.deleteDownloadVideoFolder(context, videoCode)
-            DatabaseRepo.HanimeDownload.delete(videoCode, quality)
+            DatabaseRepo.HanimeDownload.delete(videoCode)
         }
     }
 

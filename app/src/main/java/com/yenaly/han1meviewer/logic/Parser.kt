@@ -571,7 +571,9 @@ object Parser {
         val videos = videoClass?.children()
         if (!videos.isNullOrEmpty()) {
             videos.forEach { source ->
-                val resolution = source.attr("size") + "P"
+                // 站点用 size 表示高度（720/1080/2160），不要再补 "P"：
+                // 2160 需要映射成 4K，其他分辨率也应由解析层统一处理。
+                val resolution = source.attr("size").ifBlank { source.attr("label") }
                 val sourceUrl = fixAvCdnHost(source.absUrl("src"))
                 val videoType = source.attr("type")
                 hanimeResolution.parseResolution(resolution, sourceUrl, videoType)

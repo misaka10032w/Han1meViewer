@@ -9,11 +9,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,29 +17,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.dialog.ImportProgressDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.navigation.settings.toDownloadCountLimitPrettyString
 import com.yenaly.han1meviewer.ui.navigation.settings.toDownloadSpeedPrettyString
 import com.yenaly.han1meviewer.ui.settings.screen.DownloadSettingsScreen
 import com.yenaly.han1meviewer.ui.settings.screen.DownloadSettingsUiState
+import com.yenaly.han1meviewer.ui.settings.viewmodel.DownloadSettingsViewModel
 import com.yenaly.han1meviewer.util.file.SafFileManager
-import com.yenaly.han1meviewer.worker.HanimeDownloadManager
 
 /** 下载设置页的对话框状态；同一时刻只会出现一个。 */
 private sealed interface DownloadDialog {
@@ -61,17 +56,18 @@ fun DownloadSettingsRouteScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
+    val viewModel: DownloadSettingsViewModel = hiltViewModel()
+    UiEffectHost(effects = viewModel.effects)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     // 本页对话框互斥，用一个 sealed 状态代替一组布尔；导入进度是独立的过程态
     var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
     var importInProgress by remember { mutableStateOf(false) }
     var importMigrated by remember { mutableIntStateOf(0) }
     var importTotal by remember { mutableIntStateOf(0) }
-    val uiState = remember(settings, context) { buildDownloadSettingsUiState(context) }
+    val uiState = remember(settings, context) { buildDownloadSettingsUiState(settings, context) }
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied_toast)
-    val defaultPathRestored = stringResource(R.string.default_path_restored)
     val noExportableFiles = stringResource(R.string.no_exportable_files)
     val permissionError = stringResource(R.string.permission_error)
 
@@ -79,9 +75,7 @@ fun DownloadSettingsRouteScreen(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            SafFileManager.persistUriPermission(context, result.data)
-            AppDataStore.settings.set { it.copy(download = it.download.copy(usePrivateStorage = false)) }
-            GlobalToasts.show(resources.getString(R.string.directory_saved, result.data.toString()), level = GlobalToasts.ToastLevel.SUCCESS)
+            viewModel.useSafDirectory(result.data)
         } else {
             GlobalToasts.show(noDirectorySelected, level = GlobalToasts.ToastLevel.INFO)
         }
@@ -119,31 +113,22 @@ fun DownloadSettingsRouteScreen(
         onOpenDownloadPath = { dialog = DownloadDialog.DownloadPath },
         onRestoreDefaultPath = { },
         onImportDownloadedFiles = {
-            if (!Preferences.isUsePrivateStorage &&
-                !Preferences.safDownloadPath.isNullOrBlank() &&
+            dialog = if (!settings.download.usePrivateStorage &&
+                !settings.download.safTreeUri.isNullOrBlank() &&
                 SafFileManager.checkSafPermissions(context)
             ) {
-                dialog = DownloadDialog.ImportConfirm
+                DownloadDialog.ImportConfirm
             } else {
-                dialog = DownloadDialog.ImportPathHint
+                DownloadDialog.ImportPathHint
             }
         },
-        onDownloadCountLimitChange = { value ->
-            AppDataStore.settings.set { it.copy(download = it.download.copy(countLimit = value)) }
-            HanimeDownloadManager.maxConcurrentDownloadCount = value
-        },
-        onDownloadSpeedLimitChange = { value ->
-            AppDataStore.settings.set { it.copy(download = it.download.copy(speedLimitIndex = value)) }
-        },
-        onDownloadAutoGroupChange = { checked ->
-            AppDataStore.settings.set { it.copy(download = it.download.copy(autoGroup = checked)) }
-        },
-        onCollapseDownloadedGroupChange = { checked ->
-            AppDataStore.settings.set { it.copy(download = it.download.copy(collapseDownloadedGroup = checked)) }
-        },
+        onDownloadCountLimitChange = viewModel::setCountLimit,
+        onDownloadSpeedLimitChange = viewModel::setSpeedLimitIndex,
+        onDownloadAutoGroupChange = viewModel::setAutoGroup,
+        onCollapseDownloadedGroupChange = viewModel::setCollapseDownloadedGroup,
     )
 
-    if (!Preferences.isUsePrivateStorage) {
+    if (!settings.download.usePrivateStorage) {
         TripleButtonDialog(
             visible = dialog == DownloadDialog.DownloadPath,
             title = stringResource(R.string.select_download_folder),
@@ -184,11 +169,8 @@ fun DownloadSettingsRouteScreen(
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            AppDataStore.settings.set {
-                it.copy(download = it.download.copy(usePrivateStorage = true, safTreeUri = null))
-            }
+            viewModel.restoreDefaultPath()
             dialog = null
-            GlobalToasts.show(defaultPathRestored, level = GlobalToasts.ToastLevel.SUCCESS)
         },
         onDismiss = { dialog = null },
     )
@@ -263,65 +245,34 @@ fun DownloadSettingsRouteScreen(
     }
 
     if (importInProgress) {
-        // 不可交互的进度弹窗（无按钮、不可取消），对话框原语均带确认按钮，故直接使用 AlertDialog
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.import_progress)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.importing))
-                    LinearProgressIndicator(
-                        progress = {
-                            if (importTotal > 0) importMigrated.toFloat() / importTotal else 0f
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val percent = if (importTotal > 0) importMigrated * 100 / importTotal else 0
-                    Text(
-                        stringResource(R.string.import_progress_format)
-                            .format(importMigrated, importTotal, percent)
-                    )
-                }
-            },
-            confirmButton = {},
+        ImportProgressDialog(
+            visible = true,
+            title = stringResource(R.string.import_progress),
+            statusText = stringResource(R.string.importing),
+            imported = importMigrated,
+            total = importTotal,
         )
     }
 }
 
-private fun buildDownloadSettingsUiState(context: Context): DownloadSettingsUiState {
-    val uri = SafFileManager.getSavedUri()
-    val pathSummary = if (Preferences.isUsePrivateStorage) {
-        context.getExternalFilesDir(null)?.absolutePath.orEmpty()
-    } else {
-        DocumentFile.fromTreeUri(
-            context,
-            uri ?: return DownloadSettingsUiState(
-                downloadPathSummary = context.getString(R.string.unknown_error),
-                downloadCountLimit = Preferences.downloadCountLimit,
-                downloadCountLimitSummary = toDownloadCountLimitPrettyString(
-                    context,
-                    Preferences.downloadCountLimit
-                ),
-                downloadSpeedLimitIndex = Preferences.downloadSpeedLimitIndex,
-                downloadSpeedLimitSummary = SpeedLimitInterceptor.SPEED_BYTES[Preferences.downloadSpeedLimitIndex]
-                    .toDownloadSpeedPrettyString(context),
-                downloadAutoGroup = Preferences.downloadAutoGroup,
-                collapseDownloadedGroup = Preferences.collapseDownloadedGroup,
-            )
-        )?.name ?: uri.toString()
+private fun buildDownloadSettingsUiState(settings: AppSettings, context: Context): DownloadSettingsUiState {
+    val download = settings.download
+    val speedIndex = download.speedLimitIndex
+    // 路径摘要：私有存储显示应用的外部私有目录，公共存储显示用户选定目录的名称
+    val uri = download.safTreeUri
+    val pathSummary = when {
+        download.usePrivateStorage -> context.getExternalFilesDir(null)?.absolutePath.orEmpty()
+        uri == null -> context.getString(R.string.unknown_error)
+        else -> DocumentFile.fromTreeUri(context, uri.toUri())?.name ?: uri
     }
-    val speedIndex = Preferences.downloadSpeedLimitIndex
     return DownloadSettingsUiState(
         downloadPathSummary = pathSummary,
-        downloadCountLimit = Preferences.downloadCountLimit,
-        downloadCountLimitSummary = toDownloadCountLimitPrettyString(
-            context,
-            Preferences.downloadCountLimit
-        ),
+        downloadCountLimit = download.countLimit,
+        downloadCountLimitSummary = toDownloadCountLimitPrettyString(context, download.countLimit),
         downloadSpeedLimitIndex = speedIndex,
         downloadSpeedLimitSummary = SpeedLimitInterceptor.SPEED_BYTES[speedIndex]
             .toDownloadSpeedPrettyString(context),
-        downloadAutoGroup = Preferences.downloadAutoGroup,
-        collapseDownloadedGroup = Preferences.collapseDownloadedGroup,
+        downloadAutoGroup = download.autoGroup,
+        collapseDownloadedGroup = download.collapseDownloadedGroup,
     )
 }

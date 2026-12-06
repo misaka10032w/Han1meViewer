@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
+import com.yenaly.han1meviewer.logic.entity.HKeyframeJson
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
@@ -37,7 +38,6 @@ import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
-import kotlinx.serialization.json.Json
 
 private enum class HKeyframeDialog {
     EditEntity,
@@ -350,7 +350,7 @@ private fun ShareEntityDialog(
     onCopy: (String) -> Unit,
 ) {
     val content = remember(entity) {
-        val toJson = Json.encodeToString(entity)
+        val toJson = HKeyframeJson.encodeToString(entity)
         val toBase64 = toJson.encodeToByteArray().let {
             Base64.encodeToString(it, Base64.NO_WRAP)
         }

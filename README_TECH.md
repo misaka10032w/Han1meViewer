@@ -468,7 +468,7 @@ exitFullscreen  → movable Surface 移回头部小窗 → 恢复系统栏/亮�
 
 ### 8.8 约定与常见坑
 
-- 画质信息由 `HanimeResolution` 解析后交给 `controller.setMedia`；播放器 UI 状态不写入网络模型，统一经 `HanimePlayerController` 状态流。
+- 画质信息由 `HanimeResolution` 按视频高度解析（站点 `<source size="2160">` → `4K`），输出始终按高度从高到低排序，新增分辨率无需改解析逻辑；解析结果交给 `controller.setMedia`，播放器 UI 状态不写入网络模型，统一经 `HanimePlayerController` 状态流。
 - 页面级状态（Tab 选中、PiP、播放器高度）归 `VideoViewModel.VideoHostUiState`；播放器内部状态由 `HanimePlayerController.uiState` 驱动。
 - MPV 相关设置归 `MpvPlayerSettingsRouteScreen` 和偏好设置管理。
 - **勿在组合期间读取折叠比例**（新增折叠相关 UI 时走 layout/draw 阶段），否则列表闪烁回归。

@@ -4,6 +4,8 @@ import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -12,7 +14,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,14 +26,13 @@ import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(
     isRefreshing: Boolean,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowLoginDialog: () -> Unit,
-    onOpenQrScanner: () -> Unit,
+    onOpenManualCookieInput: () -> Unit,
     webViewFactory: () -> WebView,
 ) {
     val refreshingState = rememberPullToRefreshState()
@@ -41,15 +41,15 @@ fun LoginScreen(
         onBack = onBack,
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                text = { Text(stringResource(R.string.scan_for_cookies)) },
+                text = { Text(stringResource(R.string.manual_input_cookies)) },
                 icon = {
                     Icon(
-                        painter = painterResource(R.drawable.ic_baseline_scan_24),
+                        imageVector = Icons.Outlined.ContentPaste,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                     )
                 },
-                onClick = onOpenQrScanner,
+                onClick = onOpenManualCookieInput,
             )
         },
     ) { paddingValues ->
@@ -107,7 +107,7 @@ fun LoginScreenPreview() {
             onBack = {},
             onRefresh = {},
             onShowLoginDialog = {},
-            onOpenQrScanner = {},
+            onOpenManualCookieInput = {},
             webViewFactory = {
                 WebView(context).apply {
                 }

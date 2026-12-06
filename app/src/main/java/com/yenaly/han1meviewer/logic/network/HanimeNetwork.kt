@@ -53,6 +53,7 @@ object HanimeNetwork {
         getchuService = _getchuService
         commentService = _commentService
         myListService = _myListService
+        subscriptionService = _subscriptionService
         // 网络设置变化后同步 Crashlytics 上下文键
         HAnalytics.updateNetworkContextKeys()
     }

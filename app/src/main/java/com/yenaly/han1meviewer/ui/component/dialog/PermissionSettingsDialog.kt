@@ -1,6 +1,5 @@
 package com.yenaly.han1meviewer.ui.component.dialog
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,11 +19,11 @@ fun PermissionSettingsDialog(
     title: String = stringResource(R.string.permission_permanently_denied_title),
     message: String = stringResource(R.string.storage_permission_settings_message),
 ) {
-    if (!visible) return
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = { Text(text = message) },
+    HanimeDialog(
+        visible = visible,
+        title = title,
+        onDismiss = onDismiss,
+        message = message,
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(text = stringResource(R.string.go_to_settings))

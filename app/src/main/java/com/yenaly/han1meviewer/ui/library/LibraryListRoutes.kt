@@ -21,7 +21,6 @@ fun FavVideoRouteScreen(
 
     VideoGridScreen(
         state = state,
-        deleteStateFlow = fav.deleteMyFavVideoFlow,
         titleRes = R.string.fav_video,
         helpMessageRes = R.string.long_press_to_cancel_fav,
         deleteTitleRes = R.string.delete_fav,
@@ -45,7 +44,6 @@ fun WatchLaterRouteScreen(
 
     VideoGridScreen(
         state = state,
-        deleteStateFlow = wl.deleteMyWatchLaterFlow,
         titleRes = R.string.watch_later,
         helpMessageRes = R.string.long_press_to_cancel_watch_later,
         deleteTitleRes = R.string.delete_watch_later,

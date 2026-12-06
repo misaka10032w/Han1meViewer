@@ -21,7 +21,7 @@ fun logout() {
 
 /** 同 [logout]，但等登录态落盘后再返回；用于写完立刻重启进程的路径。 */
 suspend fun logoutAndPersist() {
-    AppDataStore.session.update { it.copy(isLoggedIn = false, loginCookie = "") }
+    AppDataStore.session.logoutAndPersist()
     clearWebCookies()
 }
 

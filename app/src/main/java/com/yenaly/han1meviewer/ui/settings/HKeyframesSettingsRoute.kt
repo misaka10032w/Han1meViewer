@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.settings
 
 import android.content.Context
 import android.util.Base64
+import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FilledIconButton
@@ -17,10 +18,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.HKeyframeEntity
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.entity.HKeyframeJson
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
@@ -29,9 +30,8 @@ import com.yenaly.han1meviewer.ui.settings.screen.HKeyframeSettingsScreen
 import com.yenaly.han1meviewer.ui.settings.screen.HKeyframeSettingsUiState
 import com.yenaly.han1meviewer.ui.settings.screen.HKeyframesScreen
 import com.yenaly.han1meviewer.ui.settings.screen.SharedHKeyframesScreen
-import com.yenaly.han1meviewer.ui.settings.viewmodel.SettingsViewModel
+import com.yenaly.han1meviewer.ui.settings.viewmodel.HKeyframeSettingsViewModel
 import com.yenaly.han1meviewer.util.clip.copyToClipboard
-import kotlinx.serialization.json.Json
 
 @Composable
 fun HKeyframesTopBarActions(onImportClick: () -> Unit) {
@@ -49,25 +49,31 @@ fun HKeyframesRouteScreen(
     importDialogVisible: Boolean,
     onImportDialogDismiss: () -> Unit,
 ) {
-    val viewModel: SettingsViewModel = hiltViewModel()
+    val viewModel: HKeyframeSettingsViewModel = hiltViewModel()
     UiEffectHost(effects = viewModel.effects)
     val items by viewModel.loadAllHKeyframes()
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var sharedHKeyframeEntity by remember { mutableStateOf<HKeyframeEntity?>(null) }
 
     val notDetected = stringResource(R.string.h_keyframes_shared_by_other_not_detected)
+    val parseFailed = stringResource(R.string.import_fail_reason_exception)
     val copied = stringResource(R.string.copy_to_clipboard)
 
     if (importDialogVisible) {
         ImportSharedHKeyframeDialog(
             onDismiss = onImportDialogDismiss,
             onConfirm = { content ->
-                val entity = parseSharedHKeyframe(content)
-                if (entity != null) {
-                    sharedHKeyframeEntity = entity
-                    onImportDialogDismiss()
-                } else {
-                    GlobalToasts.show(notDetected, level = GlobalToasts.ToastLevel.WARNING)
+                when (val result = parseSharedHKeyframe(content)) {
+                    is SharedHKeyframeParseResult.Success -> {
+                        sharedHKeyframeEntity = result.entity
+                        onImportDialogDismiss()
+                    }
+
+                    SharedHKeyframeParseResult.NotDetected ->
+                        GlobalToasts.show(notDetected, level = GlobalToasts.ToastLevel.WARNING)
+
+                    SharedHKeyframeParseResult.Failed ->
+                        GlobalToasts.show(parseFailed, level = GlobalToasts.ToastLevel.ERROR)
                 }
             },
         )
@@ -117,13 +123,26 @@ fun HKeyframesRouteScreen(
 
 private val shareRegex = Regex(">>>(.+)<<<")
 
-private fun parseSharedHKeyframe(content: String): HKeyframeEntity? {
+/** 解析他人分享的关键 H 帧：成功、没有分享串、有串但解析不了。 */
+private sealed interface SharedHKeyframeParseResult {
+    data class Success(val entity: HKeyframeEntity) : SharedHKeyframeParseResult
+    data object NotDetected : SharedHKeyframeParseResult
+    data object Failed : SharedHKeyframeParseResult
+}
+
+private fun parseSharedHKeyframe(content: String): SharedHKeyframeParseResult {
+    val toBase64 = shareRegex.find(content)?.groupValues?.get(1)
+        ?: return SharedHKeyframeParseResult.NotDetected
     return runCatching {
-        val matchResult = shareRegex.find(content) ?: return@runCatching null
-        val (toBase64) = matchResult.destructured
         val toJson = String(Base64.decode(toBase64.toByteArray(), Base64.DEFAULT))
-        Json.decodeFromString<HKeyframeEntity>(toJson)
-    }.getOrNull()
+        HKeyframeJson.decodeFromString<HKeyframeEntity>(toJson)
+    }.fold(
+        onSuccess = { SharedHKeyframeParseResult.Success(it) },
+        onFailure = {
+            Log.w("HKeyframes", "导入分享的关键 H 帧失败", it)
+            SharedHKeyframeParseResult.Failed
+        },
+    )
 }
 
 @Composable
@@ -155,7 +174,7 @@ private fun ImportSharedHKeyframeDialog(
 fun SharedHKeyframesRouteScreen(
     onOpenVideo: (String) -> Unit,
 ) {
-    val viewModel: SettingsViewModel = hiltViewModel()
+    val viewModel: HKeyframeSettingsViewModel = hiltViewModel()
     val items by viewModel.loadAllSharedHKeyframes()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -171,46 +190,37 @@ fun HKeyframeSettingsRouteScreen(
     onNavigateToSharedHKeyframes: () -> Unit,
 ) {
     val context = LocalContext.current
-    val settings by AppDataStore.settings.state.collectAsStateWithLifecycle()
-    val uiState = remember(settings, context) { buildHKeyframeSettingsUiState(context) }
+    val viewModel: HKeyframeSettingsViewModel = hiltViewModel()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val uiState = remember(settings, context) { buildHKeyframeSettingsUiState(settings, context) }
 
     HKeyframeSettingsScreen(
         state = uiState,
-        onHKeyframesEnableChange = { enabled ->
-            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(enabled = enabled)) }
-        },
+        onHKeyframesEnableChange = viewModel::setHKeyframesEnabled,
         onOpenHKeyframeManage = onNavigateToHKeyframes,
-        onSharedHKeyframesEnableChange = { enabled ->
-            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(sharedEnabled = enabled)) }
-        },
-        onSharedHKeyframesUseFirstChange = { useFirst ->
-            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(sharedUseFirst = useFirst)) }
-        },
+        onSharedHKeyframesEnableChange = viewModel::setSharedHKeyframesEnabled,
+        onSharedHKeyframesUseFirstChange = viewModel::setSharedHKeyframesUseFirst,
         onOpenSharedHKeyframeManage = onNavigateToSharedHKeyframes,
-        onShowCommentWhenCountdownChange = { enabled ->
-            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(showCommentWhenCountdown = enabled)) }
-        },
-        onWhenCountdownRemindChange = { seconds ->
-            AppDataStore.settings.set { it.copy(hKeyframe = it.hKeyframe.copy(countdownRemindSec = seconds)) }
-        },
+        onShowCommentWhenCountdownChange = viewModel::setShowCommentWhenCountdown,
+        onWhenCountdownRemindChange = viewModel::setCountdownRemindSec,
     )
 }
 
-private fun buildHKeyframeSettingsUiState(context: Context): HKeyframeSettingsUiState {
+private fun buildHKeyframeSettingsUiState(settings: AppSettings, context: Context): HKeyframeSettingsUiState {
+    val hKeyframe = settings.hKeyframe
+    // 提醒时间在存储里就是秒，直接使用
+    val remindSec = hKeyframe.countdownRemindSec
     return HKeyframeSettingsUiState(
-        hKeyframesEnable = Preferences.hKeyframesEnable,
-        hKeyframesSummary = if (Preferences.hKeyframesEnable) {
+        hKeyframesEnable = hKeyframe.enabled,
+        hKeyframesSummary = if (hKeyframe.enabled) {
             context.getString(R.string.h_keyframes_enable_tip)
         } else {
             context.getString(R.string.h_keyframes_disable_tip)
         },
-        sharedHKeyframesEnable = Preferences.sharedHKeyframesEnable,
-        sharedHKeyframesUseFirst = Preferences.sharedHKeyframesUseFirst,
-        showCommentWhenCountdown = Preferences.showCommentWhenCountdown,
-        whenCountdownRemind = Preferences.whenCountdownRemind / 1000,
-        whenCountdownRemindSummary = toPrettyCountdownRemindString(
-            context,
-            Preferences.whenCountdownRemind / 1000
-        ),
+        sharedHKeyframesEnable = hKeyframe.sharedEnabled,
+        sharedHKeyframesUseFirst = hKeyframe.sharedUseFirst,
+        showCommentWhenCountdown = hKeyframe.showCommentWhenCountdown,
+        whenCountdownRemind = remindSec,
+        whenCountdownRemindSummary = toPrettyCountdownRemindString(context, remindSec),
     )
 }
