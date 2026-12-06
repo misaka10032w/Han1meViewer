@@ -1,7 +1,5 @@
 package com.yenaly.han1meviewer.logic.model
 
-import com.yenaly.han1meviewer.logic.state.PageState
-
 data class UserAccount(
     val csrfToken: String?,
     val avatarUrl: String,
@@ -15,20 +13,9 @@ data class UserAccount(
     val emailEditable: Boolean = true,
 )
 
-enum class UserAccountAction {
-    ProfileUpdated,
-    PasswordUpdated,
-    AvatarUpdated,
-}
-
 enum class UserAccountSubmittingState {
     Idle,
     UpdatingProfile,
     UpdatingPassword,
     UpdatingAvatar,
 }
-
-data class UserAccountActionEvent(
-    val action: UserAccountAction,
-    val state: PageState<Unit>,
-)

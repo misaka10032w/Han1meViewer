@@ -1,7 +1,6 @@
 package com.yenaly.han1meviewer.ui.home.viewmodel
 
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.R
@@ -15,6 +14,7 @@ import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.session.logout
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.home.model.HomeData
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
@@ -35,20 +35,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class HomePageViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
-    data class SessionExpiredMessage(
-        val message: String?,
-        @param:StringRes val fallbackResId: Int,
-    )
 
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
 
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()
-
-
-    private val _sessionExpiredMessage = MutableSharedFlow<SessionExpiredMessage>()
-    val sessionExpiredMessage = _sessionExpiredMessage
 
     private var homePageJob: Job? = null
 
@@ -84,10 +76,11 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
                         announcementsDeferred.cancel()
                         if (networkState.throwable is LoginStateExpiredException) {
                             logout()
-                            _sessionExpiredMessage.emit(
-                                SessionExpiredMessage(
-                                    message = networkState.throwable.message,
+                            _effects.tryEmit(
+                                UiEffect.Message(
+                                    text = networkState.throwable.message,
                                     fallbackResId = R.string.login_state_expired,
+                                    level = GlobalToasts.ToastLevel.WARNING,
                                 )
                             )
                         }

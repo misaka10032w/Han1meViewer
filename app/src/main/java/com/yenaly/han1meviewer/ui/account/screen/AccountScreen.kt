@@ -66,22 +66,22 @@ import coil3.compose.AsyncImage
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.HANIME_BASE_URL
 import com.yenaly.han1meviewer.logic.model.UserAccount
-import com.yenaly.han1meviewer.logic.model.UserAccountAction
 import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
 import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.account.viewmodel.ProfileChanged
 import com.yenaly.han1meviewer.ui.account.viewmodel.UserAccountViewModel
 import com.yenaly.han1meviewer.util.ext.browse
 import com.yenaly.han1meviewer.util.net.pickVisualMedia
 import kotlinx.coroutines.launch
 import java.io.File
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountScreen(
     viewModel: UserAccountViewModel,
@@ -95,8 +95,10 @@ fun AccountScreen(
     val context = LocalContext.current
     val state by viewModel.accountState.collectAsStateWithLifecycle()
     val submittingState by viewModel.submittingState.collectAsStateWithLifecycle()
-    val modifyFailed = stringResource(R.string.modify_failed)
-    val modifySuccess = stringResource(R.string.modify_success)
+    // 提示由宿主直接展示；资料变更后由页面触发首页刷新
+    UiEffectHost(effects = viewModel.effects) { effect ->
+        if (effect is ProfileChanged) onRefreshHome()
+    }
     LaunchedEffect(Unit) {
         viewModel.loadAccount()
     }
@@ -105,34 +107,6 @@ fun AccountScreen(
         val filePath = pendingAvatarCropResult ?: return@LaunchedEffect
         viewModel.updateAvatar(File(filePath))
         onAvatarCropResultConsumed()
-    }
-
-    LaunchedEffect(viewModel) {
-
-        viewModel.actionFlow.collect { event ->
-            when (event.state) {
-                PageState.NoMoreData, PageState.Empty -> Unit
-                is PageState.Error -> {
-                    GlobalToasts.show(event.state.throwable.message ?: modifyFailed, level = GlobalToasts.ToastLevel.ERROR)
-                }
-
-                is PageState.Success -> {
-                    when (event.action) {
-                        UserAccountAction.ProfileUpdated,
-                        UserAccountAction.AvatarUpdated -> onRefreshHome()
-                        UserAccountAction.PasswordUpdated -> Unit
-                    }
-                    val message = when (event.action) {
-                        UserAccountAction.ProfileUpdated -> modifySuccess
-                        UserAccountAction.PasswordUpdated -> modifySuccess
-                        UserAccountAction.AvatarUpdated -> modifySuccess
-                    }
-                    GlobalToasts.show(message, level = GlobalToasts.ToastLevel.SUCCESS)
-                }
-
-                PageState.Loading -> Unit
-            }
-        }
     }
 
     HanimeScaffold(

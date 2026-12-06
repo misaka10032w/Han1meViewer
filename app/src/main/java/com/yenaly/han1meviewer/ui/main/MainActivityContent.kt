@@ -33,6 +33,7 @@ import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogHost
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToastHost
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.component.dialog.UpdateDialog
 import com.yenaly.han1meviewer.ui.component.dialog.UsageNoticeDialog
 import com.yenaly.han1meviewer.ui.navigation.Navigator
@@ -58,7 +59,6 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-@OptIn(ExperimentalTime::class)
 @Composable
 fun MainActivityContent(
     activity: MainActivity,
@@ -120,15 +120,9 @@ fun MainActivityContent(
                 pendingUpdate = latest
             }
         }
-        LaunchedEffect(viewModel) {
-            viewModel.sessionExpiredMessage.collect { event ->
-                if (event.message != null) {
-                    GlobalToasts.show(event.message, level = GlobalToasts.ToastLevel.WARNING)
-                } else {
-                    GlobalToasts.show(activity.getString(event.fallbackResId), level = GlobalToasts.ToastLevel.WARNING)
-                }
-            }
-        }
+        // 首页 ViewModel 是 Activity 级的：它的效果（刷新反馈、登录态过期提示）在这里统一展示，
+        // "修改资料后刷新首页"是从账号页触发的，那时首页页面不在界面上
+        UiEffectHost(effects = viewModel.effects)
         LaunchedEffect(homeState) {
             if (homeState is PageState.Error) {
                 val throwable = (homeState as PageState.Error).throwable
