@@ -190,6 +190,10 @@ class MyPlayListViewModel @Inject constructor(private val appSession: AppSession
                     _effects.emitSuccess(R.string.delete_success)
                     _effects.emit(PlaylistDeleted)
                 } else {
+                    // 弹层标题取自点击清单时记下的 currentListInfo，改完要同步，否则要重新打开弹层才会更新
+                    if (_currentListInfo.value?.first == listCode) {
+                        setListInfo(listCode, title)
+                    }
                     _effects.emitSuccess(R.string.modify_success)
                     refreshPlaylistItems(listCode)
                 }
