@@ -1147,7 +1147,7 @@ fun VideoRouteHostScreen(
     }
 }
 
-/** 单栏详情页：竖屏视频随内容滚动，在普通视频的 16:9 窗口高度停住。 */
+/** 单栏竖屏视频随内容滚动，播放时保留 16:9 小窗，暂停后可继续收起。 */
 @Composable
 private fun WindowedVideoHeader(
     videoRatio: Float,
@@ -1184,6 +1184,7 @@ private fun WindowedVideoHeader(
         VideoCollapsingHeader(
             headerHeightPx = expandedPx,
             collapsedHeightPx = collapsedPx,
+            allowHideCompactHeader = pinPortraitVideo && !playbackLocksHeader,
             scrollEnabled = pinPortraitVideo || !playbackLocksHeader,
             initialCollapsed = initialCollapsed,
             onCollapseRatioChange = onCollapseRatioChange,

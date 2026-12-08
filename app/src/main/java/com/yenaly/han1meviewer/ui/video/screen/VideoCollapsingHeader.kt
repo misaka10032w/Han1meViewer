@@ -41,8 +41,8 @@ internal val LocalVideoHeaderScrollConnection = staticCompositionLocalOf<NestedS
 /**
  * 收起时头部实际变小，内容区紧贴播放器。折叠比例只在测量及滚动回调中读取。
  *
- * [collapsedHeightPx] 为零时沿用可完全隐藏的头部，下拉优先展开。
- * 保留紧凑窗口时，下拉先让内容回到顶部，再用剩余位移展开播放器。
+ * 竖屏视频先收至 [collapsedHeightPx]，暂停后还可继续收起紧凑窗口。
+ * 下拉时先让内容回到顶部，再用剩余位移展开竖屏播放器。
  */
 @Composable
 fun VideoCollapsingHeader(
@@ -52,41 +52,61 @@ fun VideoCollapsingHeader(
     onCollapseRatioChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     collapsedHeightPx: Int = 0,
+    allowHideCompactHeader: Boolean = false,
     headerContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    var collapsedRatio by remember { mutableFloatStateOf(if (initialCollapsed) 1f else 0f) }
+    // 0..1 从展开收到小窗，1..2 从小窗收到隐藏。暂停只解锁后一段，画面留在原处。
+    var foldProgress by remember { mutableFloatStateOf(if (initialCollapsed) 1f else 0f) }
     var collapseRangePx by remember { mutableIntStateOf(0) }
+    var compactPx by remember { mutableIntStateOf(0) }
     val currentScrollEnabled by rememberUpdatedState(scrollEnabled)
+    val canHideCompact by rememberUpdatedState(allowHideCompactHeader)
     val pinned by rememberUpdatedState(collapsedHeightPx > 0)
     val currentOnCollapseRatioChange by rememberUpdatedState(onCollapseRatioChange)
 
-    LaunchedEffect(scrollEnabled) {
-        if (!scrollEnabled && collapsedRatio > 0f) {
-            animate(collapsedRatio, 0f, animationSpec = tween(durationMillis = 220)) { value, _ ->
-                collapsedRatio = value
+    LaunchedEffect(scrollEnabled, allowHideCompactHeader) {
+        val limit = when {
+            !scrollEnabled -> 0f
+            allowHideCompactHeader -> 2f
+            else -> 1f
+        }
+        if (foldProgress > limit) {
+            animate(foldProgress, limit, animationSpec = tween(durationMillis = 220)) { value, _ ->
+                foldProgress = minOf(foldProgress, value)
             }
         }
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { collapsedRatio }.collect { currentOnCollapseRatioChange(it) }
+        snapshotFlow { foldProgress.coerceAtMost(1f) }.collect { currentOnCollapseRatioChange(it) }
     }
 
+    fun foldedPx(): Float = collapseRangePx * foldProgress.coerceAtMost(1f) +
+            compactPx * (foldProgress - 1f).coerceAtLeast(0f)
+
+    fun maxFoldPx() = collapseRangePx + if (canHideCompact) compactPx else 0
+
     fun consumeFold(delta: Float): Float {
-        val range = collapseRangePx
-        if (!currentScrollEnabled || range <= 0 || delta == 0f) return 0f
-        val previous = collapsedRatio
-        val next = (previous - delta / range).coerceIn(0f, 1f)
-        collapsedRatio = next
-        return (previous - next) * range
+        if (!currentScrollEnabled || delta == 0f) return 0f
+        val previous = foldedPx()
+        val next = (previous - delta).coerceIn(0f, maxOf(previous, maxFoldPx().toFloat()))
+        if (previous == next) return 0f
+        foldProgress = if (next > collapseRangePx) {
+            1f + (next - collapseRangePx) / compactPx
+        } else if (collapseRangePx > 0) {
+            next / collapseRangePx
+        } else {
+            0f
+        }
+        return previous - next
     }
 
     val minFlingVelocityPx = with(LocalDensity.current) { 50.dp.toPx() }
 
     /** 指数衰减下，走过距离 d 后速度减少 k*d；在端点按实际行程返还余速。 */
     suspend fun consumeFling(velocityY: Float): Velocity {
-        fun canFold() = currentScrollEnabled && collapseRangePx > 0 &&
-                (if (velocityY < 0f) collapsedRatio < 1f else collapsedRatio > 0f)
+        fun canFold() = currentScrollEnabled &&
+                (if (velocityY < 0f) foldedPx() < maxFoldPx() else foldedPx() > 0f)
 
         if (abs(velocityY) < minFlingVelocityPx || !canFold()) return Velocity.Zero
         var velocity = velocityY
@@ -132,9 +152,9 @@ fun VideoCollapsingHeader(
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
                     val expanded = constraints.constrainHeight(headerHeightPx)
-                    val compact = constraints.constrainHeight(collapsedHeightPx).coerceAtMost(expanded)
-                    collapseRangePx = expanded - compact
-                    val height = expanded - (collapseRangePx * collapsedRatio).roundToInt()
+                    compactPx = constraints.constrainHeight(collapsedHeightPx).coerceAtMost(expanded)
+                    collapseRangePx = expanded - compactPx
+                    val height = expanded - foldedPx().roundToInt()
                     val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                     layout(placeable.width, height) { placeable.place(0, 0) }
                 }
