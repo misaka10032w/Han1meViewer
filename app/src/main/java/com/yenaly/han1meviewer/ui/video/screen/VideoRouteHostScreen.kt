@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -1164,6 +1165,7 @@ private fun WindowedVideoHeader(
             .navigationBarsPadding(),
     ) {
         val density = LocalDensity.current
+        val windowSize = LocalWindowInfo.current.containerSize
         val compactHeight = maxWidth * (9f / 16f)
         val expandedHeight = minOf(
             if (videoRatio > 0f) maxWidth / videoRatio else maxOf(250.dp, compactHeight),
@@ -1189,7 +1191,8 @@ private fun WindowedVideoHeader(
             initialCollapsed = initialCollapsed,
             onCollapseRatioChange = onCollapseRatioChange,
             headerContent = {
-                headerContent(IntSize(constraints.maxWidth, with(density) { expandedHeight.roundToPx() }))
+                // 系统栏切换只影响可见区域，暂停首帧仍使用同一块原生画布。
+                headerContent(IntSize(windowSize.width, (windowSize.height * 0.6f).roundToInt()))
             },
             content = content,
         )

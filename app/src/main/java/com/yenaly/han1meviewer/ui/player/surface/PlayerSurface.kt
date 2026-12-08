@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -95,7 +96,7 @@ fun rememberMovablePlayerSurface(
     }
 }
 
-/** 拖动时只缩放已经渲染好的纹理；mpv 的输出分辨率随片源和窗口变化。 */
+/** mpv 从预加载起使用固定画布，Compose 只缩放、裁剪画布内居中的视频。 */
 @Composable
 private fun Modifier.mpvRenderTarget(
     controller: HanimePlayerController,
@@ -104,24 +105,20 @@ private fun Modifier.mpvRenderTarget(
     if (controller.kernelType != KernelType.MpvPlayer) return this
     val video by controller.uiState.collectAsStateWithLifecycle()
     val bounds = maxRenderSize ?: LocalWindowInfo.current.containerSize
-    if (video.videoWidth <= 0 || video.videoHeight <= 0 || bounds.width <= 0 || bounds.height <= 0) {
-        return this
-    }
-    // 单栏使用头部展开时的最大画面，全屏与 PiP 则按各自窗口输出。
-    val targetScale = minOf(
-        bounds.width.toFloat() / video.videoWidth,
-        bounds.height.toFloat() / video.videoHeight,
-    )
-    val renderWidth = (video.videoWidth * targetScale).roundToInt().coerceAtLeast(1)
-    val renderHeight = (video.videoHeight * targetScale).roundToInt().coerceAtLeast(1)
-    return layout { measurable, constraints ->
-        val viewportWidth = constraints.constrainWidth(renderWidth)
-        val viewportHeight = constraints.constrainHeight(renderHeight)
-        val texture = measurable.measure(Constraints.fixed(renderWidth, renderHeight))
-        val scale = minOf(viewportWidth.toFloat() / renderWidth, viewportHeight.toFloat() / renderHeight)
+    if (bounds.width <= 0 || bounds.height <= 0) return this
+    val hasVideoSize = video.videoWidth > 0 && video.videoHeight > 0
+    val videoWidth = if (hasVideoSize) video.videoWidth else bounds.width
+    val videoHeight = if (hasVideoSize) video.videoHeight else bounds.height
+    val renderScale = minOf(bounds.width.toFloat() / videoWidth, bounds.height.toFloat() / videoHeight)
+    return clipToBounds().layout { measurable, constraints ->
+        val viewportWidth = constraints.constrainWidth(bounds.width)
+        val viewportHeight = constraints.constrainHeight(bounds.height)
+        val texture = measurable.measure(Constraints.fixed(bounds.width, bounds.height))
+        val displayScale = minOf(viewportWidth.toFloat() / videoWidth, viewportHeight.toFloat() / videoHeight)
+        val scale = displayScale / renderScale
         layout(viewportWidth, viewportHeight) {
-            val x = ((viewportWidth - renderWidth * scale) / 2).roundToInt()
-            val y = ((viewportHeight - renderHeight * scale) / 2).roundToInt()
+            val x = ((viewportWidth - bounds.width * scale) / 2).roundToInt()
+            val y = ((viewportHeight - bounds.height * scale) / 2).roundToInt()
             texture.placeWithLayer(x, y) {
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = scale
