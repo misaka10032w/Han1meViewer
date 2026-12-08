@@ -546,7 +546,11 @@ fun VideoRouteHostScreen(
                                 )
                             )
                         }
-                        if (route.autoPlay) {
+                        // 自动播放：播放列表「下一集」必播；普通进入详情页由设置决定。
+                        // 被覆盖的页面不自动播放（与预加载同理，避免其内核抢占全局 mpv）。
+                        val autoPlay = route.autoPlay ||
+                                (Preferences.autoPlayOnEnter && currentIsBackStackTop)
+                        if (autoPlay) {
                             controller.startVideo()
                         } else if (currentIsBackStackTop) {
                             // URL 就绪即预加载：预缓冲 + 回填时长，点播放秒开
