@@ -110,6 +110,9 @@ class HomeSettingsViewModel @Inject constructor(
     fun setAllowResumePlayback(enabled: Boolean) =
         updateSettings { it.copy(player = it.player.copy(allowResumePlayback = enabled)) }
 
+    fun setAutoPlayOnEnter(enabled: Boolean) =
+        updateSettings { it.copy(player = it.player.copy(autoPlayOnEnter = enabled)) }
+
     fun setShowPlayedIndicator(enabled: Boolean) =
         updateSettings { it.copy(player = it.player.copy(showPlayedIndicator = enabled)) }
 

@@ -702,6 +702,8 @@
     <string name="permission_error">权限错误，请尝试重新指定文件夹！</string>
     <string name="resume_playback_title">续播功能</string>
     <string name="resume_playback_summary">如有播放记录，将自动跳转到上次退出时的位置</string>
+    <string name="auto_play_on_enter_title">进入视频自动播放</string>
+    <string name="auto_play_on_enter_summary">进入视频详情页后自动开始播放，无需手动点击播放按钮</string>
     <string name="saved">已保存</string>
     <string name="i_understand">我明白了</string>
     <string name="close">关闭</string>

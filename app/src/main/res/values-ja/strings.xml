@@ -701,6 +701,8 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="permission_error">権限エラー、フォルダ再指定を試みて！</string>
     <string name="resume_playback_title">再生再開機能</string>
     <string name="resume_playback_summary">再生記録がある場合、前回終了時の位置から自動再生</string>
+    <string name="auto_play_on_enter_title">開いたら自動再生</string>
+    <string name="auto_play_on_enter_summary">動画を開いたら再生ボタンを押さずに自動的に再生を開始します</string>
     <string name="saved">保存済み</string>
     <string name="i_understand">了解</string>
     <string name="close">閉じる</string>

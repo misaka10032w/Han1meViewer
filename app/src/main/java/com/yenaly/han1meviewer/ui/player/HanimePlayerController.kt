@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import android.view.Surface
 import com.yenaly.han1meviewer.constant.FirebaseConstants
+import com.yenaly.han1meviewer.constant.HANIME_MEDIA_HEADERS
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.model.ResolutionLinkMap
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController.Companion.RESUME_THRESHOLD_MS
@@ -399,6 +400,8 @@ class HanimePlayerController(
             MediaRequest(
                 url = quality.second,
                 title = state.title,
+                // 镜像站影片 CDN 校验 Referer 防盗链，缺失时拿到的是占位影片
+                headers = HANIME_MEDIA_HEADERS,
                 looping = state.isLooping,
                 startPositionMs = positionMs,
                 speed = PlayerDefaults.speedArray[state.speedIndex],

@@ -83,6 +83,8 @@ data class PlayerSettings(
     val relatedVideoAsTab: Boolean = false,
     val allowPipMode: Boolean = true,
     val allowResumePlayback: Boolean = true,
+    /** 进入视频详情页后是否自动开始播放（关闭时只预加载，等待用户点播放）。 */
+    val autoPlayOnEnter: Boolean = false,
     val disableMobileDataWarning: Boolean = false,
 )
 

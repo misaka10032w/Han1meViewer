@@ -232,6 +232,7 @@ fun SettingsCategoryRouteScreen(
             viewModel.setAllowPipMode(enabled)
         },
         onAllowResumePlaybackChange = viewModel::setAllowResumePlayback,
+        onAutoPlayOnEnterChange = viewModel::setAutoPlayOnEnter,
         onShowPlayedIndicatorChange = viewModel::setShowPlayedIndicator,
         onWatchedProgressThresholdChange = viewModel::setWatchedProgressThreshold,
         onSearchPaginationChange = viewModel::setSearchPagination,
@@ -476,6 +477,7 @@ private fun buildHomeSettingsUiState(
         autoHideBottomNavBar = appearance.autoHideBottomNavBar,
         allowPipMode = player.allowPipMode,
         allowResumePlayback = player.allowResumePlayback,
+        autoPlayOnEnter = player.autoPlayOnEnter,
         showPlayedIndicator = player.showPlayedIndicator,
         watchedProgressThreshold = player.watchedProgressThreshold,
         searchPagination = home.searchPagination,

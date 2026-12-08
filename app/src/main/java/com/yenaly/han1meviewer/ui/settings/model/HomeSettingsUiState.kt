@@ -18,6 +18,7 @@ data class HomeSettingsUiState(
     val autoHideBottomNavBar: Boolean,
     val allowPipMode: Boolean,
     val allowResumePlayback: Boolean,
+    val autoPlayOnEnter: Boolean,
     val showPlayedIndicator: Boolean,
     val watchedProgressThreshold: Int,
     val searchPagination: Boolean,

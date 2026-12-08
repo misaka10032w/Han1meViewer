@@ -459,6 +459,7 @@ class MpvKernel(
         MPVLib.setOptionString("force-window", "yes")
 
         val path = prepareUri(request.url.toUri()) ?: return
+        applyHttpHeaders(request.headers)
         if (currentSurface != null) {
             loadFile(path, request)
         } else {
@@ -469,6 +470,21 @@ class MpvKernel(
             pendingRequest = request
         }
         listener?.onPreparing()
+    }
+
+    /**
+     * 把 [MediaRequest.headers] 映射为 mpv 的 `http-header-fields`（`Field: value`，逗号分隔）。
+     *
+     * 镜像站影片 CDN 校验 Referer 防盗链，缺失时返回占位影片的 HLS 清单而非真正的 MP4；
+     * 与 ExoPlayer 内核共用同一份 headers，两个内核行为一致。
+     * `User-Agent` 已由专用的 `user-agent` 选项设置，这里跳过以免重复。
+     */
+    private fun applyHttpHeaders(headers: Map<String, String>) {
+        val fields = headers.entries
+            .filterNot { it.key.equals("User-Agent", ignoreCase = true) }
+            .joinToString(",") { "${it.key}: ${it.value}" }
+        if (fields.isEmpty()) return
+        MPVLib.setOptionString("http-header-fields", fields)
     }
 
     private fun loadFile(path: String, request: MediaRequest) {

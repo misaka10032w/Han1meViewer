@@ -108,6 +108,10 @@ object Preferences {
     val allowResumePlayback: Boolean
         get() = s.player.allowResumePlayback
 
+    /** 进入视频详情页后是否自动开始播放。 */
+    val autoPlayOnEnter: Boolean
+        get() = s.player.autoPlayOnEnter
+
     val disableMobileDataWarning: Boolean
         get() = s.player.disableMobileDataWarning
 
