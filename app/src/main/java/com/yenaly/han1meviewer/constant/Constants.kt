@@ -71,6 +71,24 @@ object HanimeConstants {
 val HANIME_LOGIN_URL: String
     get() = HANIME_BASE_URL + "login"
 
+// 媒体请求头
+
+/**
+ * 影片等媒体请求须附带的 HTTP 头。
+ *
+ * 部分镜像站的 `<source>` 不是 CDN 直链，而是站内 `/jmpres/` 跳转端点，
+ * 它 302 到一组轮换的 CDN 主机，CDN 会校验 Referer 防盗链：缺失时不返回真正的 MP4，
+ * 而是返回一份只含 10 秒占位影片的 HLS 清单。
+ * 浏览器会自动带 Referer 所以网页能播；播放器 / 下载器则必须显式附上，值取当前站点首页即可通过校验。
+ *
+ * 必须是 getter：[HANIME_BASE_URL] 随设置可变，顶层 val 只会在类加载时取一次。
+ */
+val HANIME_MEDIA_HEADERS: Map<String, String>
+    get() = mapOf(
+        "Referer" to HANIME_BASE_URL,
+        "User-Agent" to USER_AGENT,
+    )
+
 // 媒體 CDN
 
 /**

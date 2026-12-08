@@ -8,6 +8,7 @@ import com.yenaly.han1meviewer.util.HJson
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.network.interceptor.CloudflareInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.GetchuInterceptor
+import com.yenaly.han1meviewer.logic.network.interceptor.MediaRefererInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.UrlLoggingInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.UserAgentInterceptor
@@ -98,6 +99,8 @@ object ServiceCreator {
             .connectTimeout(5, TimeUnit.SECONDS)
             .protocols(listOf(Protocol.HTTP_1_1))
             .addInterceptor(UserAgentInterceptor)
+            // 影片 CDN 防盗链校验 Referer
+            .addInterceptor(MediaRefererInterceptor)
             .addInterceptor(downloadSpeedLimitInterceptor)
             .dns(dns)
             .build()
