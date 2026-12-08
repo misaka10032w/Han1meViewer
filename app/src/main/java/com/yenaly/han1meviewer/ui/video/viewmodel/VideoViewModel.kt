@@ -24,7 +24,6 @@ import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.util.text.TagLocalizer
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
-import com.yenaly.han1meviewer.util.ext.dp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +72,6 @@ class VideoViewModel @Inject constructor(
         val selectedTabIndex: Int = 0,
         val isAppBarExpanded: Boolean = true,
         val isInPipMode: Boolean = false,
-        val playerHeightDp: Int = 250.dp,
         // 相关影片在别处展示时（独立标签页开关开启，或平板横屏分栏布局），简介底部不显示相关列表
         val hideRelatedInIntro: Boolean = false,
     )
@@ -229,10 +227,6 @@ class VideoViewModel @Inject constructor(
                 FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
             )
         }
-    }
-
-    fun setPlayerHeightDp(playerHeightDp: Int) {
-        _videoHostUiStateFlow.update { it.copy(playerHeightDp = playerHeightDp) }
     }
 
     fun resolveTagSearchKey(tag: String): String = TagLocalizer.resolveSearchKey(tag)

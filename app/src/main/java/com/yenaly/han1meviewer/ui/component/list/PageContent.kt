@@ -1,5 +1,8 @@
 package com.yenaly.han1meviewer.ui.component.list
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -107,3 +110,8 @@ val <T> PageState<T>.isFirstPageError: Boolean
 
 val <T> PageState<T>.isFirstPageEmpty: Boolean
     get() = this is PageState.Empty
+
+/** 静态占位页自身没有滚动距离，将拖动和惯性传给外层折叠头、下拉刷新。 */
+@Composable
+internal fun Modifier.forwardPlaceholderScroll(enabled: Boolean): Modifier =
+    if (enabled) scrollable(rememberScrollableState { 0f }, Orientation.Vertical) else this

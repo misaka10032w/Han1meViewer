@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -114,8 +116,6 @@ import com.yenaly.han1meviewer.ui.player.video.PlayerVersionOption
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.util.clip.copyToClipboard
-import com.yenaly.han1meviewer.util.ext.appScreenHeight
-import com.yenaly.han1meviewer.util.ext.appScreenWidth
 import com.yenaly.han1meviewer.util.ext.browse
 import com.yenaly.han1meviewer.util.ext.checkBadGuy
 import com.yenaly.han1meviewer.util.file.loadAssetAs
@@ -127,7 +127,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.time.Clock
-import com.yenaly.han1meviewer.util.ext.dp as dpToPx
 
 private const val TAG = "VideoRouteHostScreen"
 
@@ -233,10 +232,13 @@ fun VideoRouteHostScreen(
     /** 是否处于 PiP。 */
     val isInPipMode = hostUiState.isInPipMode
 
-    /** 播放器在窗口中的位置（PiP sourceRectHint 用）。 */
+    /** 内嵌播放器的外框，用作全屏转场起点。 */
     var playerWindowBounds by remember {
         mutableStateOf(Rect(Offset.Zero, Offset.Zero))
     }
+
+    // PiP 从实际画面进入，排除紧凑窗口两侧的黑边。
+    var pipSourceRect by remember(controller) { mutableStateOf<android.graphics.Rect?>(null) }
 
     /** 进入全屏前的窗口亮度（退出时恢复）。 */
     var brightnessBackup by remember { mutableFloatStateOf(-1f) }
@@ -246,7 +248,7 @@ fun VideoRouteHostScreen(
 
     // ---------------- 全屏切换过渡 ----------------
     //
-    // 覆盖层从小窗矩形（playerWindowBounds，与 PiP sourceRectHint 同源）
+    // 覆盖层从小窗矩形（playerWindowBounds）
     // 扩展/收缩到全屏；动画期间小窗槽位保持黑色占位，surface 由 movableContent
     // 留在覆盖层，动画结束后才归还小窗，避免画面闪跳。进度只在 graphicsLayer
     //（draw 阶段）读取，不引发逐帧重组。
@@ -393,16 +395,7 @@ fun VideoRouteHostScreen(
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(pipAspectRatio())
             .setActions(listOf(action))
-        if (includeSourceHint && playerWindowBounds.width > 0) {
-            builder.setSourceRectHint(
-                android.graphics.Rect(
-                    playerWindowBounds.left.roundToInt(),
-                    playerWindowBounds.top.roundToInt(),
-                    playerWindowBounds.right.roundToInt(),
-                    playerWindowBounds.bottom.roundToInt(),
-                ),
-            )
-        }
+        if (includeSourceHint) pipSourceRect?.let(builder::setSourceRectHint)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(eligible && pipAllowed)
         }
@@ -420,11 +413,22 @@ fun VideoRouteHostScreen(
         isFullscreen,
         pipAllowed,
         isInPipMode,
+        isBackStackTop,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isInPipMode) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isInPipMode && isBackStackTop) {
             runCatching {
                 activity.setPictureInPictureParams(buildPipParams(true, pipEligible))
             }.onFailure { Log.w(TAG, "Setting PiP autoEnter params failed", it) }
+            if (pipEligible && pipAllowed) {
+                // 系统自动进入 PiP 时直接使用已登记的矩形，滚动缩放后只更新画面位置。
+                snapshotFlow { pipSourceRect }.collect { rect ->
+                    if (rect != null) runCatching {
+                        activity.setPictureInPictureParams(
+                            PictureInPictureParams.Builder().setSourceRectHint(rect).build()
+                        )
+                    }.onFailure { Log.w(TAG, "Updating PiP source rect failed", it) }
+                }
+            }
         }
     }
 
@@ -718,11 +722,20 @@ fun VideoRouteHostScreen(
     fun PlayerSlot(modifier: Modifier, fullscreen: Boolean) {
         HanimeVideoPlayer(
             controller = controller,
-            playerSurface = playerSurface,
+            playerSurface = { surfaceModifier ->
+                playerSurface(surfaceModifier.onGloballyPositioned {
+                    val bounds = it.boundsInWindow()
+                    pipSourceRect = if (bounds.isEmpty) null else android.graphics.Rect(
+                        bounds.left.roundToInt(), bounds.top.roundToInt(),
+                        bounds.right.roundToInt(), bounds.bottom.roundToInt(),
+                    )
+                })
+            },
             isFullscreen = fullscreen,
             keyframeEntity = keyframeEntity,
-            modifier = modifier
-                .onGloballyPositioned { playerWindowBounds = it.boundsInRoot() },
+            modifier = if (fullscreen) modifier else modifier.onGloballyPositioned {
+                playerWindowBounds = it.boundsInRoot()
+            },
             videoInfoLoading = videoInfoLoading,
             onBack = {
                 if (fullscreen) exitFullscreen()
@@ -773,42 +786,14 @@ fun VideoRouteHostScreen(
         viewModel.setHideRelatedInIntro(relatedAsTab || showSplitLayout)
     }
 
-    // 播放器高度（px，沿用 VideoHostUiState.playerHeightDp 的像素语义）
-    // 竖屏小窗高度上限：屏高的 60%——竖屏/方形视频按宽换算的高度会超过
-    // 屏高（如 1080x1920 → 宽×1.78），点播放瞬间会撑满整个页面
-    val maxSmallWindowHeightPx = (appScreenHeight * 0.6f).toInt()
-    LaunchedEffect(isInPipMode, isSidePaneCollapsed, showSplitLayout) {
-        if (isInPipMode) return@LaunchedEffect
-        val height = if (showSplitLayout) {
-            if (isSidePaneCollapsed) 500.dpToPx else 400.dpToPx
-        } else {
-            // 竖屏（折叠布局）的基础高度按屏宽 16:9、下限 250dp：
-            // 平板竖屏不再显矮，手机维持原值；起播后由视频真实比例覆盖
-            minOf(maxOf(250.dpToPx, appScreenWidth * 9 / 16), maxSmallWindowHeightPx)
-        }
-        if (hostUiState.playerHeightDp != height) {
-            viewModel.setPlayerHeightDp(height)
-        }
-    }
-    val playerHeightPx = hostUiState.playerHeightDp
-
-    /** 视频宽高比（已加载后用于分栏播放器尺寸约束）。 */
     val videoRatio = if (playerUiState.videoWidth > 0 && playerUiState.videoHeight > 0) {
         playerUiState.videoWidth.toFloat() / playerUiState.videoHeight
     } else {
         0f
     }
-
-    // 手机折叠布局：视频加载后按「宽满屏」的比例调整小窗高度（对齐旧版 JZVD resize 行为），
-    // 同样受 60% 屏高上限约束
-    LaunchedEffect(playerUiState.videoWidth, playerUiState.videoHeight, showSplitLayout, isInPipMode) {
-        val w = playerUiState.videoWidth
-        val h = playerUiState.videoHeight
-        if (w > 0 && h > 0 && !showSplitLayout && !isFullscreen && !isInPipMode) {
-            viewModel.setPlayerHeightDp(
-                minOf(appScreenWidth * h / w, maxSmallWindowHeightPx)
-            )
-        }
+    val playbackLocksHeader = when (playerUiState.state) {
+        PlayerState.PREPARING, PlayerState.BUFFERING, PlayerState.PLAYING -> true
+        else -> false
     }
 
     /** 折叠展开状态持久化（跨越阈值时才上报）。 */
@@ -829,11 +814,9 @@ fun VideoRouteHostScreen(
 
             // 手机/竖屏：折叠头部 + tabs（让出状态栏高度，对齐旧版 shell 的 fitsSystemWindows）
             !showSplitLayout -> {
-                VideoCollapsingHeader(
-                    headerHeightPx = playerHeightPx,
-                    scrollEnabled = playerUiState.state !in setOf(
-                        PlayerState.PREPARING, PlayerState.BUFFERING, PlayerState.PLAYING,
-                    ),
+                WindowedVideoHeader(
+                    videoRatio = videoRatio,
+                    playbackLocksHeader = playbackLocksHeader,
                     initialCollapsed = !viewModel.isAppBarExpanded,
                     onCollapseRatioChange = { ratio ->
                         val expanded = ratio < 0.5f
@@ -842,10 +825,6 @@ fun VideoRouteHostScreen(
                             viewModel.setAppBarExpanded(expanded)
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding(),
                     headerContent = {
                         if (showFullscreenOverlay) {
                             // 播放器已移至全屏覆盖层（含切换动画期间），占位避免高度塌陷
@@ -920,7 +899,7 @@ fun VideoRouteHostScreen(
                             }
                         } else {
                             // 左栏：播放器（可折叠头部）+ 相关影片列表——暂停时与手机
-                            // 折叠布局行为一致：上滑先折叠播放器，播放中锁定展开
+                            // 折叠布局的横屏视频一致：上滑先折叠播放器，播放中锁定展开
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .weight(1f)
@@ -935,11 +914,7 @@ fun VideoRouteHostScreen(
                                 }
                                 VideoCollapsingHeader(
                                     headerHeightPx = expandedPlayerHeightPx,
-                                    scrollEnabled = playerUiState.state !in setOf(
-                                        PlayerState.PREPARING,
-                                        PlayerState.BUFFERING,
-                                        PlayerState.PLAYING,
-                                    ),
+                                    scrollEnabled = !playbackLocksHeader,
                                     initialCollapsed = !viewModel.isAppBarExpanded,
                                     onCollapseRatioChange = { ratio ->
                                         val expanded = ratio < 0.5f
@@ -1026,7 +1001,7 @@ fun VideoRouteHostScreen(
 
         // 全屏覆盖层（后声明，天然覆盖其它内容）。
         // 过渡：从小窗矩形扩展到全屏（退出反向收缩），进度仅在 draw 阶段读取；
-        // 小窗矩形来自 PiP 用途的 playerWindowBounds，若其不在当前屏内
+        // 若记录的小窗外框不在当前屏内
         // （如全屏同时发生了旋转）则退化为纯淡入淡出。
         if (showFullscreenOverlay) {
             Box(
@@ -1158,6 +1133,43 @@ fun VideoRouteHostScreen(
                 dialog = null
             },
             onDismiss = { dialog = null },
+        )
+    }
+}
+
+/** 单栏详情页：竖屏视频随内容滚动，在普通视频的 16:9 窗口高度停住。 */
+@Composable
+private fun WindowedVideoHeader(
+    videoRatio: Float,
+    playbackLocksHeader: Boolean,
+    initialCollapsed: Boolean,
+    onCollapseRatioChange: (Float) -> Unit,
+    headerContent: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        val density = LocalDensity.current
+        val compactHeight = maxWidth * (9f / 16f)
+        val expandedHeight = minOf(
+            if (videoRatio > 0f) maxWidth / videoRatio else maxOf(250.dp, compactHeight),
+            maxHeight * 0.6f,
+        )
+        val pinPortraitVideo = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT &&
+                videoRatio > 0f && videoRatio < 1f
+        val collapsedHeight = if (pinPortraitVideo) minOf(compactHeight, expandedHeight) else 0.dp
+        VideoCollapsingHeader(
+            headerHeightPx = with(density) { expandedHeight.roundToPx() },
+            collapsedHeightPx = with(density) { collapsedHeight.roundToPx() },
+            scrollEnabled = pinPortraitVideo || !playbackLocksHeader,
+            initialCollapsed = initialCollapsed,
+            onCollapseRatioChange = onCollapseRatioChange,
+            headerContent = headerContent,
+            content = content,
         )
     }
 }
