@@ -135,6 +135,10 @@ class ExoPlayerKernel(
 
     private val exoListener = object : Player.Listener {
 
+        override fun onRenderedFirstFrame() {
+            mainHandler.post { listener?.onVideoFrameReady() }
+        }
+
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             val realWidth = videoSize.width * videoSize.pixelWidthHeightRatio
             val realHeight = videoSize.height

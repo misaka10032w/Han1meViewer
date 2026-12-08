@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import android.util.Size
 import android.view.Surface
 import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.constant.HANIME_MEDIA_HEADERS
@@ -369,7 +370,7 @@ class HanimePlayerController(
 
             else -> {
                 // IDLE / COMPLETED / ERROR：回到海报态，作废预加载并按新链接重新预加载
-                _uiState.update { it.copy(state = PlayerState.IDLE) }
+                _uiState.update { it.copy(state = PlayerState.IDLE, hasVideoFrame = false) }
                 _progress.value = PlayerProgress()
                 preloadedUrl = null
                 preloadedReady = false
@@ -390,6 +391,7 @@ class HanimePlayerController(
         preloadedUrl = null
         preloadedReady = false
         resumePausedAfterPrepare = startPaused
+        _uiState.update { it.copy(hasVideoFrame = false) }
         kernel.release()
         kernel = PlayerKernelFactory.create(kernel.type, appContext)
         kernel.listener = this
@@ -408,6 +410,7 @@ class HanimePlayerController(
                 startPaused = startPaused,
             )
         )
+        surfaceSize?.let { kernel.onSurfaceSizeChanged(it.width, it.height) }
     }
 
     /**
@@ -422,6 +425,7 @@ class HanimePlayerController(
         kernel.release()
         currentSurface?.release()
         currentSurface = null
+        surfaceSize = null
         scope.cancel()
     }
 
@@ -517,6 +521,7 @@ class HanimePlayerController(
 
     /** 当前持有的 Surface 包装，跨布局移动时复用。 */
     private var currentSurface: Surface? = null
+    private var surfaceSize: Size? = null
 
     /**
      * 视频输出 SurfaceTexture 就绪（或复用旧纹理）时挂载到内核。
@@ -531,10 +536,16 @@ class HanimePlayerController(
      * Surface 尺寸变化（MPV 内核需要同步 `android-surface-size`）。
      */
     fun onSurfaceSizeChanged(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        surfaceSize = Size(width, height)
         kernel.onSurfaceSizeChanged(width, height)
     }
 
     // ---------------- 内核事件 ----------------
+
+    override fun onVideoFrameReady() {
+        _uiState.update { if (it.hasVideoFrame) it else it.copy(hasVideoFrame = true) }
+    }
 
     override fun onPreparing() = Unit
 

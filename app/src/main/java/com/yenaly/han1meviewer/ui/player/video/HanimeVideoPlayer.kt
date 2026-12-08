@@ -388,30 +388,28 @@ fun HanimeVideoPlayer(
         } else {
             0f
         }
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            playerSurface(
-                if (videoRatio > 0f) {
-                    Modifier.aspectRatio(videoRatio, matchHeightConstraintsFirst = videoRatio < 1f)
-                } else {
-                    Modifier.fillMaxSize()
-                }
-            )
+        val frameModifier = if (videoRatio > 0f) {
+            Modifier.aspectRatio(videoRatio, matchHeightConstraintsFirst = videoRatio < 1f)
+        } else {
+            Modifier.fillMaxSize()
         }
-
-        // 2. 海报层（未开始播放前显示封面）
-        if (uiState.state == PlayerState.IDLE ||
-            uiState.state == PlayerState.PREPARING ||
-            uiState.state == PlayerState.ERROR
-        ) {
-            AsyncImage(
-                model = uiState.posterUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
+        val showPoster = when (uiState.state) {
+            // 竖屏视频预加载出画后，直接显示将要续播的那一帧。
+            PlayerState.IDLE -> !(videoRatio > 0f && videoRatio < 1f && uiState.hasVideoFrame)
+            PlayerState.PREPARING, PlayerState.BUFFERING -> !uiState.hasVideoFrame
+            PlayerState.ERROR -> true
+            else -> false
+        }
+        Box(modifier = frameModifier.align(Alignment.Center)) {
+            playerSurface(Modifier.matchParentSize())
+            if (showPoster) {
+                AsyncImage(
+                    model = uiState.posterUrl,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize().background(Color.Black),
+                    contentScale = ContentScale.Fit,
+                )
+            }
         }
 
         // 3. 控件渐变衬底（跟随控件淡入淡出）

@@ -62,6 +62,9 @@ interface KernelListener {
     /** 准备完成，可以开始播放。 */
     fun onPrepared() {}
 
+    /** 视频输出已就绪，可撤下封面。 */
+    fun onVideoFrameReady() {}
+
     /** 播放中缓冲（显示 loading）。 */
     fun onBuffering() {}
 
