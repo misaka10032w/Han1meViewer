@@ -305,9 +305,8 @@ class HanimePlayerController(
      * 切换清晰度（保持当前播放进度，等价旧版 `changeUrl`）。
      */
     fun switchQuality(index: Int) {
-        if (!_uiState.value.hasMedia) return
-        if (index == _uiState.value.currentQualityIndex) return
-        val position = kernel.currentPositionMs
+        val state = _uiState.value
+        if (!state.hasMedia || index !in qualityLinks.indices || index == state.currentQualityIndex) return
         // 切清晰度埋点
         HAnalytics.logEvent(
             FirebaseConstants.EVENT_VIDEO_QUALITY_SWITCH,
@@ -315,9 +314,8 @@ class HanimePlayerController(
             FirebaseConstants.PARAM_QUALITY to (qualityLinks.getOrNull(index)?.first),
             FirebaseConstants.PARAM_KERNEL to kernelType.name,
         )
-        _uiState.update { it.copy(currentQualityIndex = index, state = PlayerState.PREPARING) }
-        Log.i(TAG, "switchQuality: ${_uiState.value.qualities.getOrNull(index)} @$position")
-        reprepareKernel(positionMs = position)
+        _uiState.update { it.copy(currentQualityIndex = index) }
+        reprepareSelectedSource(state.state)
     }
 
     /**
@@ -354,17 +352,17 @@ class HanimePlayerController(
             "switchVideoUrls: qualities=${links.map { it.first }}, index=$newIndex, state=${state.state}"
         )
 
-        when (state.state) {
-            PlayerState.PLAYING, PlayerState.BUFFERING, PlayerState.PREPARING -> {
-                val position = kernel.currentPositionMs
-                _uiState.update { it.copy(state = PlayerState.PREPARING) }
-                reprepareKernel(positionMs = position)
-            }
+        reprepareSelectedSource(state.state)
+    }
 
-            PlayerState.PAUSED -> {
+    private fun reprepareSelectedSource(state: PlayerState) {
+        when (state) {
+            PlayerState.PLAYING, PlayerState.BUFFERING, PlayerState.PREPARING, PlayerState.PAUSED -> {
                 val position = kernel.currentPositionMs
+                val keepPaused = state == PlayerState.PAUSED ||
+                        (state != PlayerState.PLAYING && resumePausedAfterPrepare)
                 _uiState.update { it.copy(state = PlayerState.PREPARING) }
-                reprepareKernel(positionMs = position, startPaused = true)
+                reprepareKernel(positionMs = position, startPaused = keepPaused)
             }
 
             else -> {
