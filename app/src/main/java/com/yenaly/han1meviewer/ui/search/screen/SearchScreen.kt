@@ -652,7 +652,7 @@ fun SearchResultsGrid(
                     isHorizontalCard = it.itemType == NORMAL,
                     isWatched = showPlayedIndicator && it.watched == true,
                     onClickVideosItem =  onVideoClick,
-                    onLongClickVideosItem = {_, _ ->}
+                    onLongClickVideosItem = onVideoLongClick
                 )
             }
             if (videos.isNotEmpty()) {
