@@ -44,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +79,7 @@ import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isPullRefreshing
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
@@ -383,19 +385,14 @@ fun SearchScreen(
                     // 隐藏已观看的视频
                     val showResults =
                         if (hideWatched) searchResults.filterNot { it.watched == true } else searchResults
-                    val allResultsWatched =
-                        hideWatched && searchResults.isNotEmpty() && showResults.isEmpty()
                     Box(Modifier.fillMaxSize()) {
-                        if (allResultsWatched) {
-                            EmptyContent(hint = stringResource(R.string.search_all_results_watched_hidden))
-                        } else {
+                        if (searchResults.isEmpty()) {
                             SearchStateIndicator(
                                 state = searchState,
-                                resultCount = showResults.size,
+                                resultCount = 0,
                                 onRetry = { executeSearch(1) },
                             )
-                        }
-                        if (showResults.isNotEmpty()) {
+                        } else {
                             SearchResultsGrid(
                                 showResults,
                                 searchState,
@@ -632,7 +629,7 @@ fun SearchResultsGrid(
             },
         )
 
-        gridState.LoadMoreEffect(state, enabled = !searchPagination, onLoadMore = onLoadMore)
+        gridState.LoadMoreEffect(state, enabled = !searchPagination && videos.isNotEmpty(), onLoadMore = onLoadMore)
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -655,15 +652,22 @@ fun SearchResultsGrid(
                     onLongClickVideosItem = {_, _ ->}
                 )
             }
-            if (videos.isNotEmpty()) {
+            if (videos.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    if (searchPagination && paged != null) {
+                    EmptyContent(hint = stringResource(R.string.search_all_results_watched_hidden))
+                }
+            }
+            if (paged != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (searchPagination) {
                         PaginationPager(
                             currentPage = paged.page.coerceAtLeast(1),
                             totalPages = paged.totalPages,
                             onPageSelected = onGoToPage,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
+                    } else if (videos.isEmpty() && state.canLoadMore) {
+                        TextButton(onClick = onLoadMore) { Text(stringResource(R.string.more)) }
                     } else {
                         LoadMoreFooter(state = state, onRetry = onLoadMore)
                     }
