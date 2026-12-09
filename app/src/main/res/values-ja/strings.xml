@@ -637,6 +637,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="import_fail_count">%d個失敗</string>
     <string name="import_fail_reason_invalid_name">フォルダ名が無効</string>
     <string name="import_fail_reason_missing_info">info.jsonがありません</string>
+    <string name="import_fail_reason_missing_video">動画ファイルが見つからないか、空です</string>
     <string name="import_fail_reason_exception">読み取り・解析に失敗</string>
     <string name="import_fail_suggestion">対象フォルダにinfo.jsonと動画ファイル（xxx.mp4、xxx.png）が含まれているか確認してください。ファイルの欠落や破損は読み込み失敗の原因になります。</string>
     <string name="select_custom_directory">まずカスタムディレクトリを選択</string>

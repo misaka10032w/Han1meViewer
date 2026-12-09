@@ -638,6 +638,7 @@
     <string name="import_fail_count">失败 %d 个</string>
     <string name="import_fail_reason_invalid_name">文件夹名无效</string>
     <string name="import_fail_reason_missing_info">缺少 info.json</string>
+    <string name="import_fail_reason_missing_video">找不到视频文件或文件为空</string>
     <string name="import_fail_reason_exception">读取或解析失败</string>
     <string name="import_fail_suggestion">请检查对应文件夹，确保包含 info.json 与视频文件（xxx.mp4、xxx.png）。缺失或损坏的文件会导致导入失败。</string>
     <string name="select_custom_directory">请先选择一个自定义目录</string>
