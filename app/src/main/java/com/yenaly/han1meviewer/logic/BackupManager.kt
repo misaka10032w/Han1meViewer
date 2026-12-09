@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.logic
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.yenaly.han1meviewer.BuildConfig
 import com.yenaly.han1meviewer.logic.dao.CheckInRecordDatabase
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
@@ -105,30 +106,32 @@ object BackupManager {
         } ?: error("Unable to open backup file")
 
         backup.hKeyframes?.let { hKeyframes ->
-            MiscellanyDatabase.instance.hKeyframeDao.apply {
-                deleteAll()
-                insertAll(hKeyframes)
+            val db = MiscellanyDatabase.instance
+            db.withTransaction {
+                db.hKeyframeDao.deleteAll()
+                db.hKeyframeDao.insertAll(hKeyframes)
             }
         }
 
-        backup.checkInRecords?.let { checkInRecords ->
-            CheckInRecordDatabase.getDatabase(context).checkInDao().apply {
-                deleteAll()
-                insertAll(checkInRecords.map { it.normalizeSideDishes() })
-            }
-        }
-
-        backup.sideDishes?.let { sideDishes ->
-            CheckInRecordDatabase.getDatabase(context).sideDishDao().apply {
-                deleteAll()
-                insertAll(sideDishes)
+        if (backup.checkInRecords != null || backup.sideDishes != null) {
+            val db = CheckInRecordDatabase.getDatabase(context)
+            db.withTransaction {
+                backup.checkInRecords?.let { records ->
+                    db.checkInDao().deleteAll()
+                    db.checkInDao().insertAll(records.map { it.normalizeSideDishes() })
+                }
+                backup.sideDishes?.let { dishes ->
+                    db.sideDishDao().deleteAll()
+                    db.sideDishDao().insertAll(dishes)
+                }
             }
         }
 
         backup.watchHistories?.let { watchHistories ->
-            HistoryDatabase.instance.watchHistory.apply {
-                deleteAll()
-                insertAll(watchHistories)
+            val db = HistoryDatabase.instance
+            db.withTransaction {
+                db.watchHistory.deleteAll()
+                db.watchHistory.insertAll(watchHistories)
             }
         }
 
@@ -152,16 +155,17 @@ object BackupManager {
                 crossRef.videoId in downloadIds && crossRef.categoryId in categoryIds
             }
 
-            DownloadDatabase.instance.apply {
-                downloadCategoryDao.deleteAllCrossRefs()
-                hanimeDownloadDao.deleteAll()
-                downloadCategoryDao.deleteAllCategories()
-                downloadGroupDao.deleteAll()
-                downloadGroupDao.insertAll(downloadGroups)
-                downloadGroupDao.insertDefaultGroup()
-                downloadCategoryDao.insertAllCategories(downloadCategories)
-                hanimeDownloadDao.insertAll(downloads)
-                downloadCategoryDao.insertAllCrossRefs(crossRefs)
+            val db = DownloadDatabase.instance
+            db.withTransaction {
+                db.downloadCategoryDao.deleteAllCrossRefs()
+                db.hanimeDownloadDao.deleteAll()
+                db.downloadCategoryDao.deleteAllCategories()
+                db.downloadGroupDao.deleteAll()
+                db.downloadGroupDao.insertAll(downloadGroups)
+                db.downloadGroupDao.insertDefaultGroup()
+                db.downloadCategoryDao.insertAllCategories(downloadCategories)
+                db.hanimeDownloadDao.insertAll(downloads)
+                db.downloadCategoryDao.insertAllCrossRefs(crossRefs)
             }
         }
 
