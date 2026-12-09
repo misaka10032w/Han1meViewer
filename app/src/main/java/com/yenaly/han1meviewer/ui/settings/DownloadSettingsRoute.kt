@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -40,6 +41,8 @@ import com.yenaly.han1meviewer.ui.settings.screen.DownloadSettingsScreen
 import com.yenaly.han1meviewer.ui.settings.screen.DownloadSettingsUiState
 import com.yenaly.han1meviewer.ui.settings.viewmodel.DownloadSettingsViewModel
 import com.yenaly.han1meviewer.util.file.SafFileManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** 下载设置页的对话框状态；同一时刻只会出现一个。 */
 private sealed interface DownloadDialog {
@@ -68,6 +71,7 @@ fun DownloadSettingsRouteScreen(
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied_toast)
+    val migrationScope = rememberCoroutineScope()
     val noExportableFiles = stringResource(R.string.no_exportable_files)
     val permissionError = stringResource(R.string.permission_error)
 
@@ -202,26 +206,26 @@ fun DownloadSettingsRouteScreen(
             importInProgress = true
             importMigrated = 0
             importTotal = 0
-            SafFileManager.migratePrivateToSaf(context) { migrated, total ->
-                when (total) {
-                    0 -> {
-                        importInProgress = false
-                        GlobalToasts.show(noExportableFiles, level = GlobalToasts.ToastLevel.INFO)
-                    }
-
-                    -1 -> {
-                        importInProgress = false
-                        GlobalToasts.show(permissionError, level = GlobalToasts.ToastLevel.ERROR)
-                    }
-
-                    else -> {
-                        importMigrated = migrated
+            migrationScope.launch {
+                try {
+                    val result = SafFileManager.migratePrivateToSaf(context) { processed, total ->
+                        importMigrated = processed
                         importTotal = total
-                        if (migrated == total) {
-                            importInProgress = false
-                            GlobalToasts.show(resources.getString(R.string.import_complete, total), level = GlobalToasts.ToastLevel.SUCCESS)
-                        }
                     }
+                    when {
+                        result.failed > 0 -> GlobalToasts.show(
+                            resources.getString(R.string.migration_incomplete, result.migrated, result.failed),
+                            level = GlobalToasts.ToastLevel.ERROR,
+                        )
+                        result.migrated == 0 -> GlobalToasts.show(noExportableFiles, level = GlobalToasts.ToastLevel.INFO)
+                        else -> GlobalToasts.show(resources.getString(R.string.import_complete, result.migrated), level = GlobalToasts.ToastLevel.SUCCESS)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    GlobalToasts.show(permissionError, level = GlobalToasts.ToastLevel.ERROR)
+                } finally {
+                    importInProgress = false
                 }
             }
         },

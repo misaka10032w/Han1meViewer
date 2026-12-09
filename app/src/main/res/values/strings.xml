@@ -684,6 +684,7 @@
     <string name="no_exportable_files">私有路徑內無可導出檔案</string>
     <string name="importing">正在導出…</string>
     <string name="import_complete">導出完成，共計%d個</string>
+    <string name="migration_incomplete">已匯出 %1$d 個，%2$d 個未完成</string>
     <string name="specify_path_first">請先指定一個路徑</string>
     <string name="path_permission_message">目前使用應用內部儲存目錄或自訂路徑為空或權限遺失</string>
     <string name="import_progress_format" translatable="false">%d / %d（%d%%）</string>

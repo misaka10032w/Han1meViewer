@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.system.Os
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.net.toUri
@@ -18,14 +20,16 @@ import com.yenaly.han1meviewer.util.file.HFileManager.DEF_VIDEO_COVER_TYPE
 import com.yenaly.han1meviewer.util.file.HFileManager.HANIME_DOWNLOAD_FOLDER
 import com.yenaly.han1meviewer.util.file.HFileManager.createVideoCoverName
 import com.yenaly.han1meviewer.util.file.HFileManager.getDownloadVideoCoverFile
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.DataInputStream
 import java.io.File
+import java.io.IOException
 import java.io.FileOutputStream
 import java.io.OutputStream
 
@@ -285,138 +289,100 @@ object SafFileManager {
         else -> "application/octet-stream"
     }
 
-    /**
-     * 将私有下载目录的所有文件迁移到 SAF 自定义路径
-     * @param context Context
-     * @param dao 用于升级数据库中文件uri路径
-     * @param onProgress 回调 (已迁移文件数, 总文件数)
-     */
-    fun migratePrivateToSaf(
+    private val migrationLock = Mutex()
+
+    data class MigrationResult(val migrated: Int, val failed: Int)
+
+    suspend fun migratePrivateToSaf(
         context: Context,
         dao: HanimeDownloadDao? = null,
-        onProgress: ((migrated: Int, total: Int) -> Unit)? = null
-    ) = CoroutineScope(Dispatchers.IO).launch {
-        val privateFolder =
-            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APP_NAME)
-        val hanimeDownloadFolder = File(privateFolder, HANIME_DOWNLOAD_FOLDER)
+        onProgress: (processed: Int, total: Int) -> Unit = { _, _ -> },
+    ): MigrationResult = migrationLock.withLock {
+        withContext(Dispatchers.IO) {
+            val downloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: throw IOException("Private download storage unavailable")
+            val privateFolder = File(downloads, APP_NAME)
+            val source = File(privateFolder, HANIME_DOWNLOAD_FOLDER)
+            if (!source.exists()) return@withContext MigrationResult(0, 0)
+            val folders = source.listFiles { it.isDirectory } ?: throw IOException("Cannot list $source")
+            if (folders.isEmpty()) return@withContext MigrationResult(0, 0)
 
-        if (!hanimeDownloadFolder.exists() || !hanimeDownloadFolder.isDirectory) {
-            Log.e("Migrate", "hanime_download 文件夹不存在")
-            withContext(Dispatchers.Main) {
-                onProgress?.invoke(0, 0)
-            }
-            return@launch
-        }
+            val root = Preferences.safDownloadPath?.toUri()?.let { DocumentFile.fromTreeUri(context, it) }
+                ?: throw IOException("Missing download tree")
+            val destination = root.findFile(HANIME_DOWNLOAD_FOLDER) ?: root.createDirectory(HANIME_DOWNLOAD_FOLDER)
+                ?: throw IOException("Cannot create download directory")
+            destination.ensureNoMedia()
 
-        val treeUri = Preferences.safDownloadPath?.toUri()
-        if (treeUri == null) {
-            withContext(Dispatchers.Main) {
-                onProgress?.invoke(0, -1)
-            }
-            Log.e("Migrate", "SAF treeUri 为空")
-            return@launch
-        }
-
-        val rootDocFile = DocumentFile.fromTreeUri(context, treeUri)
-        if (rootDocFile == null) {
-            withContext(Dispatchers.Main) {
-                onProgress?.invoke(0, -1)
-            }
-            Log.e("Migrate", "无法获取 DocumentFile 根目录")
-            return@launch
-        }
-
-        val hanimeDownloadDoc = rootDocFile.findFile(HANIME_DOWNLOAD_FOLDER)
-            ?: rootDocFile.createDirectory(HANIME_DOWNLOAD_FOLDER)
-
-        if (hanimeDownloadDoc == null) {
-            withContext(Dispatchers.Main) {
-                onProgress?.invoke(0, -1)
-            }
-            Log.e("Migrate", "创建/获取 HANIME_DOWNLOAD_FOLDER 失败")
-            return@launch
-        }
-        // 迁移后的内容立即防止媒体扫描
-        hanimeDownloadDoc.ensureNoMedia()
-
-        val folders = hanimeDownloadFolder.listFiles { it.isDirectory } ?: arrayOf()
-        val total = folders.size
-        var migrated = 0
-
-        Log.d("Migrate", "开始迁移，总文件夹数: $total")
-
-        for (folder in folders) {
-            Log.d("Migrate", "正在迁移文件夹: ${folder.name}")
-
-            // 检查目标文件夹是否已存在
-            var folderDoc = hanimeDownloadDoc.findFile(folder.name)
-
-            if (folderDoc == null) {
-                folderDoc = hanimeDownloadDoc.createDirectory(folder.name)
-                if (folderDoc == null) {
-                    Log.e("Migrate", "创建视频文件夹失败: ${folder.name}")
-                    continue
+            var migrated = 0
+            folders.forEachIndexed { index, folder ->
+                try {
+                    migrateFolder(context, folder, destination)
+                    migrated++
+                } catch (e: IOException) {
+                    Log.w(TAG, "Cannot migrate ${folder.name}", e)
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Cannot access ${folder.name}", e)
                 }
-            } else {
-                folder.listFiles()?.forEach { file ->
-                    if (file.isFile) {
-                        val existingFile = folderDoc.findFile(file.name)
-                        if (existingFile != null) {
-                            existingFile.delete()
-                            Log.d("Migrate", "删除冲突文件: ${file.name}")
-                        }
-                    }
+                withContext(Dispatchers.Main) { onProgress(index + 1, folders.size) }
+            }
+            if (dao != null && migrated > 0) scanAndImportHanimeDownloads(context, dao)
+            MigrationResult(migrated, folders.size - migrated)
+        }
+    }
+
+    private fun migrateFolder(context: Context, source: File, destination: DocumentFile) {
+        val files = source.listFiles() ?: throw IOException("Cannot list $source")
+        if (files.any { !it.isFile }) throw IOException("Unexpected subdirectory in $source")
+        val folder = destination.findFile(source.name) ?: destination.createDirectory(source.name)
+            ?: throw IOException("Cannot create ${source.name}")
+        for (file in files) {
+            val existing = folder.findFile(file.name)
+            if (existing != null) {
+                if (!existing.isFile || !matchesSource(context, file, existing)) {
+                    throw IOException("Conflicting destination: ${file.name}")
                 }
+                continue
             }
 
-            folder.listFiles()?.forEach { file ->
-                if (file.isFile) {
-                    if (folderDoc.findFile(file.name) == null) {
-                        val mimeType = mimeForExt(file.extension.lowercase())
-                        val newFile = folderDoc.createFile(mimeType, file.name)
-                        if (newFile == null) {
-                            Log.e("Migrate", "创建文件失败: ${file.name}")
-                            return@forEach
-                        }
+            val target = folder.createFile(mimeForExt(file.extension.lowercase()), file.name)
+                ?: throw IOException("Cannot create ${file.name}")
+            var complete = false
+            try {
+                val copied = context.contentResolver.openOutputStream(target.uri)?.use { output ->
+                    file.inputStream().use { input -> input.copyTo(output) }
+                }
+                if (copied != file.length()) throw IOException("Incomplete copy: ${file.name}")
+                complete = true
+            } finally {
+                if (!complete) target.delete()
+            }
+        }
 
-                        try {
-                            file.inputStream().use { input ->
-                                context.contentResolver.openOutputStream(newFile.uri)
-                                    ?.use { output ->
-                                        input.copyTo(output)
-                                    }
-                            }
-                            Log.d("Migrate", "已迁移文件: ${file.name}")
-                        } catch (e: Exception) {
-                            Log.e("Migrate", "复制文件出错: ${file.name}", e)
-                        }
-                    } else {
-                        Log.d("Migrate", "文件已存在，跳过: ${file.name}")
-                    }
+        // Only remove files included in this copy. A new or unknown entry must survive.
+        for (file in files) {
+            if (!file.delete()) throw IOException("Cannot remove ${file.name}")
+        }
+        if (!source.delete()) throw IOException("Cannot remove $source")
+    }
+
+    private fun matchesSource(context: Context, source: File, target: DocumentFile): Boolean {
+        val descriptor = context.contentResolver.openFileDescriptor(target.uri, "r") ?: return false
+        DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(descriptor).buffered()).use { existing ->
+            // A tree selected on older Android versions can point back to the source itself.
+            val local = Os.stat(source.absolutePath)
+            val remote = Os.fstat(descriptor.fileDescriptor)
+            if (local.st_dev == remote.st_dev && local.st_ino == remote.st_ino) return false
+            source.inputStream().use { input ->
+                val left = ByteArray(DEFAULT_BUFFER_SIZE)
+                val right = ByteArray(left.size)
+                while (true) {
+                    val count = input.read(left)
+                    if (count < 0) return existing.read() == -1
+                    existing.readFully(right, 0, count)
+                    for (i in 0 until count) if (left[i] != right[i]) return false
                 }
             }
-
-            // 删除原始文件夹及文件
-            folder.deleteRecursively()
-
-            migrated++
-            Log.d("Migrate", "已完成文件夹: ${folder.name} ($migrated/$total)")
-
-            withContext(Dispatchers.Main) {
-                onProgress?.invoke(migrated, total)
-            }
         }
-        try {
-            if (dao != null) {
-                scanAndImportHanimeDownloads(context, dao)
-            }
-        } catch (e: Exception) {
-            Log.e("saf", e.message.toString())
-        }
-        withContext(Dispatchers.Main) {
-            onProgress?.invoke(migrated, total)
-        }
-        Log.d("Migrate", "迁移完成，总文件夹数: $total")
     }
 
     enum class ImportFailureReason {

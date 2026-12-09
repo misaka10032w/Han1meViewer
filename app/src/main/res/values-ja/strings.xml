@@ -654,6 +654,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="no_exportable_files">プライベートパス内にエクスポート可能ファイルなし</string>
     <string name="importing">エクスポート中…</string>
     <string name="import_complete">エクスポート完了、計%d個</string>
+    <string name="migration_incomplete">%1$d 件をエクスポート、%2$d 件が未完了です</string>
     <string name="specify_path_first">まずパスを指定</string>
     <string name="path_permission_message">現在アプリ内部ストレージまたはカスタムパスが空、または権限消失</string>
     <string name="pref_export_downloads_title">ダウンロード項目エクスポート</string>
