@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import android.util.Size
 import android.view.Surface
 import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.constant.HANIME_MEDIA_HEADERS
@@ -107,12 +108,8 @@ class HanimePlayerController(
     /** 预加载的内核是否已就绪（可被 startVideo 直接续用）。 */
     private var preloadedReady = false
 
-    /**
-     * 本次内核以暂停方式准备（[reprepareKernel] 的 `startPaused`），就绪后须回到暂停态。
-     * 以暂停方式就绪时内核不会再上报 onPlaying，mpv 更不会补 onPaused，
-     * 控制器须在 [onPrepared] 自行收尾；每次 [reprepareKernel] 重新赋值。
-     */
-    private var resumePausedAfterPrepare = false
+    /** 最新播放意图。内核完成 seek、缓冲或渲染重配的回调可能晚于用户暂停。 */
+    private var playWhenReady = false
 
     /**
      * 媒体尚未经 [setMedia] 设置时收到的换源请求（页面模型先于加载状态到达，
@@ -182,6 +179,7 @@ class HanimePlayerController(
         posterUrl: String? = null,
     ) {
         this.savedProgressMs = savedProgressMs
+        playWhenReady = false
         hasRestoredProgress = false
         preloadedUrl = null
         preloadedReady = false
@@ -272,6 +270,7 @@ class HanimePlayerController(
         )
         if (preloadedUrl == quality.second && preloadedReady) {
             // 命中预加载：续用已就绪的内核（保留已缓冲数据）
+            playWhenReady = true
             preloadedUrl = null
             preloadedReady = false
             requestAudioFocus()
@@ -369,7 +368,7 @@ class HanimePlayerController(
 
             else -> {
                 // IDLE / COMPLETED / ERROR：回到海报态，作废预加载并按新链接重新预加载
-                _uiState.update { it.copy(state = PlayerState.IDLE) }
+                _uiState.update { it.copy(state = PlayerState.IDLE, hasVideoFrame = false) }
                 _progress.value = PlayerProgress()
                 preloadedUrl = null
                 preloadedReady = false
@@ -389,7 +388,8 @@ class HanimePlayerController(
     private fun reprepareKernel(positionMs: Long, startPaused: Boolean = false) {
         preloadedUrl = null
         preloadedReady = false
-        resumePausedAfterPrepare = startPaused
+        playWhenReady = !startPaused
+        _uiState.update { it.copy(hasVideoFrame = false) }
         kernel.release()
         kernel = PlayerKernelFactory.create(kernel.type, appContext)
         kernel.listener = this
@@ -408,12 +408,14 @@ class HanimePlayerController(
                 startPaused = startPaused,
             )
         )
+        surfaceSize?.let { kernel.onSurfaceSizeChanged(it.width, it.height) }
     }
 
     /**
      * 释放全部资源（内核、协程、音频焦点），页面销毁时调用，幂等。
      */
     fun release() {
+        playWhenReady = false
         preloadedUrl = null
         preloadedReady = false
         pendingVideoUrls = null
@@ -422,6 +424,7 @@ class HanimePlayerController(
         kernel.release()
         currentSurface?.release()
         currentSurface = null
+        surfaceSize = null
         scope.cancel()
     }
 
@@ -429,6 +432,7 @@ class HanimePlayerController(
 
     /** 播放；[PlayerState.COMPLETED] 时从头播放。 */
     fun play() {
+        playWhenReady = true
         requestAudioFocus()
         if (_uiState.value.state == PlayerState.COMPLETED) {
             if (kernel.type == KernelType.MpvPlayer) {
@@ -446,6 +450,7 @@ class HanimePlayerController(
 
     /** 暂停。 */
     fun pause() {
+        playWhenReady = false
         kernel.pause()
         _uiState.update { it.copy(state = PlayerState.PAUSED) }
     }
@@ -517,6 +522,7 @@ class HanimePlayerController(
 
     /** 当前持有的 Surface 包装，跨布局移动时复用。 */
     private var currentSurface: Surface? = null
+    private var surfaceSize: Size? = null
 
     /**
      * 视频输出 SurfaceTexture 就绪（或复用旧纹理）时挂载到内核。
@@ -531,39 +537,35 @@ class HanimePlayerController(
      * Surface 尺寸变化（MPV 内核需要同步 `android-surface-size`）。
      */
     fun onSurfaceSizeChanged(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        surfaceSize = Size(width, height)
         kernel.onSurfaceSizeChanged(width, height)
     }
 
     // ---------------- 内核事件 ----------------
+
+    override fun onVideoFrameReady() {
+        _uiState.update { if (it.hasVideoFrame) it else it.copy(hasVideoFrame = true) }
+    }
 
     override fun onPreparing() = Unit
 
     override fun onPrepared() {
         if (preloadedUrl != null) {
             // 预加载就绪：标记可续用，回填时长并按钳制规则预定位历史进度
-            resumePausedAfterPrepare = false
             preloadedReady = true
             onPreloadReady()
             return
         }
-        if (resumePausedAfterPrepare) {
-            // 暂停态换源就绪（如切换影片版本）：回到暂停态并按新文件刷新进度。
-            // 就绪前用户已点播放则不作处理，随后的 onPlaying 会正常进入播放态。
-            resumePausedAfterPrepare = false
-            if (!kernel.isPlaying) {
-                _uiState.update {
-                    if (it.state == PlayerState.PREPARING || it.state == PlayerState.BUFFERING) {
-                        it.copy(state = PlayerState.PAUSED)
-                    } else {
-                        it
-                    }
-                }
-                _progress.value = PlayerProgress(
-                    positionMs = kernel.currentPositionMs,
-                    durationMs = kernel.durationMs.takeIf { it > 0 } ?: _progress.value.durationMs,
-                    bufferedPercent = _progress.value.bufferedPercent,
-                )
-            }
+        val state = _uiState.value.state
+        if (!playWhenReady && (state == PlayerState.PREPARING || state == PlayerState.BUFFERING)) {
+            // 暂停态换源就绪时恢复暂停，并回填新文件的进度。
+            _uiState.update { it.copy(state = PlayerState.PAUSED) }
+            _progress.value = PlayerProgress(
+                positionMs = kernel.currentPositionMs,
+                durationMs = kernel.durationMs.takeIf { it > 0 } ?: _progress.value.durationMs,
+                bufferedPercent = _progress.value.bufferedPercent,
+            )
         }
     }
 
@@ -620,12 +622,14 @@ class HanimePlayerController(
     }
 
     override fun onBuffering() {
+        if (!playWhenReady) return
         _uiState.update { state ->
             if (state.state in BUFFERING_STATES) state.copy(state = PlayerState.BUFFERING) else state
         }
     }
 
     override fun onPlaying() {
+        if (!playWhenReady) return
         maybeRestoreWatchProgress()
         _uiState.update { it.copy(state = PlayerState.PLAYING) }
         startTicker()
@@ -790,5 +794,4 @@ private val BUFFERING_STATES = setOf(
     PlayerState.PREPARING,
     PlayerState.BUFFERING,
     PlayerState.PLAYING,
-    PlayerState.PAUSED,
 )

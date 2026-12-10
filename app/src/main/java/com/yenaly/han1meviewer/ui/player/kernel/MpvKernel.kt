@@ -100,11 +100,11 @@ class MpvKernel(
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** [prepare] 之前 setSurface 缓存的 surface，loadfile 后挂载。 */
-    private var pendingSurface: Surface? = null
-
-    /** 当前已 attach 的 surface。 */
+    /** 非持有者仅缓存本页的 surface，prepare 接管后再挂到全局 mpv。 */
     private var currentSurface: Surface? = null
+
+    @Volatile
+    private var requestedSurfaceSize: String? = null
 
     /** surface 未就绪时延迟加载的文件路径与请求。 */
     private var pendingPath: String? = null
@@ -450,6 +450,7 @@ class MpvKernel(
 
     override fun prepare(request: MediaRequest) {
         claimMpvOwnership()
+        currentSurface?.let { MPVLib.attachSurface(it) }
         init()
         if (request.url.isEmpty()) {
             Log.e(TAG, "视频链接为空")
@@ -531,6 +532,7 @@ class MpvKernel(
 
     override fun setSurface(surface: Surface?) {
         currentSurface = surface
+        if (myGeneration == 0L || myGeneration != mpvGeneration.get()) return
         if (surface != null) {
             MPVLib.attachSurface(surface)
             // surface 迟到：补上被延迟的 loadfile
@@ -547,10 +549,16 @@ class MpvKernel(
     }
 
     override fun onSurfaceSizeChanged(width: Int, height: Int) {
-        Log.d(TAG, "onSurfaceSizeChanged ${width}x$height")
-        // vo 渲染提示，允许延迟；同步写在核心繁忙时会阻塞到 ANR，移出主线程
+        val generation = myGeneration
+        if (generation == 0L || generation != mpvGeneration.get() || width <= 0 || height <= 0) return
+        val size = "${width}x$height"
+        if (requestedSurfaceSize == size) return
+        requestedSurfaceSize = size
+        // 只应用当前内核最近请求的尺寸，丢弃切页、重试前排队的旧请求。
         mpvControlThread.execute {
-            MPVLib.setPropertyString("android-surface-size", "${width}x$height")
+            if (generation == mpvGeneration.get() && requestedSurfaceSize == size) {
+                MPVLib.setPropertyString("android-surface-size", size)
+            }
         }
     }
 
@@ -585,6 +593,7 @@ class MpvKernel(
     }
 
     override fun release() {
+        requestedSurfaceSize = null
         stopStallWatchdog()
         cancelPrepareTimeout()
         fileActive = false
@@ -607,7 +616,7 @@ class MpvKernel(
         }
         mainHandler.postDelayed({ releaseCurrentPfd("mpv-release") }, 200)
         currentSurface = null
-        pendingSurface = null
+        myGeneration = 0L
         pendingPath = null
         pendingRequest = null
         listener = null
@@ -696,6 +705,7 @@ class MpvKernel(
                     }
 
                     MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART -> {
+                        if (fileActive) listener?.onVideoFrameReady()
                         // 暂停态也会发 RESTART（预加载初始化、暂停 seek、vo 重配）：
                         // 暂停中视为就绪，只有真正在播才上报 onPlaying
                         if (corePaused) {

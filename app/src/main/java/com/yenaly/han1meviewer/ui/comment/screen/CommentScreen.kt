@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -64,6 +66,7 @@ import com.yenaly.han1meviewer.ui.component.dialog.CommentReportDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
 import com.yenaly.han1meviewer.ui.component.list.PageContent
+import com.yenaly.han1meviewer.ui.component.list.forwardPlaceholderScroll
 import com.yenaly.han1meviewer.ui.component.video.VideoCommentCard
 import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.content.ErrorContent
@@ -97,6 +100,7 @@ fun CommentScreen(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
     onCommentScrollChange: (Int, Int) -> Unit = { _, _ -> },
+    headerScrollConnection: NestedScrollConnection? = null,
 ) {
     val state by commentStateFlow.collectAsStateWithLifecycle()
     val comments = state.dataOrNull?.items?.videoComment.orEmpty()
@@ -242,14 +246,18 @@ fun CommentScreen(
                         end = paddingValues.calculateEndPadding(layoutDirection),
                     )
             ) {
-                // 评论列表主体。下拉刷新常驻——头部折叠态的下拉由外层折叠头
-                // 在 preScroll 阶段优先拦截（父层先于子组件），不会触达这里的
-                // PullToRefresh，无需按折叠状态切换容器（切换会导致整个列表
-                // 重组重建，滚动折叠时列表闪烁）。
+                // 竖屏播放时把头部连接放到刷新容器内侧，评论滚到顶后先展开播放器，
+                // 剩余的下拉距离再交给刷新。
                 @Composable
                 fun BoxScope.ListBody() {
                     val loadError = state is PageState.Error && sortedComments.isEmpty()
                     PageContent(
+                        modifier = if (headerScrollConnection != null) {
+                            Modifier
+                                .fillMaxSize()
+                                .nestedScroll(headerScrollConnection)
+                                .forwardPlaceholderScroll(sortedComments.isEmpty())
+                        } else Modifier,
                         isLoading = state is PageState.Loading && sortedComments.isEmpty(),
                         isError = loadError,
                         isEmpty = sortedComments.isEmpty(),

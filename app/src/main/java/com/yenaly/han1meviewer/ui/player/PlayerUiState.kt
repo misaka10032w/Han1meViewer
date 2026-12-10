@@ -70,6 +70,9 @@ data class PlayerUiState(
     /** 视频像素高，未就绪为 0。 */
     val videoHeight: Int = 0,
 
+    /** 当前媒体的渲染输出已有画面，包括预加载时的暂停帧。 */
+    val hasVideoFrame: Boolean = false,
+
     /** 封面 URL，起播前展示。 */
     val posterUrl: String? = null,
 

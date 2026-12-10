@@ -104,6 +104,7 @@ import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
 import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
+import com.yenaly.han1meviewer.ui.component.list.forwardPlaceholderScroll
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyRow
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
@@ -211,13 +212,14 @@ fun VideoIntroductionScreen(
     onAutoPlayNextChange: (Boolean) -> Unit = {},
 ) {
     val maxScreenWidth = LocalWindowInfo.current.containerSize.width.dp
+    val currentVideo = video ?: (state as? PageState.Success)?.info
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = maxScreenWidth)
+            .forwardPlaceholderScroll(currentVideo == null && LocalVideoHeaderScrollConnection.current != null),
     ) {
-        val currentVideo = video ?: (state as? PageState.Success)?.info
         val loadingHint = rememberRandomLoadingHint()
         when {
             currentVideo != null -> VideoIntroductionContent(

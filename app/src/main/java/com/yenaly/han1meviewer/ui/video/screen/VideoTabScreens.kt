@@ -37,6 +37,7 @@ import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.comment.screen.ChildCommentScreen
 import com.yenaly.han1meviewer.ui.comment.screen.CommentScreen
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.list.forwardPlaceholderScroll
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
@@ -173,37 +174,30 @@ fun RenderVideoRelatedContent(
     val relatedVideos = video?.relatedHanimes.orEmpty()
 
     HanimeTheme {
-        when {
-            video == null && videoState is PageState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
+        if (relatedVideos.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .forwardPlaceholderScroll(LocalVideoHeaderScrollConnection.current != null),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (video == null && videoState is PageState.Loading) {
                     LoadingContent()
-                }
-            }
-
-            relatedVideos.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
+                } else {
                     EmptyContent(hint = stringResource(R.string.here_is_empty))
                 }
             }
-
-            else -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding(),
-                ) {
-                    RelatedVideosSection(
-                        videos = relatedVideos,
-                        onOpenVideo = onOpenVideo,
-                    )
-                }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding(),
+            ) {
+                RelatedVideosSection(
+                    videos = relatedVideos,
+                    onOpenVideo = onOpenVideo,
+                )
             }
         }
     }
@@ -291,6 +285,7 @@ fun RenderVideoCommentContent(
         }
 
         CommentScreen(
+            headerScrollConnection = LocalVideoHeaderScrollConnection.current,
             commentStateFlow = viewModel.videoCommentStateFlow,
             currentSortType = viewModel.currentSortType,
             reportReasons = viewModel.reportReason,
