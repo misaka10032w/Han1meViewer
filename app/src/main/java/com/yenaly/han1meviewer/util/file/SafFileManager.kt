@@ -422,6 +422,7 @@ object SafFileManager {
     enum class ImportFailureReason {
         INVALID_FOLDER_NAME,
         MISSING_INFO_JSON,
+        MISSING_VIDEO,
         IMPORT_EXCEPTION,
     }
 
@@ -476,7 +477,7 @@ object SafFileManager {
                             if (inputStream == null) {
                                 failure = ImportFailure(videoCode, ImportFailureReason.MISSING_INFO_JSON)
                             } else {
-                                inputStream.use { input ->
+                                inputStream.use readInfo@{ input ->
                                     val json = input.bufferedReader().use { it.readText() }
                                     val jsonObj =
                                         Json.parseToJsonElement(json).jsonObject
@@ -487,14 +488,19 @@ object SafFileManager {
                                     val videoUrls = jsonObj["videoUrls"]?.jsonObject
 
                                     // 获取视频文件的 DocumentFile
-                                    val videoFile = folderDoc.listFiles()
-                                        .firstOrNull { file ->
-                                            file.isFile && file.name?.substringAfterLast('.', "")
-                                                ?.lowercase() in VIDEO_EXTENSIONS
-                                        }
+                                    val files = folderDoc.listFiles()
+                                    val videoFile = files.firstOrNull { file ->
+                                        file.isFile && file.name?.substringAfterLast('.', "")
+                                            ?.lowercase() in VIDEO_EXTENSIONS &&
+                                                documentSize(context, file.uri) != 0L
+                                    }
+                                    if (videoFile == null) {
+                                        failure = ImportFailure(videoCode, ImportFailureReason.MISSING_VIDEO)
+                                        return@readInfo
+                                    }
                                     // 文件名格式：{title}_{quality}.{suffix}。
                                     // 旧逻辑只认「数字P」，4K 文件会被识别成 unknow，导致本地播放丢失清晰度。
-                                    val videoName = videoFile?.name
+                                    val videoName = videoFile.name
                                     val qualityFromInfo = videoUrls?.keys?.firstOrNull { quality ->
                                         videoName?.substringBeforeLast('.')
                                             ?.endsWith("_$quality") == true
@@ -511,16 +517,16 @@ object SafFileManager {
                                         ?.content
 
                                     // 获取封面文件的 DocumentFile
-                                    val coverFile = folderDoc.listFiles()
+                                    val coverFile = files
                                         .firstOrNull { file ->
                                             file.isFile && file.name?.substringAfterLast('.', "")
                                                 ?.lowercase() in IMAGE_EXTENSIONS
                                         }
 
-                                    val videoUri = videoFile?.uri?.toString() ?: ""
+                                    val videoUri = videoFile.uri.toString()
                                     val coverUri = coverFile?.uri?.toString()
-                                    val videoLength = videoFile?.length() ?: 0L
-                                    currentName = videoFile?.name ?: videoCode
+                                    val videoLength = videoFile.length()
+                                    currentName = videoName ?: videoCode
                                     val existing = dao.find(videoCode)
                                     if (existing != null) {
                                         val updated = existing.copy(

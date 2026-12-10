@@ -633,6 +633,7 @@ Recommendations are as follows:\n
     <string name="import_fail_count">Failed %d</string>
     <string name="import_fail_reason_invalid_name">Invalid folder name</string>
     <string name="import_fail_reason_missing_info">Missing info.json</string>
+    <string name="import_fail_reason_missing_video">Video file is missing or empty</string>
     <string name="import_fail_reason_exception">Failed to read or parse</string>
     <string name="import_fail_suggestion">Please check the corresponding folders to make sure they contain info.json and the video files (xxx.mp4, xxx.png). Missing or corrupted files will cause the import to fail.</string>
     <string name="select_custom_directory">Please select a custom directory first</string>

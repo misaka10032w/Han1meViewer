@@ -216,6 +216,8 @@ fun DownloadRouteScreen(
                                     stringResource(R.string.import_fail_reason_invalid_name)
                                 ImportFailureReason.MISSING_INFO_JSON ->
                                     stringResource(R.string.import_fail_reason_missing_info)
+                                ImportFailureReason.MISSING_VIDEO ->
+                                    stringResource(R.string.import_fail_reason_missing_video)
                                 ImportFailureReason.IMPORT_EXCEPTION ->
                                     stringResource(R.string.import_fail_reason_exception)
                             }
