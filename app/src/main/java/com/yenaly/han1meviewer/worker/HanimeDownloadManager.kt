@@ -67,7 +67,8 @@ object HanimeDownloadManager {
             downloadChannel.trySend(DownloadMsg.ProcessNext)
         }
 
-    private val workManager = WorkManager.getInstance(applicationContext)
+    // 若在类加载时就取值，仅引用本对象都会抛 ExceptionInInitializerError，让崩溃页进程自己先崩掉
+    private val workManager: WorkManager by lazy { WorkManager.getInstance(applicationContext) }
 
     // 信号量限制同时下载的任务数量
     private var semaphore: Semaphore = Semaphore(1)
