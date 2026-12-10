@@ -32,6 +32,9 @@ class PagedListLoader<P : Any>(
     private val _state = MutableStateFlow<PageState<PagedList<P>>>(PageState.Loading)
     val state: StateFlow<PageState<PagedList<P>>> = _state.asStateFlow()
 
+    private data class LoadRequest(val page: Int, val replace: Boolean, val userRefresh: Boolean)
+
+    private var lastRequest: LoadRequest? = null
     private var totalPages = 1
     private var job: Job? = null
 
@@ -48,15 +51,21 @@ class PagedListLoader<P : Any>(
             snapshot == null -> PageState.Loading
             else -> PageState.Success(snapshot, isRefreshing = true)
         }
-        load(page = 1, replace = true, userRefresh = snapshot != null)
+        load(LoadRequest(page = 1, replace = true, userRefresh = snapshot != null))
     }
 
     fun loadMore() {
         val current = _state.value
-        if (!current.canLoadMore) return
         val paged = current.dataOrNull ?: return
-        _state.value = PageState.Success(paged, isNextPageLoading = true)
-        load(page = paged.page + 1, replace = false, userRefresh = false)
+        val request = when {
+            current is PageState.Error -> lastRequest ?: return
+            current.canLoadMore -> LoadRequest(page = paged.page + 1, replace = false, userRefresh = false)
+            else -> return
+        }
+        _state.value = PageState.Success(
+            paged, isRefreshing = request.userRefresh, isNextPageLoading = !request.userRefresh,
+        )
+        load(request)
     }
 
     /** 跳到指定页并替换内容；[keepVisible] 为 true 时加载期间保留旧页而不是显示 Loading。 */
@@ -64,7 +73,7 @@ class PagedListLoader<P : Any>(
         if (isBusy) return
         val snapshot = _state.value.dataOrNull?.takeIf { keepVisible }
         _state.value = if (snapshot != null) PageState.Success(snapshot, isNextPageLoading = true) else PageState.Loading
-        load(page = page, replace = true, userRefresh = false)
+        load(LoadRequest(page = page, replace = true, userRefresh = false))
     }
 
     fun clear() {
@@ -86,7 +95,9 @@ class PagedListLoader<P : Any>(
         _state.value = PageState.Success(PagedList(payload, page = 1, hasMore = false))
     }
 
-    private fun load(page: Int, replace: Boolean, userRefresh: Boolean) {
+    private fun load(request: LoadRequest) {
+        lastRequest = request
+        val (page, replace, userRefresh) = request
         job?.cancel()
         job = scope.launch {
             try {
