@@ -8,6 +8,7 @@ import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
 import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.isMainProcess
 import com.yenaly.han1meviewer.di.ApplicationScope
 import com.yenaly.han1meviewer.logic.NetworkRepo
 import com.yenaly.han1meviewer.logic.model.github.Latest
@@ -69,36 +70,39 @@ class AppSession @Inject constructor(
     val pendingUpdateDialog = _pendingUpdateDialog.asSharedFlow()
 
     init {
-        // 本类在 Application 字段注入期间被构造，而 WorkManager 按需初始化会读取同一阶段的 hiltWorkerFactory；
-        // 推迟到当前主线程消息（整个 onCreate 注入）之后再触碰 WorkManager
-        scope.launch(Dispatchers.Main) {
-            // 清掉残留的更新任务，防止每次启动都弹出旧的更新请求
-            workManager.pruneWork()
+        // 保护crashX，防止其也崩溃
+        if (context.isMainProcess()) {
+            // 本类在 Application 字段注入期间被构造，而 WorkManager 按需初始化会读取同一阶段的 hiltWorkerFactory；
+            // 推迟到当前主线程消息（整个 onCreate 注入）之后再触碰 WorkManager
+            scope.launch(Dispatchers.Main) {
+                // 清掉残留的更新任务，防止每次启动都弹出旧的更新请求
+                workManager.pruneWork()
 
-            scope.launch(Dispatchers.IO) {
-                HanimeDownloadManager.init()
-            }
+                scope.launch(Dispatchers.IO) {
+                    HanimeDownloadManager.init()
+                }
 
-            scope.launch {
-                sessionStore.isLoggedIn.collect { isLogin ->
-                    Log.d("LoginState", "isLogin: $isLogin")
-                    if (!isLogin) _csrfToken.value = null
-                    Firebase.crashlytics.setCustomKeys {
-                        key(FirebaseConstants.LOGIN_STATE, isLogin)
+                scope.launch {
+                    sessionStore.isLoggedIn.collect { isLogin ->
+                        Log.d("LoginState", "isLogin: $isLogin")
+                        if (!isLogin) _csrfToken.value = null
+                        Firebase.crashlytics.setCustomKeys {
+                            key(FirebaseConstants.LOGIN_STATE, isLogin)
+                        }
                     }
                 }
-            }
 
-            scope.launch {
-                HUpdateWorker.collectOutput(context)
-            }
+                scope.launch {
+                    HUpdateWorker.collectOutput(context)
+                }
 
-            scope.launch(Dispatchers.IO) {
-                HanimeDownloadWorker.getRunningWorkInfoCount(context).collect { count ->
-                    Log.d(HanimeDownloadWorker.TAG, "getRunningWorkInfoCount: $count")
-                    _runningWorkInfoCountFlow.value = count
-                    Firebase.crashlytics.setCustomKeys {
-                        key(FirebaseConstants.RUNNING_DOWNLOAD_WORK_COUNT, count)
+                scope.launch(Dispatchers.IO) {
+                    HanimeDownloadWorker.getRunningWorkInfoCount(context).collect { count ->
+                        Log.d(HanimeDownloadWorker.TAG, "getRunningWorkInfoCount: $count")
+                        _runningWorkInfoCountFlow.value = count
+                        Firebase.crashlytics.setCustomKeys {
+                            key(FirebaseConstants.RUNNING_DOWNLOAD_WORK_COUNT, count)
+                        }
                     }
                 }
             }
