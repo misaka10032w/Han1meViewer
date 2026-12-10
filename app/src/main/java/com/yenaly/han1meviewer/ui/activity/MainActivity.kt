@@ -33,8 +33,10 @@ import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.BaseFragmentActivity
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.network.SiteRotationMonitor
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.session.logout
+import com.yenaly.han1meviewer.logic.session.logoutAndPersist
 import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.feedback.ActionPrompts
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -74,6 +76,10 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
     var showLogoutConfirm by mutableStateOf(false)
         private set
     private var logoutCloseCurrentPage = false
+
+    /** 检测到站点域名轮换时的新站点地址，非空即弹确认框；见 [SiteRotationMonitor]。 */
+    var rotatedSite by mutableStateOf<String?>(null)
+        private set
 
     companion object {
         private const val REQUEST_WRITE_EXTERNAL_STORAGE = 1234
@@ -152,6 +158,7 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
             initData()
         }
         val launchIntent = intent
+        observeSiteRotation()
         lifecycleScope.launch {
             pendingNavigationRequests.subscriptionCount.first { it > 0 }
             pendingNavigationRequests.emit(launchIntent)
@@ -290,6 +297,44 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
     fun gotoLoginActivity() {
         val intent = Intent(this, LoginActivity::class.java)
         loginDataLauncher.launch(intent)
+    }
+
+    /** 站点域名探测轮换，部分站点会302跳转到最新的域名 */
+    private fun observeSiteRotation() {
+        lifecycleScope.launch {
+            SiteRotationMonitor.proposedSite.collect { rotatedSite = it }
+        }
+    }
+
+    fun dismissSiteRotation() = SiteRotationMonitor.dismiss()
+
+    /**
+     * 确认更换到轮换后的新域名：写入设置并登出（登录态绑在旧域名的 cookie 上，换域名后无法延续），
+     * 再重启进程让新地址生效。与 [switchSite] 一样须等设置落盘后再重启，否则新域名可能来不及保存。
+     */
+    fun confirmSiteRotation() {
+        val newSite = rotatedSite ?: return
+        SiteRotationMonitor.dismiss()
+        HAnalytics.logEvent(
+            FirebaseConstants.EVENT_SITE_SWITCH,
+            FirebaseConstants.PARAM_FROM_URL to Preferences.baseUrl,
+            FirebaseConstants.PARAM_TO_URL to newSite,
+        )
+        lifecycleScope.launch {
+            AppDataStore.settings.update { s ->
+                s.copy(
+                    network = s.network.let { n ->
+                        // 启用自定义镜像站时生效地址是 customMirrorSite（baseUrl 由它算出），只改它
+                        if (n.useCustomMirrorSite) n.copy(customMirrorSite = newSite)
+                        else n.copy(domainName = newSite, selectedBaseUrl = newSite)
+                    }
+                )
+            }
+            logoutAndPersist()
+            Handler(Looper.getMainLooper()).postDelayed({
+                ActivityManager.restart(killProcess = true)
+            }, 500)
+        }
     }
 
     fun requestLogout(closeCurrentPageOnConfirm: Boolean) {

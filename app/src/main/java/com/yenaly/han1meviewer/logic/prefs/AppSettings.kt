@@ -60,6 +60,13 @@ data class NetworkSettings(
     val homeUrl: String
         get() = if (useCustomMirrorSite && customMirrorSite.isNotBlank()) customMirrorSite else baseUrl
 
+    /**
+     * 用户实际配置的站点地址：启用自定义镜像站时为 [customMirrorSite]，否则为 [domainName]。
+     * 与 [baseUrl] 的区别是未经派生——[baseUrl] 可能已按 [appendCustomMirrorPath] 去掉路径、补了结尾斜杠，
+     */
+    val userConfiguredUrl: String
+        get() = if (useCustomMirrorSite && customMirrorSite.isNotBlank()) customMirrorSite else domainName
+
     private fun String.toRetrofitBaseUrl(): String = if (endsWith('/')) this else "$this/"
 
     private fun String.toRootUrl(): String {

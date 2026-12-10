@@ -167,6 +167,10 @@ object Preferences {
     val baseUrl: String
         get() = s.network.baseUrl
 
+    /** 用户实际配置的站点地址（未经 baseUrl 的派生，保留原始路径），用于站点域名轮换时原样换域名。 */
+    val userConfiguredSiteUrl: String
+        get() = s.network.userConfiguredUrl
+
     val homeUrl: String
         get() = s.network.homeUrl
 

@@ -211,6 +211,19 @@ fun MainActivityContent(
             )
         }
 
+        // 站点域名轮换：跟随跳转后的最终域名与配置不一致，询问是否更换
+        activity.rotatedSite?.let { newSite ->
+            ConfirmDialog(
+                visible = true,
+                title = stringResource(R.string.site_rotation_title),
+                message = stringResource(R.string.site_rotation_message, newSite),
+                confirmText = stringResource(R.string.sure),
+                dismissText = stringResource(R.string.no),
+                onConfirm = { activity.confirmSiteRotation() },
+                onDismiss = { activity.dismissSiteRotation() },
+            )
+        }
+
         if (activity.showLogoutConfirm) {
             ConfirmDialog(
                 visible = true,

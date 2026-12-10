@@ -820,6 +820,8 @@
     <string name="version_check_failed">\n⚠️ 版本检查失败</string>
     <string name="switch_site">切换站点</string>
     <string name="confirm_switch_site">确定要切换站点吗？</string>
+    <string name="site_rotation_title">站点已更换域名</string>
+    <string name="site_rotation_message">检测到当前站点已跳转到新域名：\n%1$s\n\n是否更换？更换后将重启应用，并需要重新登录。</string>
     <string name="disable_predictive_back_title">关闭预测性返回动画</string>
     <string name="disable_predictive_back_summary">关闭后，返回手势拖动过程中不再播放页面预览动画，松手后仍会正常返回</string>
     <string name="play_trailer">播放预告</string>
