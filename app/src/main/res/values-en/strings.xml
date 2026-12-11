@@ -966,7 +966,6 @@ Recommendations are as follows:\n
     <string name="not_wifi_confirm">Continue</string>
 
     <!-- ====== Year in Review ====== -->
-    <string name="yr_title">Year in Review</string>
     <string name="yr_report_of_year">Year in Review %1$d</string>
     <string name="yr_swipe_up_hint">Swipe up to begin</string>
     <string name="yr_swipe_next_hint">Swipe up to continue</string>
@@ -1207,8 +1206,6 @@ Recommendations are as follows:\n
     <string name="yr_poster_save_failed">Failed to save poster</string>
     <string name="yr_poster_share_failed">Failed to share</string>
 
-    <string name="yr_profile_entry_desc">Your Year in Review for %1$d is ready</string>
-    <string name="yr_profile_entry_desc_offseason">Revisit your Year in Review for %1$d</string>
     <string name="yr_banner_title">Your Year in Review for %1$d is here</string>
     <string name="yr_banner_sub">What you watched, how many times you came, it\'s all in the notebook</string>
     <string name="yr_banner_cta">View now</string>

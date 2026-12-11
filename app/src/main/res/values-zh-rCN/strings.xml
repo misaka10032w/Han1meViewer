@@ -970,7 +970,6 @@
     <string name="not_wifi_confirm">继续播放</string>
 
     <!-- ====== 年度总结 Year in Review ====== -->
-    <string name="yr_title">年度总结</string>
     <string name="yr_report_of_year">%1$d 年度报告</string>
     <string name="yr_swipe_up_hint">上滑开启</string>
     <string name="yr_swipe_next_hint">上滑继续</string>
@@ -1207,8 +1206,6 @@
     <string name="yr_poster_save_failed">海报保存失败</string>
     <string name="yr_poster_share_failed">分享失败</string>
 
-    <string name="yr_profile_entry_desc">%1$d 年度报告已上线</string>
-    <string name="yr_profile_entry_desc_offseason">回看你的 %1$d 年度报告</string>
     <string name="yr_banner_title">%1$d 年度总结已上线</string>
     <string name="yr_banner_sub">这一年看了啥、冲了几次，都帮你记在小本本上了</string>
     <string name="yr_banner_cta">立即查看</string>
