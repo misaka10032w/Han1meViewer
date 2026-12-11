@@ -301,3 +301,35 @@ data class YearInReviewReport(
     /** 观影与打卡都没有：整份报告只能显示空状态。 */
     val isEmpty: Boolean get() = watch.count == 0 && checkIn.total == 0
 }
+
+/**
+ * 用续链后的地址替换对应影片的封面；没变化或续链失败的影片保持原样。
+ * 页面裁剪不依赖封面地址，所以调用方无需重新计算页面列表。
+ */
+fun YearInReviewReport.withRefreshedCovers(refreshed: Map<String, String>): YearInReviewReport {
+    if (refreshed.isEmpty()) return this
+    fun CoverRef.withFresh(): CoverRef = refreshed[videoCode]?.let { copy(coverUrl = it) } ?: this
+    return copy(
+        watch = watch.copy(
+            covers = watch.covers.map { it.withFresh() },
+            topVideos = watch.topVideos.map { video ->
+                refreshed[video.videoCode]?.let { video.copy(coverUrl = it) } ?: video
+            },
+            earliest = watch.earliest?.withFresh(),
+        ),
+        sideDish = sideDish?.let { dish ->
+            refreshed[dish.videoCode]?.let { dish.copy(coverUrl = it) } ?: dish
+        },
+        download = download.copy(covers = download.covers.map { it.withFresh() }),
+    )
+}
+
+/** 报告中该影片当前使用的封面地址（封面墙 / 翻牌榜 / 最早记录 / 下载 / 配菜里任一处）。 */
+fun YearInReviewReport.coverUrlOf(videoCode: String): String? {
+    watch.covers.firstOrNull { it.videoCode == videoCode }?.let { return it.coverUrl }
+    watch.topVideos.firstOrNull { it.videoCode == videoCode }?.let { return it.coverUrl }
+    watch.earliest?.takeIf { it.videoCode == videoCode }?.let { return it.coverUrl }
+    download.covers.firstOrNull { it.videoCode == videoCode }?.let { return it.coverUrl }
+    sideDish?.takeIf { it.videoCode == videoCode }?.let { return it.coverUrl }
+    return null
+}

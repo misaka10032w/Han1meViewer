@@ -57,6 +57,10 @@ abstract class WatchHistoryDao {
     @Query("UPDATE WatchHistoryEntity SET progress = :progress WHERE videoCode = :videoCode")
     abstract suspend fun updateProgress(videoCode: String, progress: Long)
 
+    /** 续链：只换封面地址，不动其它列（整行覆盖会用旧快照冲掉期间变化的进度 / 已看标记）。 */
+    @Query("UPDATE WatchHistoryEntity SET coverUrl = :coverUrl WHERE videoCode = :videoCode")
+    abstract suspend fun updateCoverUrl(videoCode: String, coverUrl: String): Int
+
     /**
      * 同一次觀看被視為同一會話的最大間隔：影片頁回到前台時 StateFlow 會重發 Success，
      * 此間隔內的重複寫入只刷新 [WatchHistoryEntity.watchDate]，不累加 [WatchHistoryEntity.watchCount]。

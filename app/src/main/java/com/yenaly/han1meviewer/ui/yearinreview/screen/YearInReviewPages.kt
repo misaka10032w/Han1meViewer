@@ -54,6 +54,7 @@ import com.yenaly.han1meviewer.ui.yearinreview.component.BigNumber
 import com.yenaly.han1meviewer.ui.yearinreview.component.CountChipFlow
 import com.yenaly.han1meviewer.ui.yearinreview.component.CoverRow
 import com.yenaly.han1meviewer.ui.yearinreview.component.CoverWall
+import com.yenaly.han1meviewer.ui.yearinreview.component.LocalCoverLoadFailed
 import com.yenaly.han1meviewer.ui.yearinreview.component.HChanBubble
 import com.yenaly.han1meviewer.ui.yearinreview.component.HeroCover
 import com.yenaly.han1meviewer.ui.yearinreview.component.HourHeatStrip
@@ -457,6 +458,7 @@ fun ChronoPage(report: YearInReviewReport, reveal: RevealState) {
 
 @Composable
 fun TastePage(report: YearInReviewReport, reveal: RevealState, onOpenVideo: (String) -> Unit) {
+    val onCoverFailed = LocalCoverLoadFailed.current
     val watch = report.watch
     YearInReviewPageLayout(
         reveal = reveal,
@@ -522,6 +524,7 @@ fun TastePage(report: YearInReviewReport, reveal: RevealState, onOpenVideo: (Str
                                 placeholder = placeholder,
                                 error = error,
                                 contentScale = ContentScale.Crop,
+                                onLoadFailed = onCoverFailed?.let { report -> { report(video.videoCode) } },
                             )
                         }
                     }

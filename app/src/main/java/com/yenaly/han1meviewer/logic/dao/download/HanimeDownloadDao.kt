@@ -116,6 +116,10 @@ abstract class HanimeDownloadDao {
     @Query("UPDATE HanimeDownloadEntity SET downloadedLength = :downloadedLength WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
     abstract suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long)
 
+    /** 续链：只换远端封面地址（本地封面 [HanimeDownloadEntity.coverUri] 不受影响）。 */
+    @Query("UPDATE HanimeDownloadEntity SET coverUrl = :coverUrl WHERE (`videoCode` = :videoCode)")
+    abstract suspend fun updateCoverUrl(videoCode: String, coverUrl: String)
+
     @Query("UPDATE HanimeDownloadEntity SET state = :state WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
     abstract suspend fun updateState(videoCode: String, quality: String, state: DownloadState)
 

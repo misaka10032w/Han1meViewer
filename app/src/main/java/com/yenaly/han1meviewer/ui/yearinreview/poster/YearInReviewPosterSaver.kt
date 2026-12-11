@@ -15,10 +15,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import coil3.BitmapImage
+import coil3.request.ErrorResult
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import com.yenaly.han1meviewer.ui.yearinreview.model.CoverRef
+import com.yenaly.han1meviewer.util.net.CoverUrls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -94,20 +96,33 @@ object YearInReviewPosterSaver {
  * 用软件位图，这样能被GraphicsLayer 记录并在导出时读回。
  */
 @Composable
-fun rememberPosterCovers(covers: List<CoverRef>): State<List<ImageBitmap>> {
+fun rememberPosterCovers(
+    covers: List<CoverRef>,
+    onCoverFailed: ((String) -> Unit)? = null,
+): State<List<ImageBitmap>> {
     val context = LocalContext.current
     val imageLoader = context.imageLoader
-    return produceState(initialValue = emptyList(), covers) {
+    return produceState(initialValue = emptyList(), covers, onCoverFailed) {
         value = covers.take(6).mapNotNull { ref ->
             if (ref.coverUrl.isBlank()) return@mapNotNull null
-            runCatching {
+            // 与 RetryableImage 共用稳定缓存键：别处加载过的封面这里直接命中磁盘缓存
+            val cacheKey = CoverUrls.stableCacheKey(ref.coverUrl)
+            val result = runCatching {
                 val request = ImageRequest.Builder(context)
                     .data(ref.coverUrl)
                     .size(480, 270)
                     .allowHardware(false)
+                    .apply {
+                        if (cacheKey != null) {
+                            memoryCacheKey(cacheKey)
+                            diskCacheKey(cacheKey)
+                        }
+                    }
                     .build()
-                (imageLoader.execute(request).image as? BitmapImage)?.bitmap?.asImageBitmap()
+                imageLoader.execute(request)
             }.getOrNull()
+            if (result is ErrorResult) onCoverFailed?.invoke(ref.videoCode)
+            (result?.image as? BitmapImage)?.bitmap?.asImageBitmap()
         }
     }
 }

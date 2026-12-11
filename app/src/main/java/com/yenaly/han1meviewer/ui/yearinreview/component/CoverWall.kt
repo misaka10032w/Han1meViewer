@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,9 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.video.RetryableImage
 import com.yenaly.han1meviewer.ui.yearinreview.model.CoverRef
 
+/** 封面加载失败（重试耗尽）时的回调，参数为影片代码；由年度总结页提供，用于续链。 */
+val LocalCoverLoadFailed = compositionLocalOf<((String) -> Unit)?> { null }
+
 /** 单张封面：网络地址或本地路径均可。 */
 @Composable
 private fun CoverTile(
@@ -39,6 +43,7 @@ private fun CoverTile(
     showTitle: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
+    val onCoverFailed = LocalCoverLoadFailed.current
     val shape = RoundedCornerShape(14.dp)
     Surface(
         modifier = modifier
@@ -60,6 +65,7 @@ private fun CoverTile(
                     placeholder = placeholder,
                     error = error,
                     contentScale = ContentScale.Crop,
+                    onLoadFailed = onCoverFailed?.let { report -> { report(cover.videoCode) } },
                 )
             }
             if (showTitle) {

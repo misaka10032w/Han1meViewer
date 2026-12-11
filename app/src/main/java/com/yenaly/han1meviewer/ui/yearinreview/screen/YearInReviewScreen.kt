@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,6 +82,7 @@ import com.yenaly.han1meviewer.ui.component.content.LoadingContent
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
 import com.yenaly.han1meviewer.ui.yearinreview.component.IllustrationCard
+import com.yenaly.han1meviewer.ui.yearinreview.component.LocalCoverLoadFailed
 import com.yenaly.han1meviewer.ui.yearinreview.component.RevealState
 import com.yenaly.han1meviewer.ui.yearinreview.component.YearInReviewBackground
 import com.yenaly.han1meviewer.ui.yearinreview.component.reveal
@@ -121,7 +123,10 @@ fun YearInReviewScreen(
 
     val ready = uiState as? YearInReviewUiState.Ready
     val report = ready?.report
-    val posterCovers by rememberPosterCovers(report?.watch?.covers.orEmpty())
+    val posterCovers by rememberPosterCovers(
+        covers = report?.watch?.covers.orEmpty(),
+        onCoverFailed = viewModel::refreshCover,
+    )
 
     val savedText = stringResource(R.string.yr_poster_saved)
     val saveFailedText = stringResource(R.string.yr_poster_save_failed)
@@ -182,6 +187,8 @@ fun YearInReviewScreen(
         }
     }
 
+    // 封面加载失败（CDN 410 等）时由各封面组件回调到这里续链
+    CompositionLocalProvider(LocalCoverLoadFailed provides viewModel::refreshCover) {
     Box(modifier = Modifier.fillMaxSize()) {
         if (report != null) {
             PosterExportLayer(state = posterState, report = report, covers = posterCovers, userName = userName)
@@ -216,6 +223,7 @@ fun YearInReviewScreen(
                 userName = userName,
             )
         }
+    }
     }
 }
 

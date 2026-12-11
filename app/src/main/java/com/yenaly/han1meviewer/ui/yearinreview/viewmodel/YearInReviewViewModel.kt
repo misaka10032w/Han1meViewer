@@ -3,15 +3,21 @@ package com.yenaly.han1meviewer.ui.yearinreview.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yenaly.han1meviewer.constant.FirebaseConstants
+import android.util.Log
 import com.yenaly.han1meviewer.logic.DatabaseRepo
+import com.yenaly.han1meviewer.ui.yearinreview.CoverLinkRefresher
+import com.yenaly.han1meviewer.ui.yearinreview.CoverRefreshOutcome
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewCalculator
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewSeason
 import com.yenaly.han1meviewer.ui.yearinreview.model.YearInReviewInput
 import com.yenaly.han1meviewer.ui.yearinreview.model.YearInReviewReport
 import com.yenaly.han1meviewer.ui.yearinreview.model.YearInReviewUiState
+import com.yenaly.han1meviewer.ui.yearinreview.model.coverUrlOf
+import com.yenaly.han1meviewer.ui.yearinreview.model.withRefreshedCovers
 import com.yenaly.han1meviewer.ui.yearinreview.model.buildYearInReviewPages
 import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import com.yenaly.han1meviewer.util.net.CoverUrls
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +57,13 @@ class YearInReviewViewModel @Inject constructor() : ViewModel() {
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 
+    /** 封面续链：只服务于本页用到的封面资源。 */
+    private val coverRefresher = CoverLinkRefresher()
+
+    private companion object {
+        const val TAG = "YearInReview"
+    }
+
     init {
         HAnalytics.logEvent(FirebaseConstants.EVENT_YEAR_IN_REVIEW_OPEN)
         load(YearInReviewSeason.defaultReportYear(today))
@@ -69,6 +82,36 @@ class YearInReviewViewModel @Inject constructor() : ViewModel() {
                 YearInReviewUiState.Ready(report, buildYearInReviewPages(report))
             }
         }
+    }
+
+    /**
+     * 封面加载失败（CDN 返回 410）时由页面回调。
+     *
+     * 只有令牌确实已过期才去影片页换新地址并原地刷新；未过期时的失败是 CDN 边缘节点的瞬时拒绝，
+     * 站点此时返回的还是同一个令牌，刷新没有意义，留给图片组件自身的重试和下次进入页面。
+     * 近期已尝试过的影片由续链器去重，不会反复请求。
+     */
+    fun refreshCover(videoCode: String) {
+        val current = _uiState.value as? YearInReviewUiState.Ready ?: return
+        val staleUrl = current.report.coverUrlOf(videoCode) ?: return
+        val now = System.currentTimeMillis()
+        if (!CoverUrls.isExpired(staleUrl, now)) return
+        viewModelScope.launch {
+            val outcome = coverRefresher.refresh(videoCode, staleUrl, now)
+            logRefreshFailures(listOf(videoCode to outcome))
+            if (outcome.url == staleUrl) return@launch
+            val latest = _uiState.value as? YearInReviewUiState.Ready ?: return@launch
+            _uiState.value = YearInReviewUiState.Ready(
+                report = latest.report.withRefreshedCovers(mapOf(videoCode to outcome.url)),
+                pages = latest.pages,
+            )
+        }
+    }
+
+    /** 只记录真正失败的续链（带原因）；命中冷却的重复回调不记录。 */
+    private fun logRefreshFailures(outcomes: List<Pair<String, CoverRefreshOutcome>>) {
+        val failures = outcomes.mapNotNull { [code, outcome] -> outcome.error?.let { "$code -> $it" } }
+        if (failures.isNotEmpty()) Log.w(TAG, "cover refresh failed: ${failures.joinToString("; ")}")
     }
 
     fun switchYear(year: Int) {

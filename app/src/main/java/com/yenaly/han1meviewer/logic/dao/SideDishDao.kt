@@ -20,6 +20,10 @@ interface SideDishDao {
     @Query("SELECT videoCode FROM sidedishes WHERE videoCode IN (:videoCodes) AND coverUrl != ''")
     suspend fun findExistingCoverVideoCodes(videoCodes: List<String>): List<String>
 
+    /** 续链：只换封面地址。 */
+    @Query("UPDATE sidedishes SET coverUrl = :coverUrl WHERE videoCode = :videoCode")
+    suspend fun updateCoverUrl(videoCode: String, coverUrl: String)
+
     @Query("DELETE FROM sidedishes")
     suspend fun deleteAll()
 }

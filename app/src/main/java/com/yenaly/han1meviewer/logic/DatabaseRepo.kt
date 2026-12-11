@@ -213,6 +213,9 @@ object DatabaseRepo {
         suspend fun updateProgress(videoCode: String,progress: Long) =
             watchHistoryDao.updateProgress(videoCode, progress)
 
+        suspend fun updateCoverUrl(videoCode: String, coverUrl: String) =
+            watchHistoryDao.updateCoverUrl(videoCode, coverUrl)
+
         suspend fun insert(history: WatchHistoryEntity) =
             watchHistoryDao.insertOrUpdate(history)
 
@@ -255,6 +258,8 @@ object DatabaseRepo {
 
         suspend fun insertSideDishes(sideDishes: List<SideDishEntity>) = sideDishDao.insertAll(sideDishes)
         suspend fun getAllSideDishes() = sideDishDao.getAll()
+        suspend fun updateSideDishCoverUrl(videoCode: String, coverUrl: String) =
+            sideDishDao.updateCoverUrl(videoCode, coverUrl)
         suspend fun findSideDishesByVideoCodes(videoCodes: List<String>) = sideDishDao.findByVideoCodes(videoCodes)
         suspend fun findExistingSideDishCoverVideoCodes(videoCodes: List<String>) =
             sideDishDao.findExistingCoverVideoCodes(videoCodes)
@@ -309,6 +314,9 @@ object DatabaseRepo {
 
         suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long) =
             hanimeDownloadDao.updateProgress(videoCode, quality, downloadedLength)
+
+        suspend fun updateCoverUrl(videoCode: String, coverUrl: String) =
+            hanimeDownloadDao.updateCoverUrl(videoCode, coverUrl)
 
         suspend fun updateState(videoCode: String, quality: String, state: DownloadState) =
             hanimeDownloadDao.updateState(videoCode, quality, state)

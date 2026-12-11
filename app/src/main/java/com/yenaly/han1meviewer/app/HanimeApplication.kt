@@ -30,6 +30,7 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.BaseApplication
 import com.yenaly.han1meviewer.logic.network.HDns
 import com.yenaly.han1meviewer.logic.network.HProxySelector
+import com.yenaly.han1meviewer.logic.network.interceptor.UserAgentInterceptor
 import com.yenaly.han1meviewer.logic.prefs.AppSettingsStore
 import com.yenaly.han1meviewer.logic.prefs.isMainProcess
 import com.yenaly.han1meviewer.logic.session.AppSession
@@ -85,14 +86,15 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Confi
                     .build()
             }
             // 下载封面等非 Compose 场景统一走全局 ImageLoader，
-            // 在这里挂上 HDns 与超时等网络配置；手动注册的组件排在
-            // ServiceLoader 默认组件之前，会优先生效。
+            // 在这里挂上 HDns、超时与应用统一的 UA（代理沿用全局默认的 ProxySelector）；
+            // 手动注册的组件排在 ServiceLoader 默认组件之前，会优先生效。
             .components {
                 add(
                     OkHttpNetworkFetcherFactory(
                         OkHttpClient.Builder()
                             .connectTimeout(5, TimeUnit.SECONDS)
                             .dns(HDns())
+                            .addInterceptor(UserAgentInterceptor)
                             .build()
                     )
                 )
