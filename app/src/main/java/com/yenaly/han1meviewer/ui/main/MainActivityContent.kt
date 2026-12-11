@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,12 +43,15 @@ import com.yenaly.han1meviewer.ui.navigation.MainDestinationSpec
 import com.yenaly.han1meviewer.ui.navigation.MainNavHost
 import com.yenaly.han1meviewer.ui.navigation.ProfileRoute
 import com.yenaly.han1meviewer.ui.navigation.SubscriptionRoute
+import com.yenaly.han1meviewer.ui.navigation.YearInReviewRoute
 import com.yenaly.han1meviewer.ui.navigation.handleMainIntent
 import com.yenaly.han1meviewer.ui.navigation.navigateTopLevelDestination
 import com.yenaly.han1meviewer.ui.navigation.rememberNavigationState
 import com.yenaly.han1meviewer.ui.navigation.settings.buildDomainOptions
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.ui.home.viewmodel.HomePageViewModel
+import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewPromptDialog
+import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewSeason
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import com.yenaly.han1meviewer.logic.network.getUpdateIfExists
 import com.yenaly.han1meviewer.logic.network.installApkPackage
@@ -55,6 +59,7 @@ import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.HUpdateWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
 fun MainActivityContent(
@@ -90,6 +95,19 @@ fun MainActivityContent(
         val settings by viewModel.settings.collectAsStateWithLifecycle()
         var usageNoticeVisible by remember { mutableStateOf(!settings.misc.usageNoticeAccepted) }
         val updateDownloadBackground = stringResource(R.string.update_download_background)
+
+        // 年度总结启动引导：上线季内每天最多一次；等使用须知与更新弹窗都结束再出现，避免叠两层弹窗
+        val yearReviewPromptDecided = rememberSaveable { mutableStateOf(false) }
+        var yearReviewPromptVisible by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(usageNoticeVisible, pendingUpdate) {
+            if (yearReviewPromptDecided.value || usageNoticeVisible || pendingUpdate != null) return@LaunchedEffect
+            yearReviewPromptDecided.value = true
+            val today = LocalDate.now()
+            if (YearInReviewSeason.isSeason(today) && settings.misc.yearReviewPromptDate != today.toString()) {
+                viewModel.markYearReviewPromptShown()
+                yearReviewPromptVisible = true
+            }
+        }
 
         val homeState by viewModel.homePageFlow.collectAsStateWithLifecycle()
         val isLoggedIn by AppDataStore.session.isLoggedIn.collectAsStateWithLifecycle()
@@ -197,6 +215,15 @@ fun MainActivityContent(
                         usageNoticeVisible = false
                     },
                     onDeclined = { activity.finish() },
+                )
+                YearInReviewPromptDialog(
+                    visible = yearReviewPromptVisible,
+                    year = YearInReviewSeason.defaultReportYear(LocalDate.now()),
+                    onConfirm = {
+                        yearReviewPromptVisible = false
+                        appNavigator.navigateSafely(YearInReviewRoute)
+                    },
+                    onDismiss = { yearReviewPromptVisible = false },
                 )
             }
         }

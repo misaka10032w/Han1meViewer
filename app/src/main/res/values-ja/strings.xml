@@ -968,4 +968,220 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="player_replay">再生し直す</string>
     <string name="not_wifi_tips">モバイルネットワークに接続しています。再生にはデータ通信が発生します</string>
     <string name="not_wifi_confirm">再生する</string>
+
+    <!-- ====== 年間まとめ Year in Review ====== -->
+    <string name="yr_title">年間まとめ</string>
+    <string name="yr_report_of_year">%1$d 年間レポート</string>
+    <string name="yr_swipe_up_hint">上にスワイプで開始</string>
+    <string name="yr_swipe_next_hint">上にスワイプで次へ</string>
+    <string name="yr_local_only_badge">🔒 すべてのデータは端末内で計算され、送信されません</string>
+    <string name="yr_ongoing_note">今日までの集計です</string>
+    <string name="yr_cover_bubble">ふ、ふん。あんたのためにまとめたんじゃないんだからね！(¬‿¬)</string>
+    <string name="yr_cover_subtitle">今年見たもの、冲った回数、溜め込んだもの。ぜんぶこの手帳に書いておいたよ。</string>
+    <string name="yr_page_indicator_cd">%2$d ページ中 %1$d ページ目</string>
+    <string name="yr_next_page">次のページ</string>
+    <string name="yr_prev_page">前のページ</string>
+    <string name="yr_replay">もう一度見る</string>
+    <string name="yr_done">完了</string>
+    <string name="yr_save_image">画像を保存</string>
+    <string name="yr_share_poster">ポスターを共有</string>
+    <string name="yr_egg_toast">ニャン~ 見つかっちゃった 🐾</string>
+
+    <string name="yr_empty_title">今年の手帳はまだまっさら</string>
+    <string name="yr_empty_desc">視聴履歴もチェックインもありません。ちょっとぶらぶらするか、別の年を見てみる？</string>
+    <string name="yr_empty_go_home">ホームへ行く</string>
+    <string name="yr_empty_other_year">%1$d 年を見る</string>
+
+    <string name="yr_days_kicker">序章 · ともに</string>
+    <string name="yr_days_unit">日</string>
+    <string name="yr_days_since">%1$s に出会って、毎回開いてくれてありがとう。</string>
+    <string name="yr_days_long">もう一年以上だね、古くからの友達。</string>
+    <string name="yr_days_footnote">端末へのインストール時刻基準。再インストールで数え直します</string>
+
+    <string name="yr_watch_kicker">視聴編 · 全体</string>
+    <string name="yr_watch_count_title">今年、%1$d 本の動画を開いた</string>
+    <string name="yr_watch_watched_sub">うち %2$d 本を最後まで見た。完走率 %1$d%%</string>
+    <string name="yr_watch_rate_none">一本も開いていない。今年は賢者モードだった？🧘</string>
+    <string name="yr_watch_rate_picker">見に来たんじゃなくて、選びに来たんだね 🧐</string>
+    <string name="yr_watch_rate_curious">三分間だけの熱意……それとも三分で十分だった？😏</string>
+    <string name="yr_watch_rate_mostly">ほとんど最後まで見ている。たまに逸れるくらい普通。</string>
+    <string name="yr_watch_rate_perfectionist">始めから終わりまで、完走主義者 📖</string>
+    <string name="yr_watch_minutes_sub">開いた動画の合計は %1$s。紅白歌合戦より長い</string>
+    <string name="yr_watch_ring_label">完走率</string>
+    <string name="yr_watch_footnote">集計方法：端末内の視聴履歴。各動画は最後に開いた時刻で数えます</string>
+
+    <string name="yr_month_kicker">視聴編 · リズム</string>
+    <string name="yr_month_title">%1$d 月が一番の書き入れ時</string>
+    <string name="yr_month_sub">その月に %1$d 本開いて、全年の %2$d%% を占めた</string>
+    <string name="yr_month_quip_dec">年末の駆け込み、お疲れさま 📊</string>
+    <string name="yr_month_quip_summer">夏休みだもんね、わかる 🍉</string>
+    <string name="yr_month_quip_newyear">お正月はおうちで。当然だね 🧧</string>
+    <string name="yr_month_quip_generic">その月、何があったの？🥵</string>
+    <string name="yr_month_lowest">一番静かだったのは %1$d 月、たった %2$d 本</string>
+    <string name="yr_month_lowest_sage">ほぼ賢者状態 🧘</string>
+
+    <string name="yr_chrono_kicker">生活編 · 時間帯</string>
+    <string name="yr_chrono_deep_night">深夜の戦士 🌙</string>
+    <string name="yr_chrono_midnight">真夜中の亡霊 👻</string>
+    <string name="yr_chrono_morning">朝型人間 🌅</string>
+    <string name="yr_chrono_afternoon">昼休みの達人 ☕</string>
+    <string name="yr_chrono_evening">ゴールデンタイム視聴者 📺</string>
+    <string name="yr_chrono_none">謎の生活リズム 🛸</string>
+    <string name="yr_chrono_desc_deep_night">ピークは %1$d 時。夜が静かになると……わかるよね。</string>
+    <string name="yr_chrono_desc_midnight">未明の %1$d 時まで起きてる。体は借り物じゃないんだよ！</string>
+    <string name="yr_chrono_desc_morning">一日の計は朝にあり。その「計」を完璧に理解してるね。</string>
+    <string name="yr_chrono_desc_afternoon">昼休みを余すところなく使っている。</string>
+    <string name="yr_chrono_desc_evening">夜 %1$d 時があなたの定番の時間帯。</string>
+    <string name="yr_chrono_desc_none">記録が少なくて生活リズムを判断できません。</string>
+    <string name="yr_chrono_watch_row">視聴の時間帯</string>
+    <string name="yr_chrono_checkin_row">チェックインの時間帯</string>
+    <string name="yr_chrono_peak">ピーク %1$d 時</string>
+
+    <string name="yr_taste_kicker">視聴編 · 好み</string>
+    <string name="yr_taste_title">あなたの年間の好み</string>
+    <string name="yr_taste_tags">お気に入りのタグ</string>
+    <string name="yr_taste_artists">お気に入りのサークル / 作者</string>
+    <string name="yr_taste_genres">お気に入りのジャンル</string>
+    <string name="yr_taste_rewatch_title">何度も開いた動画</string>
+    <string name="yr_taste_rewatch_sub">何度見ても飽きない</string>
+    <string name="yr_taste_hint">タグは動画ページ由来。来年はもっと充実します</string>
+    <plurals name="yr_times_format">
+        <item quantity="other">%1$d 回</item>
+    </plurals>
+    <plurals name="yr_videos_format">
+        <item quantity="other">%1$d 本</item>
+    </plurals>
+    <plurals name="yr_days_format">
+        <item quantity="other">%1$d 日</item>
+    </plurals>
+    <plurals name="yr_minutes_format">
+        <item quantity="other">%1$d 分</item>
+    </plurals>
+    <string name="yr_hours_minutes_format">%1$d 時間 %2$d 分</string>
+
+    <string name="yr_wall_kicker">視聴編 · 顔ぶれ</string>
+    <string name="yr_wall_title">この顔ぶれが、一年間あなたと一緒にいた</string>
+    <string name="yr_wall_sub_sample">%1$d 本から %2$d 本を選んだよ。タップでもう一度 👆</string>
+    <string name="yr_wall_sub_all">今年開いた動画がぜんぶここに。タップでもう一度 👆</string>
+    <string name="yr_wall_earliest">物語は %1$s の『%2$s』から始まった</string>
+
+    <string name="yr_checkin_kicker">チェックイン編 · 成績</string>
+    <string name="yr_checkin_tier_sage_title">年間を通して賢者モード 🧘</string>
+    <string name="yr_checkin_tier_sage_desc">今年は一度もなし。克制もまた修行。</string>
+    <string name="yr_checkin_tier_healthy_title">養生型選手 🍵</string>
+    <string name="yr_checkin_tier_healthy_desc">年間 %1$d 回。細く長く。</string>
+    <string name="yr_checkin_tier_moderate_title">ほどほどが脳にいい 🧠</string>
+    <string name="yr_checkin_tier_moderate_desc">%1$d 回、メリハリ抜群。</string>
+    <string name="yr_checkin_tier_nice_title">NICE 😏</string>
+    <string name="yr_checkin_tier_nice_desc">%1$d 回。この数字、芸術だね。</string>
+    <string name="yr_checkin_tier_strong_title">老いても盛ん 💪</string>
+    <string name="yr_checkin_tier_strong_desc">%1$d 回。まだまだ現役。</string>
+    <string name="yr_checkin_tier_legend_title">君は伝説 👑</string>
+    <string name="yr_checkin_tier_legend_desc">%1$d 回！もう人間の限界を超えてる 🫠</string>
+    <string name="yr_checkin_days_label">チェックイン日数</string>
+    <string name="yr_checkin_streak_label">最長連続</string>
+    <string name="yr_checkin_none_hint">今年はまだチェックインがない。記録を残すなら「冲ったか」ページで</string>
+    <string name="yr_checkin_footnote">データは「冲ったか」チェックインカレンダーから</string>
+
+    <string name="yr_recipe_kicker">チェックイン編 · メニュー</string>
+    <string name="yr_recipe_title">あなたの年間メニュー</string>
+    <string name="yr_recipe_dominant">%1$s が %2$d%% を占めた。一番慣れた「料理」だね。</string>
+    <string name="yr_recipe_single">一途！年間を通して %1$s 一筋。</string>
+
+    <string name="yr_dish_kicker">チェックイン編 · おかず</string>
+    <string name="yr_dish_title">年間おかず</string>
+    <string name="yr_dish_sub">『%1$s』が %2$d 回付き合ってくれた。大功労者 🍶</string>
+    <string name="yr_dish_breadth_none">今年のおかず記録はない</string>
+    <string name="yr_dish_breadth_one">最後まで一途 ❤️</string>
+    <string name="yr_dish_breadth_few">年間で %1$d 種類のおかずを交代</string>
+    <string name="yr_dish_breadth_wide">年間で %1$d 種類のおかずを交代。かなりの通 🌈</string>
+    <string name="yr_feeling_title">賢者の言葉</string>
+    <string name="yr_feeling_sub">賢者タイムに %1$d 文字を書き残した。一番長いのはこれ：</string>
+
+    <string name="yr_search_kicker">探索編 · 検索</string>
+    <string name="yr_search_title">今年、%1$d 通りの高度な検索を組み立てた</string>
+    <string name="yr_search_simple_sub">通常の検索 %1$d 回</string>
+    <string name="yr_search_top_queries">一番検索したキーワード</string>
+    <string name="yr_search_tags">よく使ったタグ</string>
+    <string name="yr_search_brands">よく使ったブランド</string>
+    <string name="yr_search_genres">よく絞り込んだジャンル</string>
+    <string name="yr_search_quip">検索ワードによっては、自分にしか分からないものもある 🤫</string>
+
+    <string name="yr_download_kicker">コレクション編 · 倉庫</string>
+    <string name="yr_download_title">今年 %1$d 本を溜め込んだ</string>
+    <string name="yr_download_size_sub">合計 %1$s の容量。よく落とす画質は %2$s</string>
+    <string name="yr_download_size_sub_no_quality">合計 %1$s の容量</string>
+    <string name="yr_download_quip_huge">ストレージ、大丈夫？💀</string>
+    <string name="yr_download_quip_zero">ストリーミング原理主義者 📡 一本も落としていない</string>
+    <string name="yr_download_quip_normal">溜めるのは気持ちいい。ずっと溜め続けたい。</string>
+
+    <string name="yr_keyframe_kicker">オタク編 · キーフレーム</string>
+    <string name="yr_keyframe_title">%1$d 個のキーフレームをマークした</string>
+    <string name="yr_keyframe_sub">%1$d 本の動画に、%2$d 件のメモを残した。後の人たちはきっと感謝するよ 🫡</string>
+    <string name="yr_keyframe_imported">親切な誰かから %1$d 本分の共有フレームも import した 🤝</string>
+    <string name="yr_keyframe_videos_label">動画</string>
+    <string name="yr_keyframe_prompts_label">メモ</string>
+    <string name="yr_keyframe_quip_many">歩くキーフレームレーダー 📡</string>
+
+    <string name="yr_persona_kicker">終章 · 称号</string>
+    <string name="yr_persona_title">あなたの %1$d 年間称号</string>
+    <string name="yr_persona_because">理由</string>
+    <string name="yr_persona_legend">伝説の冲き手 👑</string>
+    <string name="yr_persona_legend_desc">年間 %1$d 回。その体、レンタル品？</string>
+    <string name="yr_persona_radar">歩くキーフレームレーダー 📡</string>
+    <string name="yr_persona_radar_desc">年間 %1$d 個のキーフレーム。目を閉じてても名場面が分かる</string>
+    <string name="yr_persona_hoarder">ハムスター収集家 🐹</string>
+    <string name="yr_persona_hoarder_desc">%1$d 本を溜めて %2$s を埋めた。停電でも平気！</string>
+    <string name="yr_persona_night_sage">夜の賢者 🌙</string>
+    <string name="yr_persona_night_sage_desc">深夜の出撃 %1$d 回、%2$d 文字の賢者の悟り</string>
+    <string name="yr_persona_new_chaser">新作ハンター 🆕</string>
+    <string name="yr_persona_new_chaser_desc">開いた動画の %1$d%% が新作。常に最前線</string>
+    <string name="yr_persona_completionist">完走主義者 📖</string>
+    <string name="yr_persona_completionist_desc">完走率 %1$d%%。有終の美</string>
+    <string name="yr_persona_speedrunner">スピードラン鑑定家 ⚡</string>
+    <string name="yr_persona_speedrunner_desc">完走率はわずか %1$d%%。開いては閉じて……何を探してるの？</string>
+    <string name="yr_persona_wellness">養生マスター 🧘</string>
+    <string name="yr_persona_wellness_desc">%1$d 本見て、一度も冲かず。精神力がすごい</string>
+    <string name="yr_persona_night_owl">深夜の戦士 🌙</string>
+    <string name="yr_persona_night_owl_desc">活動のピークは %1$d 時。夜が深いほど冴える</string>
+    <string name="yr_persona_early_bird">朝型人間 🌅</string>
+    <string name="yr_persona_early_bird_desc">%1$d 時から活動。一日の計は朝にあり</string>
+    <string name="yr_persona_low_key">目立たない観客 🎭</string>
+    <string name="yr_persona_low_key_desc">目立たず %1$d 回、影の中で開いた</string>
+    <string name="yr_reason_checkin">年間 %1$d 回</string>
+    <string name="yr_reason_keyframes">%1$d 個のキーフレームをマーク</string>
+    <string name="yr_reason_downloads">%1$d 本を溜め込んだ</string>
+    <string name="yr_reason_night_peak">活動ピーク %1$d 時</string>
+    <string name="yr_reason_feeling">%1$d 文字の賢者の言葉</string>
+    <string name="yr_reason_watched_rate">完走率 %1$d%%</string>
+    <string name="yr_reason_newest">%1$d%% が今年の新作</string>
+    <string name="yr_reason_no_checkin">%1$d 本見て、一度も冲かず</string>
+    <string name="yr_reason_opens">%1$d 回開いた</string>
+
+    <string name="yr_outro_title">%1$d 年も、続けよう。</string>
+    <string name="yr_outro_sub">%1$s を使ってくれてありがとう</string>
+    <string name="yr_outro_hint">ポスターができたよ。保存するか、仲間に共有してね</string>
+    <string name="yr_poster_title">%1$d 年間まとめ</string>
+    <string name="yr_poster_label_watch">開いた動画</string>
+    <string name="yr_poster_label_watched">完走率</string>
+    <string name="yr_poster_label_checkin">冲った</string>
+    <string name="yr_poster_label_days">一緒にいた</string>
+    <string name="yr_poster_unit_videos">本</string>
+    <string name="yr_poster_unit_times">回</string>
+    <string name="yr_poster_unit_days">日</string>
+    <string name="yr_poster_footer">すべてのデータは端末内で計算 · %1$s</string>
+    <string name="yr_poster_saved">ポスターをギャラリーに保存した</string>
+    <string name="yr_poster_save_failed">ポスターの保存に失敗</string>
+    <string name="yr_poster_share_failed">共有に失敗</string>
+
+    <string name="yr_profile_entry_desc">%1$d 年間レポートが公開中</string>
+    <string name="yr_profile_entry_desc_offseason">%1$d 年間レポートを見返す</string>
+    <string name="yr_banner_title">%1$d 年間まとめが公開中</string>
+    <string name="yr_banner_sub">何を見て、何回冲ったか、ぜんぶ手帳に記してあるよ</string>
+    <string name="yr_banner_cta">今すぐ見る</string>
+    <string name="yr_launch_dialog_title">%1$d 年間まとめができたよ</string>
+    <string name="yr_launch_dialog_message">何を見て、何回冲って、どれだけ溜めたか……H-chan がぜんぶ手帳に書いておいたよ。\n\n「マイ」ページからいつでも見返せる。</string>
+    <string name="yr_launch_dialog_cta">今すぐ見る</string>
+    <string name="yr_launch_dialog_later">また後で</string>
+
 </resources>

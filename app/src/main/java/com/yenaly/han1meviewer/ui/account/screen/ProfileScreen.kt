@@ -1,5 +1,7 @@
 package com.yenaly.han1meviewer.ui.account.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -29,9 +33,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -44,6 +51,8 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.settings.ExpressiveEntryCard
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyVerticalGrid
+import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewSeason
+import java.time.LocalDate
 
 /** “我的”页面快捷入口卡片的统一高度。 */
 private val ProfileEntryCardHeight = 168.dp
@@ -65,6 +74,7 @@ fun ProfileScreen(
     onAccountClick: () -> Unit,
     onAvatarLongClick: () -> Unit,
     onDailyCheckInClick: () -> Unit,
+    onYearInReviewClick: () -> Unit,
     onCreatorCenterClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSwitchSiteClick: () -> Unit,
@@ -73,12 +83,25 @@ fun ProfileScreen(
     val displayName = username?.takeIf { it.isNotBlank() }
         ?: stringResource(if (isLoggedIn) R.string.not_logged_in else R.string.login)
 
+    val today = remember { LocalDate.now() }
+    val reportYear = remember(today) { YearInReviewSeason.defaultReportYear(today) }
+    val inSeason = remember(today) { YearInReviewSeason.isSeason(today) }
+
     val entries = listOf(
         ProfileEntry(
             icon = Icons.Filled.ThumbUp,
             title = stringResource(R.string.has_mastur),
             subtitle = stringResource(R.string.profile_check_in_desc),
             onClick = onDailyCheckInClick,
+        ),
+        ProfileEntry(
+            icon = Icons.Filled.AutoAwesome,
+            title = stringResource(R.string.yr_title),
+            subtitle = stringResource(
+                if (inSeason) R.string.yr_profile_entry_desc else R.string.yr_profile_entry_desc_offseason,
+                reportYear,
+            ),
+            onClick = onYearInReviewClick,
         ),
         ProfileEntry(
             icon = Icons.Filled.VideoCall,
@@ -137,6 +160,14 @@ fun ProfileScreen(
                         onLongClick = onAvatarLongClick,
                     )
                 }
+                if (inSeason) {
+                    item(
+                        key = "year_in_review_banner",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        YearInReviewBanner(year = reportYear, onClick = onYearInReviewClick)
+                    }
+                }
                 item(
                     key = "profile_section",
                     span = { GridItemSpan(maxLineSpan) },
@@ -174,6 +205,68 @@ private data class ProfileEntry(
     val subtitle: String? = null,
     val onClick: () -> Unit,
 )
+
+/**
+ * 年度总结上线季（12/10 ～ 1/31）展示在「我的」页顶部的引导横幅。
+ */
+@Composable
+private fun YearInReviewBanner(year: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = Color.Transparent,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                        )
+                    )
+                )
+                .padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.yr_banner_title, year),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = stringResource(R.string.yr_banner_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
+                Text(
+                    text = stringResource(R.string.yr_banner_cta) + " →",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Image(
+                painter = painterResource(R.drawable.yr_banner_chibi),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(92.dp)
+                    .clip(RoundedCornerShape(20.dp)),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
 
 @Composable
 private fun ProfileHeaderCard(

@@ -98,6 +98,21 @@ object FirebaseConstants {
      */
     const val EVENT_SUBSCRIBE_ARTIST = "subscribe_artist"
 
+    /**
+     * 打开年度总结（不带任何统计数据）
+     */
+    const val EVENT_YEAR_IN_REVIEW_OPEN = "year_in_review_open"
+
+    /**
+     * 在年度总结里切换年份
+     */
+    const val EVENT_YEAR_IN_REVIEW_YEAR = "year_in_review_year"
+
+    /**
+     * 分享 / 保存年度总结海报
+     */
+    const val EVENT_YEAR_IN_REVIEW_SHARE = "year_in_review_share"
+
     // </editor-fold>
 
     // <editor-fold desc="Analytics 参数名">
@@ -246,6 +261,11 @@ object FirebaseConstants {
      * 切换后 URL（site_switch 事件）
      */
     const val PARAM_TO_URL = "to_url"
+
+    /**
+     * 年份（year_in_review_year 事件）
+     */
+    const val PARAM_YEAR = "year"
 
     // </editor-fold>
 

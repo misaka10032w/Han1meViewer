@@ -968,4 +968,220 @@
     <string name="player_replay">重新播放</string>
     <string name="not_wifi_tips">当前使用移动网络，继续播放将消耗流量</string>
     <string name="not_wifi_confirm">继续播放</string>
+
+    <!-- ====== 年度总结 Year in Review ====== -->
+    <string name="yr_title">年度总结</string>
+    <string name="yr_report_of_year">%1$d 年度报告</string>
+    <string name="yr_swipe_up_hint">上滑开启</string>
+    <string name="yr_swipe_next_hint">上滑继续</string>
+    <string name="yr_local_only_badge">🔒 所有数据仅在本机计算，不会上传</string>
+    <string name="yr_ongoing_note">数据统计至今天</string>
+    <string name="yr_cover_bubble">哼，才不是为了你才整理的呢！(¬‿¬)</string>
+    <string name="yr_cover_subtitle">这一年看过的、冲过的、囤过的，都被这本小本本记下来了。</string>
+    <string name="yr_page_indicator_cd">第 %1$d 页，共 %2$d 页</string>
+    <string name="yr_next_page">下一页</string>
+    <string name="yr_prev_page">上一页</string>
+    <string name="yr_replay">重新观看</string>
+    <string name="yr_done">完成</string>
+    <string name="yr_save_image">保存图片</string>
+    <string name="yr_share_poster">分享海报</string>
+    <string name="yr_egg_toast">喵~ 被你发现了 🐾</string>
+
+    <string name="yr_empty_title">今年的小本本还是空白的</string>
+    <string name="yr_empty_desc">没有观看记录，也没有打卡记录。去逛逛，或者看看别的年份？</string>
+    <string name="yr_empty_go_home">去首页逛逛</string>
+    <string name="yr_empty_other_year">看看 %1$d 年</string>
+
+    <string name="yr_days_kicker">序章 · 相伴</string>
+    <string name="yr_days_unit">天</string>
+    <string name="yr_days_since">从 %1$s 开始，感谢每一次的打开。</string>
+    <string name="yr_days_long">认识超过一年了，老朋友。</string>
+    <string name="yr_days_footnote">以本机安装时间为准，重装后会重新计数</string>
+
+    <string name="yr_watch_kicker">观影篇 · 总览</string>
+    <string name="yr_watch_count_title">今年，你点开了 %1$d 部影片</string>
+    <string name="yr_watch_watched_sub">其中 %2$d 部坚持到了最后，完看率 %1$d%%</string>
+    <string name="yr_watch_rate_none">一部都没点开。今年你看的是寂寞，还是贤者模式？🧘</string>
+    <string name="yr_watch_rate_picker">你是来「挑选」的，不是来看的 🧐</string>
+    <string name="yr_watch_rate_curious">三分钟热度……还是说前三分钟就够了呢？😏</string>
+    <string name="yr_watch_rate_mostly">大部分都看完了，偶尔分心也正常</string>
+    <string name="yr_watch_rate_perfectionist">有始有终，堪称完读主义者 📖</string>
+    <string name="yr_watch_minutes_sub">点开过的影片加起来有 %1$s，够从春晚看到元宵</string>
+    <string name="yr_watch_ring_label">完看率</string>
+    <string name="yr_watch_footnote">统计口径：本机观看记录，每部影片按最后一次打开时间计入</string>
+
+    <string name="yr_month_kicker">观影篇 · 节奏</string>
+    <string name="yr_month_title">%1$d 月，是你的旺季</string>
+    <string name="yr_month_sub">那个月你点开了 %1$d 部影片，占了全年的 %2$d%%</string>
+    <string name="yr_month_quip_dec">年底冲业绩，辛苦了 📊</string>
+    <string name="yr_month_quip_summer">暑假嘛，懂的都懂 🍉</string>
+    <string name="yr_month_quip_newyear">过年宅家，合理合理 🧧</string>
+    <string name="yr_month_quip_generic">那个月发生了什么？🥵</string>
+    <string name="yr_month_lowest">最冷清的是 %1$d 月，只有 %2$d 部</string>
+    <string name="yr_month_lowest_sage">几乎处于贤者状态 🧘</string>
+
+    <string name="yr_chrono_kicker">作息篇 · 时段</string>
+    <string name="yr_chrono_deep_night">深夜战士 🌙</string>
+    <string name="yr_chrono_midnight">午夜幽灵 👻</string>
+    <string name="yr_chrono_morning">晨型人 🌅</string>
+    <string name="yr_chrono_afternoon">午后闲人 ☕</string>
+    <string name="yr_chrono_evening">黄金档观众 📺</string>
+    <string name="yr_chrono_none">作息成谜 🛸</string>
+    <string name="yr_chrono_desc_deep_night">你的高峰在 %1$d 点。夜深人静，正是……你懂的。</string>
+    <string name="yr_chrono_desc_midnight">凌晨 %1$d 点还醒着。身体是革命的本钱啊喂！</string>
+    <string name="yr_chrono_desc_morning">一日之计在于晨，你把「计」理解得很到位。</string>
+    <string name="yr_chrono_desc_afternoon">午休时间被你用得明明白白。</string>
+    <string name="yr_chrono_desc_evening">晚间 %1$d 点，是你的固定栏目。</string>
+    <string name="yr_chrono_desc_none">没有足够的记录判断你的作息。</string>
+    <string name="yr_chrono_watch_row">观影时段</string>
+    <string name="yr_chrono_checkin_row">打卡时段</string>
+    <string name="yr_chrono_peak">高峰 %1$d 点</string>
+
+    <string name="yr_taste_kicker">观影篇 · 口味</string>
+    <string name="yr_taste_title">你的年度口味</string>
+    <string name="yr_taste_tags">最爱的标签</string>
+    <string name="yr_taste_artists">最爱的社团 / 作者</string>
+    <string name="yr_taste_genres">最爱的类型</string>
+    <string name="yr_taste_rewatch_title">被你翻牌最多的影片</string>
+    <string name="yr_taste_rewatch_sub">翻来覆去，百看不厌</string>
+    <string name="yr_taste_hint">标签来自影片页，明年这一页会更丰富</string>
+    <plurals name="yr_times_format">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
+    <plurals name="yr_videos_format">
+        <item quantity="other">%1$d 部</item>
+    </plurals>
+    <plurals name="yr_days_format">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="yr_minutes_format">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="yr_hours_minutes_format">%1$d 小时 %2$d 分钟</string>
+
+    <string name="yr_wall_kicker">观影篇 · 面孔</string>
+    <string name="yr_wall_title">这些面孔，陪了你一整年</string>
+    <string name="yr_wall_sub_sample">从 %1$d 部里挑了 %2$d 部，点一下可以重温 👆</string>
+    <string name="yr_wall_sub_all">今年点开的每一部都在这里，点一下可以重温 👆</string>
+    <string name="yr_wall_earliest">故事从 %1$s 的《%2$s》开始</string>
+
+    <string name="yr_checkin_kicker">打卡篇 · 战绩</string>
+    <string name="yr_checkin_tier_sage_title">全年贤者模式 🧘</string>
+    <string name="yr_checkin_tier_sage_desc">今年一次都没冲。克制，也是一种修行。</string>
+    <string name="yr_checkin_tier_healthy_title">养生型选手 🍵</string>
+    <string name="yr_checkin_tier_healthy_desc">全年 %1$d 次，细水长流。</string>
+    <string name="yr_checkin_tier_moderate_title">适度益脑 🧠</string>
+    <string name="yr_checkin_tier_moderate_desc">%1$d 次，张弛有度。</string>
+    <string name="yr_checkin_tier_nice_title">NICE 😏</string>
+    <string name="yr_checkin_tier_nice_desc">%1$d 次，这个数字就很 Art。</string>
+    <string name="yr_checkin_tier_strong_title">老当益壮 💪</string>
+    <string name="yr_checkin_tier_strong_desc">%1$d 次，宝刀未老。</string>
+    <string name="yr_checkin_tier_legend_title">你就是传说 👑</string>
+    <string name="yr_checkin_tier_legend_desc">%1$d 次！已经超越人类极限了 🫠</string>
+    <string name="yr_checkin_days_label">打卡天数</string>
+    <string name="yr_checkin_streak_label">最长连续</string>
+    <string name="yr_checkin_none_hint">今年还没有打卡记录。想留下战绩？去「冲了吗」页签个到</string>
+    <string name="yr_checkin_footnote">数据来自「冲了吗」打卡日历</string>
+
+    <string name="yr_recipe_kicker">打卡篇 · 菜谱</string>
+    <string name="yr_recipe_title">你的年度菜谱</string>
+    <string name="yr_recipe_dominant">%1$s 占了 %2$d%%，是你最熟悉的「菜」。</string>
+    <string name="yr_recipe_single">专一！全年清一色 %1$s。</string>
+
+    <string name="yr_dish_kicker">打卡篇 · 配菜</string>
+    <string name="yr_dish_title">年度配菜</string>
+    <string name="yr_dish_sub">「%1$s」陪你冲了 %2$d 次，功不可没 🍶</string>
+    <string name="yr_dish_breadth_none">今年没有配菜记录</string>
+    <string name="yr_dish_breadth_one">从一而终 ❤️</string>
+    <string name="yr_dish_breadth_few">全年换了 %1$d 道配菜</string>
+    <string name="yr_dish_breadth_wide">全年换了 %1$d 道配菜，口味相当广泛 🌈</string>
+    <string name="yr_feeling_title">贤者语录</string>
+    <string name="yr_feeling_sub">你在贤者时间写下了 %1$d 字，这是其中最长的一条：</string>
+
+    <string name="yr_search_kicker">探索篇 · 搜索</string>
+    <string name="yr_search_title">今年，你探索了 %1$d 种高级搜索组合</string>
+    <string name="yr_search_simple_sub">普通搜索 %1$d 次</string>
+    <string name="yr_search_top_queries">搜得最多的关键词</string>
+    <string name="yr_search_tags">最常用的标签</string>
+    <string name="yr_search_brands">最常用的品牌</string>
+    <string name="yr_search_genres">最常筛的类型</string>
+    <string name="yr_search_quip">有些词，搜出来只有你自己知道 🤫</string>
+
+    <string name="yr_download_kicker">收藏篇 · 仓库</string>
+    <string name="yr_download_title">今年你囤了 %1$d 部影片</string>
+    <string name="yr_download_size_sub">共占用 %1$s 存储空间，最常下载的画质是 %2$s</string>
+    <string name="yr_download_size_sub_no_quality">共占用 %1$s 存储空间</string>
+    <string name="yr_download_quip_huge">硬盘还好吗？💀</string>
+    <string name="yr_download_quip_zero">streaming 原教旨主义者 📡 一部都没下</string>
+    <string name="yr_download_quip_normal">囤货一时爽，一直囤一直爽</string>
+
+    <string name="yr_keyframe_kicker">极客篇 · 关键帧</string>
+    <string name="yr_keyframe_title">你标记了 %1$d 个关键帧</string>
+    <string name="yr_keyframe_sub">分布在 %1$d 部影片里，留下 %2$d 条提示。后来的人会感谢你的 🫡</string>
+    <string name="yr_keyframe_imported">还从好心人那里 import 了 %1$d 部的共享帧 🤝</string>
+    <string name="yr_keyframe_videos_label">影片</string>
+    <string name="yr_keyframe_prompts_label">提示</string>
+    <string name="yr_keyframe_quip_many">你是人形关键帧雷达 📡</string>
+
+    <string name="yr_persona_kicker">终章 · 称号</string>
+    <string name="yr_persona_title">你的 %1$d 年度称号</string>
+    <string name="yr_persona_because">因为</string>
+    <string name="yr_persona_legend">传说中的冲人 👑</string>
+    <string name="yr_persona_legend_desc">全年 %1$d 次，这具身体是租来的吧？</string>
+    <string name="yr_persona_radar">人形关键帧雷达 📡</string>
+    <string name="yr_persona_radar_desc">全年标记 %1$d 个关键帧，闭着眼都能找到名场面</string>
+    <string name="yr_persona_hoarder">仓鼠收藏家 🐹</string>
+    <string name="yr_persona_hoarder_desc">囤了 %1$d 部影片，塞满 %2$s。停电也不怕！</string>
+    <string name="yr_persona_night_sage">夜行贤者 🌙</string>
+    <string name="yr_persona_night_sage_desc">深夜出击 %1$d 次，还写下了 %2$d 字贤者感悟</string>
+    <string name="yr_persona_new_chaser">追新党 🆕</string>
+    <string name="yr_persona_new_chaser_desc">今年点开的影片里 %1$d%% 是新片，永远追在最前线</string>
+    <string name="yr_persona_completionist">完读主义者 📖</string>
+    <string name="yr_persona_completionist_desc">完看率 %1$d%%，有始有终</string>
+    <string name="yr_persona_speedrunner">速通鉴赏家 ⚡</string>
+    <string name="yr_persona_speedrunner_desc">完看率只有 %1$d%%，开了又关——你在找什么？</string>
+    <string name="yr_persona_wellness">养生大师 🧘</string>
+    <string name="yr_persona_wellness_desc">看了 %1$d 部影片，一次都没冲。定力惊人</string>
+    <string name="yr_persona_night_owl">深夜战士 🌙</string>
+    <string name="yr_persona_night_owl_desc">活跃高峰在 %1$d 点，夜越深你越清醒</string>
+    <string name="yr_persona_early_bird">晨型人 🌅</string>
+    <string name="yr_persona_early_bird_desc">%1$d 点就开始活动，一日之计在于晨</string>
+    <string name="yr_persona_low_key">低调的观者 🎭</string>
+    <string name="yr_persona_low_key_desc">不显山不露水，%1$d 次打开都藏在暗处</string>
+    <string name="yr_reason_checkin">全年冲了 %1$d 次</string>
+    <string name="yr_reason_keyframes">标记了 %1$d 个关键帧</string>
+    <string name="yr_reason_downloads">囤了 %1$d 部影片</string>
+    <string name="yr_reason_night_peak">活跃高峰 %1$d 点</string>
+    <string name="yr_reason_feeling">写下 %1$d 字贤者语录</string>
+    <string name="yr_reason_watched_rate">完看率 %1$d%%</string>
+    <string name="yr_reason_newest">%1$d%% 是今年新片</string>
+    <string name="yr_reason_no_checkin">看了 %1$d 部，一次没冲</string>
+    <string name="yr_reason_opens">打开了 %1$d 次</string>
+
+    <string name="yr_outro_title">%1$d，继续。</string>
+    <string name="yr_outro_sub">感谢使用 %1$s</string>
+    <string name="yr_outro_hint">海报已经生成好了，保存或分享给同好吧</string>
+    <string name="yr_poster_title">%1$d 年度总结</string>
+    <string name="yr_poster_label_watch">点开影片</string>
+    <string name="yr_poster_label_watched">完看率</string>
+    <string name="yr_poster_label_checkin">冲了</string>
+    <string name="yr_poster_label_days">相伴</string>
+    <string name="yr_poster_unit_videos">部</string>
+    <string name="yr_poster_unit_times">次</string>
+    <string name="yr_poster_unit_days">天</string>
+    <string name="yr_poster_footer">所有数据仅在本机计算 · %1$s</string>
+    <string name="yr_poster_saved">海报已保存到相册</string>
+    <string name="yr_poster_save_failed">海报保存失败</string>
+    <string name="yr_poster_share_failed">分享失败</string>
+
+    <string name="yr_profile_entry_desc">%1$d 年度报告已上线</string>
+    <string name="yr_profile_entry_desc_offseason">回看你的 %1$d 年度报告</string>
+    <string name="yr_banner_title">%1$d 年度总结已上线</string>
+    <string name="yr_banner_sub">这一年看了啥、冲了几次，都帮你记在小本本上了</string>
+    <string name="yr_banner_cta">立即查看</string>
+    <string name="yr_launch_dialog_title">你的 %1$d 年度总结出炉了</string>
+    <string name="yr_launch_dialog_message">这一年看了啥、冲了几次、囤了多少，H-chan 都帮你记在小本本上了。\n\n随时可以到「我的」页面重看。</string>
+    <string name="yr_launch_dialog_cta">立即查看</string>
+    <string name="yr_launch_dialog_later">稍后再说</string>
+
 </resources>

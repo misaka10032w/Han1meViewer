@@ -61,7 +61,7 @@ object DatabaseRepo {
                         compareBy<HKeyframeEntity> { it.group }.thenBy { it.episode }
                     )
                     ?.groupBy { it.group ?: "???" }
-                    ?.flatMap { (group, entities) ->
+                    ?.flatMap { [group, entities] ->
                         listOf(HKeyframeHeader(title = group, attached = entities)) + entities
                     }
                     .orEmpty()
@@ -71,6 +71,9 @@ object DatabaseRepo {
 
         suspend fun findBy(videoCode: String) =
             hKeyframeDao.findBy(videoCode)
+
+        /** 全量、一次性读取（年度总结统计用）。 */
+        suspend fun getAll() = hKeyframeDao.getAll()
 
         @OptIn(ExperimentalSerializationApi::class)
         fun observe(videoCode: String): Flow<HKeyframeEntity?> {
@@ -147,6 +150,9 @@ object DatabaseRepo {
 
         suspend fun deleteByKeyword(query: String) =
             searchHistoryDao.deleteByKeyword(query)
+
+        /** 全量、一次性读取（年度总结统计用）。 */
+        suspend fun getAllOnce() = searchHistoryDao.loadAllOnce()
     }
 
     object HanimeAdvancedSearchRepo {
@@ -176,6 +182,8 @@ object DatabaseRepo {
         }
 
         fun getSearchHistories(limit: Int = 20) = dao.loadHistories(limit)
+        /** 全量、一次性读取（年度总结统计用）。 */
+        suspend fun getAllOnce() = dao.getAllOnce()
         suspend fun deleteHistory(id: Long) = dao.deleteHistory(id)
         fun Set<SearchOption>.toDbString(): String =
             mapNotNull { it.searchKey }.joinToString(",")
@@ -189,6 +197,9 @@ object DatabaseRepo {
 
         fun loadAll() =
             watchHistoryDao.loadAll()
+
+        /** 全量、一次性读取（年度总结统计用）。 */
+        suspend fun getAll() = watchHistoryDao.getAll()
 
         suspend fun delete(history: WatchHistoryEntity) =
             watchHistoryDao.delete(history)
@@ -243,6 +254,7 @@ object DatabaseRepo {
         suspend fun getAllRecords() = checkInDao.getAllRecords()
 
         suspend fun insertSideDishes(sideDishes: List<SideDishEntity>) = sideDishDao.insertAll(sideDishes)
+        suspend fun getAllSideDishes() = sideDishDao.getAll()
         suspend fun findSideDishesByVideoCodes(videoCodes: List<String>) = sideDishDao.findByVideoCodes(videoCodes)
         suspend fun findExistingSideDishCoverVideoCodes(videoCodes: List<String>) =
             sideDishDao.findExistingCoverVideoCodes(videoCodes)

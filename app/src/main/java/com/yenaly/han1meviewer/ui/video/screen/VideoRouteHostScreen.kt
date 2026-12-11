@@ -134,6 +134,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "VideoRouteHostScreen"
 
@@ -434,7 +435,7 @@ fun VideoRouteHostScreen(
                             PictureInPictureParams.Builder().setSourceRectHint(rect).build()
                         )
                     }.onFailure { Log.w(TAG, "Updating PiP source rect failed", it) }
-                    delay(80)
+                    delay(80.milliseconds)
                 }
             }
         }
@@ -548,6 +549,8 @@ fun VideoRouteHostScreen(
                             posterUrl = state.info.coverUrl,
                         )
                         if (!fromDownload) {
+                            // 标签 / 类型 / 作者 / 时长随观看记录落库，供年度总结统计「年度标签」等
+                            val version = state.info.currentVersion ?: state.info.versions.firstOrNull()
                             viewModel.insertWatchHistory(
                                 WatchHistoryEntity(
                                     state.info.coverUrl,
@@ -555,6 +558,10 @@ fun VideoRouteHostScreen(
                                     state.info.uploadTimeMillis,
                                     Clock.System.now().toEpochMilliseconds(),
                                     route.videoCode,
+                                    tags = state.info.tags.joinToString(",").ifBlank { null },
+                                    genre = state.info.artist?.genre?.ifBlank { null },
+                                    artist = state.info.artist?.name?.ifBlank { null },
+                                    durationMs = WatchHistoryEntity.durationTextToMillis(version?.durationText),
                                 )
                             )
                         }
@@ -1120,13 +1127,13 @@ fun VideoRouteHostScreen(
         },
     )
 
-    (dialog as? HostDialog.AddKeyframe)?.let { (currentPosition, title) ->
+    (dialog as? HostDialog.AddKeyframe)?.let { (positionMs, title) ->
         ConfirmDialog(
             visible = true,
             title = activity.getString(R.string.add_to_h_keyframe),
             message = buildString {
                 appendLine(activity.getString(R.string.sure_to_add_to_h_keyframe))
-                append(activity.getString(R.string.current_position_d_ms, currentPosition))
+                append(activity.getString(R.string.current_position_d_ms, positionMs))
             },
             confirmText = activity.getString(R.string.confirm),
             dismissText = activity.getString(R.string.cancel),
@@ -1135,7 +1142,7 @@ fun VideoRouteHostScreen(
                     keyframeEntity,
                     route.videoCode,
                     title,
-                    HKeyframeEntity.Keyframe(position = currentPosition, prompt = null),
+                    HKeyframeEntity.Keyframe(position = positionMs, prompt = null),
                 )
                 Firebase.analytics.logEvent(FirebaseAnalytics.Event.SELECT_CONTENT) {
                     param(FirebaseAnalytics.Param.ITEM_ID, FirebaseConstants.H_KEYFRAMES)

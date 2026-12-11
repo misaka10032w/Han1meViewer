@@ -173,4 +173,6 @@ data class MiscSettings(
     val exitConfirm: Boolean = true,
     val disablePredictiveBack: Boolean = false,
     val announcementDismissTime: Long = 0L,
+    /** 年度总结启动引导最近一次弹出的日期（yyyy-MM-dd），每天最多提示一次。 */
+    val yearReviewPromptDate: String = "",
 )

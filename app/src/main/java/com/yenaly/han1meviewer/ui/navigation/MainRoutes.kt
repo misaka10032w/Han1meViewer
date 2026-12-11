@@ -36,6 +36,9 @@ object SubscriptionRoute : NavKey
 object DailyCheckInRoute : NavKey
 
 @Serializable
+object YearInReviewRoute : NavKey
+
+@Serializable
 object DownloadRoute : NavKey
 
 @Serializable
@@ -133,6 +136,11 @@ enum class MainDestinationSpec(
     DailyCheckIn(
         topLevelDestination = MainTopLevelDestination.Profile,
         routeClass = DailyCheckInRoute::class,
+        showNavigationSuite = false,
+    ),
+    YearInReview(
+        topLevelDestination = MainTopLevelDestination.Profile,
+        routeClass = YearInReviewRoute::class,
         showNavigationSuite = false,
     ),
     Download(
