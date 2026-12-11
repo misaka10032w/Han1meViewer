@@ -48,8 +48,10 @@ fun RetryableImage(
             }
             .crossfade(true)
             .listener(
-                onError = { _, result ->
-                    Log.e(TAG, "Image load failed", result.throwable)
+                onError = { request, result ->
+                    val url = request.data.asUrlString().orEmpty()
+                    val host = runCatching { java.net.URI(url).host }.getOrNull()
+                    Log.e(TAG, "Image load failed: $host …${url.takeLast(30)}", result.throwable)
                 }
             ).build(),
         contentDescription = contentDescription,

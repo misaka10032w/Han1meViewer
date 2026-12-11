@@ -28,7 +28,9 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.UPDATE_NOTIFICATION_CHANNEL
 import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.base.BaseApplication
+import coil3.annotation.ExperimentalCoilApi
 import com.yenaly.han1meviewer.logic.network.HDns
+import com.yenaly.han1meviewer.logic.network.NoFailureCacheStrategy
 import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.logic.network.interceptor.UserAgentInterceptor
 import com.yenaly.han1meviewer.logic.prefs.AppSettingsStore
@@ -78,6 +80,7 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Confi
         private const val IMAGE_MEMORY_CACHE_BYTES = 32L * 1024 * 1024
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(context)
             .memoryCache {
@@ -85,17 +88,22 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Confi
                     .maxSizeBytes(IMAGE_MEMORY_CACHE_BYTES)
                     .build()
             }
-            // 下载封面等非 Compose 场景统一走全局 ImageLoader，
-            // 在这里挂上 HDns、超时与应用统一的 UA（代理沿用全局默认的 ProxySelector）；
+            // 下载封面等非 Compose 场景统一走全局 ImageLoader，在这里挂上 HDns、超时与应用统一的 UA
+            //（代理沿用全局默认的 ProxySelector）。
+            // 缓存策略换成 NoFailureCacheStrategy：Coil 默认会把 410 等失败响应写进磁盘缓存并直接复用，
+            // 封面一旦 410 过就会一直失败（不走网络、换令牌无效），这里只缓存 2xx 并忽略已缓存的失败。
             // 手动注册的组件排在 ServiceLoader 默认组件之前，会优先生效。
             .components {
                 add(
                     OkHttpNetworkFetcherFactory(
-                        OkHttpClient.Builder()
-                            .connectTimeout(5, TimeUnit.SECONDS)
-                            .dns(HDns())
-                            .addInterceptor(UserAgentInterceptor)
-                            .build()
+                        callFactory = {
+                            OkHttpClient.Builder()
+                                .connectTimeout(5, TimeUnit.SECONDS)
+                                .dns(HDns())
+                                .addInterceptor(UserAgentInterceptor)
+                                .build()
+                        },
+                        cacheStrategy = { NoFailureCacheStrategy },
                     )
                 )
             }
