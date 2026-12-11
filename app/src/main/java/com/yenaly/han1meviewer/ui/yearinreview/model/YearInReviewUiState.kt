@@ -10,7 +10,6 @@ enum class YearInReviewPage {
     TASTE,
     WALL,
     CHECK_IN,
-    RECIPE,
     DISH,
     SEARCH,
     DOWNLOAD,
@@ -34,7 +33,6 @@ fun buildYearInReviewPages(report: YearInReviewReport): List<YearInReviewPage> =
     if (report.watch.count > 0) add(YearInReviewPage.WALL)
     // 打卡页永远展示：0 次时的「全年贤者模式」本身就是一张卡片
     add(YearInReviewPage.CHECK_IN)
-    if (report.checkIn.total > 0) add(YearInReviewPage.RECIPE)
     if (report.sideDish != null || report.checkIn.totalFeelingChars > 0) add(YearInReviewPage.DISH)
     if (report.search.advancedCount > 0 || report.search.simpleCount > 0) add(YearInReviewPage.SEARCH)
     // 下载页同样永远展示：0 部时展示「streaming 原教旨主义者」

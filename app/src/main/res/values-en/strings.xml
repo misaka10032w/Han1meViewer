@@ -973,7 +973,9 @@ Recommendations are as follows:\n
     <string name="yr_local_only_badge">🔒 Everything is computed on this device. Nothing is uploaded.</string>
     <string name="yr_ongoing_note">Counted up to today</string>
     <string name="yr_cover_bubble">I-It\'s not like I made this just for you or anything! (¬‿¬)</string>
+    <string name="yr_cover_bubble_named">I-It\'s not like I made this just for you, %1$s! (¬‿¬)</string>
     <string name="yr_cover_subtitle">Everything you watched, fapped to and hoarded this year, all jotted down in one little notebook.</string>
+    <string name="yr_cover_subtitle_named">%1$s, everything you watched, fapped to and hoarded this year is jotted down in one little notebook.</string>
     <string name="yr_page_indicator_cd">Page %1$d of %2$d</string>
     <string name="yr_next_page">Next page</string>
     <string name="yr_prev_page">Previous page</string>
@@ -1083,10 +1085,6 @@ Recommendations are as follows:\n
     <string name="yr_checkin_none_hint">No check-ins yet this year. Want a record? Go tap one in on the “Cum?” page</string>
     <string name="yr_checkin_footnote">Data from the “Cum?” check-in calendar</string>
 
-    <string name="yr_recipe_kicker">Check-ins · Menu</string>
-    <string name="yr_recipe_title">Your menu of the year</string>
-    <string name="yr_recipe_dominant">%1$s made up %2$d%%. That\'s your comfort dish.</string>
-    <string name="yr_recipe_single">Loyal! Nothing but %1$s all year.</string>
 
     <string name="yr_dish_kicker">Check-ins · Side dish</string>
     <string name="yr_dish_title">Side dish of the year</string>
@@ -1125,6 +1123,7 @@ Recommendations are as follows:\n
 
     <string name="yr_persona_kicker">Finale · Title</string>
     <string name="yr_persona_title">Your title of the year %1$d</string>
+    <string name="yr_persona_title_named">%1$s\'s title of the year %2$d</string>
     <string name="yr_persona_because">Because</string>
     <string name="yr_persona_legend">The Legendary One 👑</string>
     <string name="yr_persona_legend_desc">Count this year: %1$d. Is this body even yours?</string>
@@ -1159,9 +1158,11 @@ Recommendations are as follows:\n
     <string name="yr_reason_opens">Opens: %1$d</string>
 
     <string name="yr_outro_title">%1$d, keep going.</string>
+    <string name="yr_outro_title_named">%2$s, %1$d, keep going.</string>
     <string name="yr_outro_sub">Thanks for using %1$s</string>
-    <string name="yr_outro_hint">Your poster is ready. Save it or share it with fellow connoisseurs</string>
+    <string name="yr_outro_hint">Tap \"Share poster\" to render your poster, then save it or share it</string>
     <string name="yr_poster_title">Year in Review %1$d</string>
+    <string name="yr_poster_title_named">Year in Review %2$d · %1$s</string>
     <string name="yr_poster_label_watch">Videos opened</string>
     <string name="yr_poster_label_watched">Completion</string>
     <string name="yr_poster_label_checkin">Fapped</string>
@@ -1180,6 +1181,7 @@ Recommendations are as follows:\n
     <string name="yr_banner_sub">What you watched, how many times you came, it\'s all in the notebook</string>
     <string name="yr_banner_cta">View now</string>
     <string name="yr_launch_dialog_title">Your Year in Review for %1$d is ready</string>
+    <string name="yr_launch_dialog_title_named">%1$s, your Year in Review for %2$d is ready</string>
     <string name="yr_launch_dialog_message">What you watched, how many times you came, how much you hoarded… H-chan wrote it all down.\n\nYou can re-read it anytime on the “My” page.</string>
     <string name="yr_launch_dialog_cta">View now</string>
     <string name="yr_launch_dialog_later">Maybe later</string>

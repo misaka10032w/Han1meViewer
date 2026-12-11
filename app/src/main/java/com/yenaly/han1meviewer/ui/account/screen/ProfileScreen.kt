@@ -257,10 +257,10 @@ private fun YearInReviewBanner(year: Int, onClick: () -> Unit) {
                 )
             }
             Image(
-                painter = painterResource(R.drawable.yr_banner_chibi),
+                painter = painterResource(R.drawable.yr_handheld_report),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(92.dp)
+                    .size(104.dp)
                     .clip(RoundedCornerShape(20.dp)),
                 contentScale = ContentScale.Crop,
             )

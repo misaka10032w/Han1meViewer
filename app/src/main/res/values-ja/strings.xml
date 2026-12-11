@@ -977,7 +977,9 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_local_only_badge">🔒 すべてのデータは端末内で計算され、送信されません</string>
     <string name="yr_ongoing_note">今日までの集計です</string>
     <string name="yr_cover_bubble">ふ、ふん。あんたのためにまとめたんじゃないんだからね！(¬‿¬)</string>
+    <string name="yr_cover_bubble_named">ふ、ふん。%1$s のためにまとめたんじゃないんだからね！(¬‿¬)</string>
     <string name="yr_cover_subtitle">今年見たもの、冲った回数、溜め込んだもの。ぜんぶこの手帳に書いておいたよ。</string>
+    <string name="yr_cover_subtitle_named">%1$s、今年見たもの、冲った回数、溜め込んだもの。ぜんぶこの手帳に書いておいたよ。</string>
     <string name="yr_page_indicator_cd">%2$d ページ中 %1$d ページ目</string>
     <string name="yr_next_page">次のページ</string>
     <string name="yr_prev_page">前のページ</string>
@@ -1083,10 +1085,6 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_checkin_none_hint">今年はまだチェックインがない。記録を残すなら「冲ったか」ページで</string>
     <string name="yr_checkin_footnote">データは「冲ったか」チェックインカレンダーから</string>
 
-    <string name="yr_recipe_kicker">チェックイン編 · メニュー</string>
-    <string name="yr_recipe_title">あなたの年間メニュー</string>
-    <string name="yr_recipe_dominant">%1$s が %2$d%% を占めた。一番慣れた「料理」だね。</string>
-    <string name="yr_recipe_single">一途！年間を通して %1$s 一筋。</string>
 
     <string name="yr_dish_kicker">チェックイン編 · おかず</string>
     <string name="yr_dish_title">年間おかず</string>
@@ -1125,6 +1123,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
 
     <string name="yr_persona_kicker">終章 · 称号</string>
     <string name="yr_persona_title">あなたの %1$d 年間称号</string>
+    <string name="yr_persona_title_named">%1$s の %2$d 年間称号</string>
     <string name="yr_persona_because">理由</string>
     <string name="yr_persona_legend">伝説の冲き手 👑</string>
     <string name="yr_persona_legend_desc">年間 %1$d 回。その体、レンタル品？</string>
@@ -1159,9 +1158,11 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_reason_opens">%1$d 回開いた</string>
 
     <string name="yr_outro_title">%1$d 年も、続けよう。</string>
+    <string name="yr_outro_title_named">%2$s、%1$d 年も、続けよう。</string>
     <string name="yr_outro_sub">%1$s を使ってくれてありがとう</string>
-    <string name="yr_outro_hint">ポスターができたよ。保存するか、仲間に共有してね</string>
+    <string name="yr_outro_hint">「ポスターを共有」をタップするとポスターが生成されます。保存や共有ができます</string>
     <string name="yr_poster_title">%1$d 年間まとめ</string>
+    <string name="yr_poster_title_named">%1$s の %2$d 年間まとめ</string>
     <string name="yr_poster_label_watch">開いた動画</string>
     <string name="yr_poster_label_watched">完走率</string>
     <string name="yr_poster_label_checkin">冲った</string>
@@ -1180,6 +1181,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_banner_sub">何を見て、何回冲ったか、ぜんぶ手帳に記してあるよ</string>
     <string name="yr_banner_cta">今すぐ見る</string>
     <string name="yr_launch_dialog_title">%1$d 年間まとめができたよ</string>
+    <string name="yr_launch_dialog_title_named">%1$s、あなたの %2$d 年間まとめができたよ</string>
     <string name="yr_launch_dialog_message">何を見て、何回冲って、どれだけ溜めたか……H-chan がぜんぶ手帳に書いておいたよ。\n\n「マイ」ページからいつでも見返せる。</string>
     <string name="yr_launch_dialog_cta">今すぐ見る</string>
     <string name="yr_launch_dialog_later">また後で</string>

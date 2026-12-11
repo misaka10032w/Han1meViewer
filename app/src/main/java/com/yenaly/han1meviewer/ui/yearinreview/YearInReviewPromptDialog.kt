@@ -25,6 +25,7 @@ import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
  * 进入应用时的年度总结引导弹窗（上线季内每天最多一次，没有「不再提示」）。
  *
  * @param year 引导查看的报告年份
+ * @param userName 已登录时的用户名，会出现在标题里；未登录为 null
  */
 @Composable
 fun YearInReviewPromptDialog(
@@ -32,10 +33,15 @@ fun YearInReviewPromptDialog(
     year: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    userName: String? = null,
 ) {
     ConfirmDialog(
         visible = visible,
-        title = stringResource(R.string.yr_launch_dialog_title, year),
+        title = if (userName.isNullOrBlank()) {
+            stringResource(R.string.yr_launch_dialog_title, year)
+        } else {
+            stringResource(R.string.yr_launch_dialog_title_named, userName, year)
+        },
         message = null,
         confirmText = stringResource(R.string.yr_launch_dialog_cta),
         dismissText = stringResource(R.string.yr_launch_dialog_later),
@@ -47,7 +53,7 @@ fun YearInReviewPromptDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.yr_banner_chibi),
+                    painter = painterResource(R.drawable.yr_handheld_report),
                     contentDescription = null,
                     modifier = Modifier
                         .size(120.dp)

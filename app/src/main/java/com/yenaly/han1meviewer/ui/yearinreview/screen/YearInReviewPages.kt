@@ -1,9 +1,11 @@
 package com.yenaly.han1meviewer.ui.yearinreview.screen
 
 import android.text.format.Formatter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,9 +13,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,28 +27,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logic.entity.CheckInType
-import com.yenaly.han1meviewer.ui.checkin.screen.typeEmoji
 import com.yenaly.han1meviewer.ui.component.video.RetryableImage
 import com.yenaly.han1meviewer.ui.yearinreview.component.BigNumber
 import com.yenaly.han1meviewer.ui.yearinreview.component.CountChipFlow
 import com.yenaly.han1meviewer.ui.yearinreview.component.CoverRow
 import com.yenaly.han1meviewer.ui.yearinreview.component.CoverWall
-import com.yenaly.han1meviewer.ui.yearinreview.component.DonutChart
 import com.yenaly.han1meviewer.ui.yearinreview.component.HChanBubble
 import com.yenaly.han1meviewer.ui.yearinreview.component.HeroCover
 import com.yenaly.han1meviewer.ui.yearinreview.component.HourHeatStrip
@@ -57,7 +66,6 @@ import com.yenaly.han1meviewer.ui.yearinreview.component.SectionLabel
 import com.yenaly.han1meviewer.ui.yearinreview.component.StatTileRow
 import com.yenaly.han1meviewer.ui.yearinreview.component.YearHeatmap
 import com.yenaly.han1meviewer.ui.yearinreview.component.YearInReviewPageLayout
-import com.yenaly.han1meviewer.ui.yearinreview.component.donutPalette
 import com.yenaly.han1meviewer.ui.yearinreview.component.reveal
 import com.yenaly.han1meviewer.ui.yearinreview.model.Chronotype
 import com.yenaly.han1meviewer.ui.yearinreview.model.CoverRef
@@ -102,11 +110,6 @@ fun videosText(count: Int): String = pluralStringResource(R.plurals.yr_videos_fo
 @Composable
 fun daysText(count: Int): String = pluralStringResource(R.plurals.yr_days_format, count, count)
 
-/** 打卡类型的本地化名称（存储值是简体中文 storeName）。 */
-@Composable
-fun checkInTypeName(storeName: String): String =
-    stringResource(CheckInType.fromDisplayName(storeName).displayNameRes)
-
 private fun peakHourOf(vararg arrays: IntArray): Int {
     var peak = 0
     var best = -1
@@ -130,7 +133,9 @@ fun CoverPage(
     availableYears: List<Int>,
     reveal: RevealState,
     onYearSelected: (Int) -> Unit,
+    userName: String?,
 ) {
+    val named = !userName.isNullOrBlank()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -162,7 +167,7 @@ fun CoverPage(
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = stringResource(R.string.yr_cover_subtitle),
+            text = if (named) stringResource(R.string.yr_cover_subtitle_named, userName) else stringResource(R.string.yr_cover_subtitle),
             modifier = Modifier
                 .fillMaxWidth()
                 .reveal(reveal.at(3)),
@@ -172,7 +177,10 @@ fun CoverPage(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Box(modifier = Modifier.reveal(reveal.at(4))) {
-            HChanBubble(text = stringResource(R.string.yr_cover_bubble), resId = R.drawable.yr_banner_chibi)
+            HChanBubble(
+                text = if (named) stringResource(R.string.yr_cover_bubble_named, userName) else stringResource(R.string.yr_cover_bubble),
+                resId = R.drawable.yr_avatar,
+            )
         }
         if (availableYears.size > 1) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -460,19 +468,19 @@ fun TastePage(report: YearInReviewReport, reveal: RevealState, onOpenVideo: (Str
         if (watch.topTags.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_taste_tags), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(watch.topTags, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(watch.topTags, Modifier.reveal(reveal.at(index++)), localize = true)
             Spacer(modifier = Modifier.height(14.dp))
         }
         if (watch.topArtists.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_taste_artists), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(watch.topArtists, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(watch.topArtists, Modifier.reveal(reveal.at(index++)), localize = true)
             Spacer(modifier = Modifier.height(14.dp))
         }
         if (watch.topGenres.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_taste_genres), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(watch.topGenres, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(watch.topGenres, Modifier.reveal(reveal.at(index++)), localize = true)
             Spacer(modifier = Modifier.height(14.dp))
         }
         if (watch.topVideos.isNotEmpty()) {
@@ -631,69 +639,6 @@ fun CheckInPage(report: YearInReviewReport, reveal: RevealState) {
     }
 }
 
-// ---------------------------------------------------------------- P8 菜谱
-
-@Composable
-fun RecipePage(report: YearInReviewReport, reveal: RevealState) {
-    val entries = report.checkIn.typeCounts.entries.sortedByDescending { it.value }
-    val weights = entries.map { it.value.toFloat() }
-    val colors = donutPalette()
-    val dominant = entries.firstOrNull()
-    val sub = if (entries.size == 1 && dominant != null) {
-        stringResource(R.string.yr_recipe_single, checkInTypeName(dominant.key))
-    } else if (dominant != null) {
-        stringResource(
-            R.string.yr_recipe_dominant,
-            checkInTypeName(dominant.key),
-            percent(dominant.value, report.checkIn.total),
-        )
-    } else null
-    YearInReviewPageLayout(
-        reveal = reveal,
-        kicker = stringResource(R.string.yr_recipe_kicker),
-        title = stringResource(R.string.yr_recipe_title),
-        subtitle = sub,
-    ) { start ->
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .reveal(reveal.at(start)),
-            contentAlignment = Alignment.Center,
-        ) {
-            DonutChart(weights = weights, colors = colors, progress = reveal.linear(delay = 0.1f, span = 0.7f))
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        entries.forEachIndexed { index, [type, count] ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .reveal(reveal.at(start + 1 + index, step = 0.06f)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colors[index % colors.size],
-                    modifier = Modifier.size(12.dp),
-                ) {}
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(text = typeEmoji(type), style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = checkInTypeName(type),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = "${percent(count, report.checkIn.total)}% · ${timesText(count)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- P9 配菜 / 语录
 
 @Composable
@@ -794,19 +739,19 @@ fun SearchPage(report: YearInReviewReport, reveal: RevealState) {
         if (search.topTags.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_search_tags), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(search.topTags, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(search.topTags, Modifier.reveal(reveal.at(index++)), localize = true)
             Spacer(modifier = Modifier.height(14.dp))
         }
         if (search.topBrands.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_search_brands), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(search.topBrands, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(search.topBrands, Modifier.reveal(reveal.at(index++)), localize = true)
             Spacer(modifier = Modifier.height(14.dp))
         }
         if (search.topGenres.isNotEmpty()) {
             SectionLabel(stringResource(R.string.yr_search_genres), Modifier.reveal(reveal.at(index++)))
             Spacer(modifier = Modifier.height(8.dp))
-            CountChipFlow(search.topGenres, Modifier.reveal(reveal.at(index++)))
+            CountChipFlow(search.topGenres, Modifier.reveal(reveal.at(index++)), localize = true)
         }
         Spacer(modifier = Modifier.height(18.dp))
         Text(
@@ -963,43 +908,88 @@ private fun reasonText(reason: PersonalityReason): String = when (reason) {
     is PersonalityReason.OpenCount -> stringResource(R.string.yr_reason_opens, reason.opens)
 }
 
+/** 称号文字颜色：成就框的内容区是米白底，深色主题下不能用 onSurface（会是浅色）。 */
+private val AchievementTextColor = Color(0xFF2B211F)
+
+/**
+ * 成就框内容区的位置。设计稿基准为 1280×1280，内容区矩形 (360, 820)–(1060, 1050)；
+ * 这里统一换算成相对整图的比例，图片缩放后依然对齐。
+ */
+private const val ACHIEVEMENT_AREA_LEFT = 360f / 1280f
+private const val ACHIEVEMENT_AREA_TOP = 820f / 1280f
+private const val ACHIEVEMENT_AREA_WIDTH = 700f / 1280f
+private const val ACHIEVEMENT_AREA_HEIGHT = 230f / 1280f
+
+
 @Composable
-fun PersonaPage(report: YearInReviewReport, reveal: RevealState) {
+fun PersonaPage(report: YearInReviewReport, reveal: RevealState, userName: String?) {
     val verdict = report.personality
     val title = stringResource(verdict.personality.titleRes)
     YearInReviewPageLayout(
         reveal = reveal,
         kicker = stringResource(R.string.yr_persona_kicker),
-        title = stringResource(R.string.yr_persona_title, report.year),
-        titleStyle = MaterialTheme.typography.titleLarge,
-        illustration = {
-            Box(contentAlignment = Alignment.Center) {
-                IllustrationCard(
-                    resId = R.drawable.yr_trophy,
-                    modifier = Modifier
-                        .fillMaxWidth(0.6f)
-                        .aspectRatio(1f),
-                )
-                Text(
-                    text = verdict.personality.emoji,
-                    modifier = Modifier.padding(bottom = 28.dp),
-                    style = MaterialTheme.typography.displayLarge,
-                )
-            }
+        title = if (userName.isNullOrBlank()) {
+            stringResource(R.string.yr_persona_title, report.year)
+        } else {
+            stringResource(R.string.yr_persona_title_named, userName, report.year)
         },
-        contentStartIndex = 4,
+        titleStyle = MaterialTheme.typography.titleLarge,
+        contentStartIndex = 3,
     ) { start ->
-        Text(
-            text = title,
+        // 成就框居中放在标题与描述之间；称号写进框内的内容区（单行，字号按区域宽度自适应）。
+        // 内容区按设计稿比例用绝对偏移摆放，图片缩放后仍然对齐。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .reveal(reveal.at(start)),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+                .reveal(reveal.at(start), slide = 28.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth(0.74f)
+                    .aspectRatio(1f),
+            ) {
+                val areaLeft = maxWidth * ACHIEVEMENT_AREA_LEFT
+                val areaTop = maxHeight * ACHIEVEMENT_AREA_TOP
+                val areaWidth = maxWidth * ACHIEVEMENT_AREA_WIDTH
+                val areaHeight = maxHeight * ACHIEVEMENT_AREA_HEIGHT
+                Image(
+                    painter = painterResource(R.drawable.yr_achievement),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+                val density = LocalDensity.current
+                val areaWidthPx = remember(areaWidth, density) { with(density) { areaWidth.roundToPx() } }
+                // 单行自适应字号：从 22sp 逐级下调到 11sp，直到不超出内容区宽度
+                val textMeasurer = rememberTextMeasurer()
+                val fontSize = remember(title, areaWidthPx, textMeasurer) {
+                    (22 downTo 11).firstOrNull { candidate ->
+                        val layout = textMeasurer.measure(
+                            text = AnnotatedString(title),
+                            style = TextStyle(fontSize = candidate.sp, fontWeight = FontWeight.Black),
+                            maxLines = 1,
+                            constraints = Constraints(maxWidth = areaWidthPx),
+                        )
+                        layout.lineCount == 1 && !layout.didOverflowWidth
+                    } ?: 11
+                }
+                Text(
+                    text = title,
+                    modifier = Modifier
+                        .offset(x = areaLeft, y = areaTop)
+                        .size(areaWidth, areaHeight)
+                        .wrapContentHeight(Alignment.CenterVertically),
+                    color = AchievementTextColor,
+                    fontSize = fontSize.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = personaDescription(report, verdict.personality),
             modifier = Modifier

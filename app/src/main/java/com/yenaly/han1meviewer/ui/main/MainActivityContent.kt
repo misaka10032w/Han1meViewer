@@ -224,6 +224,7 @@ fun MainActivityContent(
                         appNavigator.navigateSafely(YearInReviewRoute)
                     },
                     onDismiss = { yearReviewPromptVisible = false },
+                    userName = headerUsername,
                 )
             }
         }

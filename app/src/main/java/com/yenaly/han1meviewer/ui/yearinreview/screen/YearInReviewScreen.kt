@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +106,7 @@ fun YearInReviewScreen(
     onBack: () -> Unit,
     onNavigateToVideo: (String) -> Unit,
     onGoHome: () -> Unit,
+    userName: String?,
     viewModel: YearInReviewViewModel = hiltViewModel(),
 ) {
     UiEffectHost(effects = viewModel.effects)
@@ -180,7 +184,7 @@ fun YearInReviewScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (report != null) {
-            PosterExportLayer(state = posterState, report = report, covers = posterCovers)
+            PosterExportLayer(state = posterState, report = report, covers = posterCovers, userName = userName)
         }
         YearInReviewBackground()
         when (val state = uiState) {
@@ -209,6 +213,7 @@ fun YearInReviewScreen(
                 onEasterEgg = {
                     GlobalToasts.show(eggToast, level = GlobalToasts.ToastLevel.INFO)
                 },
+                userName = userName,
             )
         }
     }
@@ -228,6 +233,7 @@ private fun ReadyPager(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onEasterEgg: () -> Unit,
+    userName: String?,
 ) {
     val pages = state.pages
     val report = state.report
@@ -285,6 +291,7 @@ private fun ReadyPager(
                         availableYears = years,
                         reveal = reveal,
                         onYearSelected = onSwitchYear,
+                        userName = userName,
                     )
 
                     YearInReviewPage.TOGETHER -> TogetherPage(report, reveal)
@@ -294,12 +301,11 @@ private fun ReadyPager(
                     YearInReviewPage.TASTE -> TastePage(report, reveal, onNavigateToVideo)
                     YearInReviewPage.WALL -> WallPage(report, reveal, onNavigateToVideo)
                     YearInReviewPage.CHECK_IN -> CheckInPage(report, reveal)
-                    YearInReviewPage.RECIPE -> RecipePage(report, reveal)
                     YearInReviewPage.DISH -> DishPage(report, reveal, onNavigateToVideo)
                     YearInReviewPage.SEARCH -> SearchPage(report, reveal)
                     YearInReviewPage.DOWNLOAD -> DownloadPage(report, reveal, onNavigateToVideo)
                     YearInReviewPage.KEYFRAME -> KeyframePage(report, reveal)
-                    YearInReviewPage.PERSONA -> PersonaPage(report, reveal)
+                    YearInReviewPage.PERSONA -> PersonaPage(report, reveal, userName)
                     YearInReviewPage.FINALE -> FinalePage(
                         report = report,
                         reveal = reveal,
@@ -310,6 +316,7 @@ private fun ReadyPager(
                         onReplay = { scope.launch { pagerState.animateScrollToPage(0) } },
                         onDone = onBack,
                         onEasterEgg = onEasterEgg,
+                        userName = userName,
                     )
                 }
             }
@@ -515,8 +522,10 @@ private fun FinalePage(
     onReplay: () -> Unit,
     onDone: () -> Unit,
     onEasterEgg: () -> Unit,
+    userName: String?,
 ) {
     var taps by remember { mutableIntStateOf(0) }
+    var posterVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(taps) {
         if (taps >= 7) {
             taps = 0
@@ -530,74 +539,126 @@ private fun FinalePage(
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 结尾插画是这一页的主角，给它更大的空间
         IllustrationCard(
             resId = R.drawable.yr_outro,
             modifier = Modifier
-                .fillMaxWidth(0.46f)
+                .fillMaxWidth(0.74f)
                 .aspectRatio(4f / 5f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .clickable { taps++ }
                 .reveal(reveal.at(0), slide = 28.dp),
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = stringResource(R.string.yr_outro_title, report.year + 1),
+            text = if (userName.isNullOrBlank()) {
+                stringResource(R.string.yr_outro_title, report.year + 1)
+            } else {
+                stringResource(R.string.yr_outro_title_named, report.year + 1, userName)
+            },
             modifier = Modifier.reveal(reveal.at(1)),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.yr_outro_sub, stringResource(R.string.app_launcher_name)),
             modifier = Modifier.reveal(reveal.at(2)),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .reveal(reveal.at(3)),
-            contentAlignment = Alignment.Center,
-        ) {
-            YearInReviewPosterPreview(
-                report = report,
-                covers = posterCovers,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(enabled = !busy, onClick = onShare),
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.yr_outro_hint),
-            modifier = Modifier.reveal(reveal.at(4)),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.reveal(reveal.at(5)),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Spacer(modifier = Modifier.height(28.dp))
+        // 海报不再常驻页面，点「分享海报」才弹出
+        Button(
+            onClick = { posterVisible = true },
+            modifier = Modifier
+                .fillMaxWidth(0.66f)
+                .reveal(reveal.at(3)),
         ) {
-            Button(onClick = onSave, enabled = !busy) {
-                if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text(stringResource(R.string.yr_save_image))
-            }
-            FilledTonalButton(onClick = onShare, enabled = !busy) {
-                Text(stringResource(R.string.yr_share_poster))
-            }
+            Text(stringResource(R.string.yr_share_poster), style = MaterialTheme.typography.titleMedium)
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(modifier = Modifier.reveal(reveal.at(6))) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.yr_outro_hint),
+            modifier = Modifier.reveal(reveal.at(4)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Row(modifier = Modifier.reveal(reveal.at(5))) {
             TextButton(onClick = onReplay) { Text(stringResource(R.string.yr_replay)) }
             TextButton(onClick = onDone) { Text(stringResource(R.string.yr_done)) }
         }
         Spacer(modifier = Modifier.height(48.dp))
+    }
+
+    if (posterVisible) {
+        PosterDialog(
+            report = report,
+            covers = posterCovers,
+            userName = userName,
+            busy = busy,
+            onSave = onSave,
+            onShare = onShare,
+            onDismiss = { posterVisible = false },
+        )
+    }
+}
+
+/** 点击「分享海报」后弹出的海报预览：可保存到相册或直接分享。 */
+@Composable
+private fun PosterDialog(
+    report: YearInReviewReport,
+    covers: List<ImageBitmap>,
+    userName: String?,
+    busy: Boolean,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                YearInReviewPosterPreview(
+                    report = report,
+                    covers = covers,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp)),
+                    userName = userName,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(onClick = onSave, enabled = !busy) {
+                        if (busy) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(stringResource(R.string.yr_save_image))
+                    }
+                    Button(onClick = onShare, enabled = !busy) {
+                        Text(stringResource(R.string.share))
+                    }
+                }
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        }
     }
 }

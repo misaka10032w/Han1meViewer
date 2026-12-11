@@ -158,54 +158,6 @@ fun RingChart(
     }
 }
 
-// ---------------------------------------------------------------- 类型环形图
-
-/**
- * 环形图：各段按顺序依次扫出。图例由调用方自行绘制（需要本地化类型名与 emoji）。
- */
-@Composable
-fun DonutChart(
-    weights: List<Float>,
-    colors: List<Color>,
-    progress: Float,
-    modifier: Modifier = Modifier,
-    size: Dp = 180.dp,
-) {
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.size(size)) {
-            val stroke = 26.dp.toPx()
-            val inset = stroke / 2 + 2.dp.toPx()
-            val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            val total = weights.sum().takeIf { it > 0f } ?: return@Canvas
-            var start = -90f
-            weights.forEachIndexed { index, weight ->
-                val sweep = weight / total * 360f
-                val drawn = sweep * eased(stagger(progress, index, step = 0.08f, span = 0.4f))
-                if (drawn > 0f) {
-                    drawArc(
-                        color = colors[index % colors.size],
-                        startAngle = start,
-                        sweepAngle = drawn,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(stroke, cap = StrokeCap.Butt),
-                    )
-                }
-                start += sweep
-            }
-        }
-    }
-}
-
-/** 环形图默认配色：从主题色派生，五种以内不重复。 */
-@Composable
-fun donutPalette(): List<Color> {
-    val scheme = MaterialTheme.colorScheme
-    return listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.inversePrimary, scheme.error)
-}
-
 // ---------------------------------------------------------------- 24 小时热度条
 
 /**

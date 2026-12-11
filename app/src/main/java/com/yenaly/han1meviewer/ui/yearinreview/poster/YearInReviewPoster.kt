@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,13 +57,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 海报的设计尺寸（dp）与导出密度：360×640 dp × 3 = 1080×1920 px。
- * 预览时用更小的密度渲染同一份内容，保证所见即所得。
+ * 预览按可用宽度自适应缩放同一份内容，保证所见即所得。
  */
 object YearInReviewPosterSpec {
     const val WIDTH_DP = 360
     const val HEIGHT_DP = 640
     const val EXPORT_DENSITY = 3f
-    const val PREVIEW_DENSITY = 1.6f
 }
 
 // 海报使用固定的深夜配色，不跟随应用主题，保证导出效果稳定
@@ -109,16 +109,23 @@ fun posterStats(report: YearInReviewReport): List<PosterStat> = listOf(
  * 海报正文。按 [YearInReviewPosterSpec] 的设计尺寸布局，由外层决定渲染密度。
  *
  * @param covers 预加载好的封面位图（最多 6 张）；为空时显示占位块
+ * @param userName 已登录时的用户名，出现在海报标题里；未登录为 null
  */
 @Composable
 fun YearInReviewPosterContent(
     report: YearInReviewReport,
     covers: List<ImageBitmap>,
     modifier: Modifier = Modifier,
+    userName: String? = null,
 ) {
     val persona = report.personality.personality
     val stats = posterStats(report)
     val appName = stringResource(R.string.app_launcher_name)
+    val title = if (userName.isNullOrBlank()) {
+        stringResource(R.string.yr_poster_title, report.year)
+    } else {
+        stringResource(R.string.yr_poster_title_named, userName, report.year)
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -162,7 +169,7 @@ fun YearInReviewPosterContent(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(R.string.yr_poster_title, report.year),
+                text = title,
                 fontSize = 30.sp,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.Black,
@@ -301,6 +308,7 @@ fun PosterExportLayer(
     report: YearInReviewReport,
     covers: List<ImageBitmap>,
     modifier: Modifier = Modifier,
+    userName: String? = null,
 ) {
     val layer = rememberGraphicsLayer()
     DisposableEffect(layer) {
@@ -325,26 +333,39 @@ fun PosterExportLayer(
         CompositionLocalProvider(
             LocalDensity provides Density(YearInReviewPosterSpec.EXPORT_DENSITY, fontScale = 1f),
         ) {
-            YearInReviewPosterContent(report = report, covers = covers)
+            YearInReviewPosterContent(report = report, covers = covers, userName = userName)
         }
     }
 }
 
-/** 预览：同一份海报内容按 [YearInReviewPosterSpec.PREVIEW_DENSITY] 缩小渲染。 */
+/**
+ * 预览：同一份海报内容，按可用宽度自适应缩放（铺满父布局宽度，保持 9:16），
+ * 内部密度 = 可用像素宽度 / 设计宽度，因此文字与间距等比缩小。
+ */
 @Composable
 fun YearInReviewPosterPreview(
     report: YearInReviewReport,
     covers: List<ImageBitmap>,
     modifier: Modifier = Modifier,
+    userName: String? = null,
 ) {
-    val [widthDp, heightDp] = posterSizeDp(YearInReviewPosterSpec.PREVIEW_DENSITY)
-    Box(
-        modifier = modifier.requiredSize(widthDp, heightDp),
-    ) {
-        CompositionLocalProvider(
-            LocalDensity provides Density(YearInReviewPosterSpec.PREVIEW_DENSITY, fontScale = 1f),
-        ) {
-            YearInReviewPosterContent(report = report, covers = covers)
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val widthPx = constraints.maxWidth.toFloat()
+        if (widthPx > 0f && constraints.hasBoundedWidth) {
+            val density = widthPx / YearInReviewPosterSpec.WIDTH_DP
+            val heightPx = YearInReviewPosterSpec.HEIGHT_DP * density
+            val outer = LocalDensity.current
+            Box(
+                modifier = Modifier
+                    .width(with(outer) { widthPx.toDp() })
+                    .height(with(outer) { heightPx.toDp() }),
+            ) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density, fontScale = 1f),
+                ) {
+                    YearInReviewPosterContent(report = report, covers = covers, userName = userName)
+                }
+            }
         }
     }
 }

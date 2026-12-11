@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yenaly.han1meviewer.ui.yearinreview.model.TagCount
+import com.yenaly.han1meviewer.util.text.TagLocalizer
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------- 入场动画
@@ -197,6 +198,7 @@ fun YearInReviewPageLayout(
                 modifier = Modifier
                     .fillMaxWidth()
                     .reveal(reveal.at(0), slide = 28.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 illustration()
             }
@@ -374,13 +376,15 @@ fun StatTileRow(
     }
 }
 
-/** 带次数角标的标签胶囊。 */
+/** 带次数角标的标签胶囊。[localize] 为 true 时把站点原文（搜索键）映射为当前语言的显示名。 */
 @Composable
 fun CountChip(
     item: TagCount,
     modifier: Modifier = Modifier,
     countText: String? = null,
+    localize: Boolean = false,
 ) {
+    val label = if (localize) TagLocalizer.localizeTag(item.name) else item.name
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -391,7 +395,7 @@ fun CountChip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = item.name,
+                text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -420,6 +424,7 @@ fun CountChipFlow(
     items: List<TagCount>,
     modifier: Modifier = Modifier,
     countText: ((TagCount) -> String)? = null,
+    localize: Boolean = false,
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -427,7 +432,7 @@ fun CountChipFlow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items.forEach { item ->
-            CountChip(item = item, countText = countText?.invoke(item))
+            CountChip(item = item, countText = countText?.invoke(item), localize = localize)
         }
     }
 }

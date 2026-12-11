@@ -977,7 +977,9 @@
     <string name="yr_local_only_badge">🔒 所有数据仅在本机计算，不会上传</string>
     <string name="yr_ongoing_note">数据统计至今天</string>
     <string name="yr_cover_bubble">哼，才不是为了你才整理的呢！(¬‿¬)</string>
+    <string name="yr_cover_bubble_named">哼，%1$s，才不是为了你才整理的呢！(¬‿¬)</string>
     <string name="yr_cover_subtitle">这一年看过的、冲过的、囤过的，都被这本小本本记下来了。</string>
+    <string name="yr_cover_subtitle_named">%1$s，这一年看过的、冲过的、囤过的，都被这本小本本记下来了。</string>
     <string name="yr_page_indicator_cd">第 %1$d 页，共 %2$d 页</string>
     <string name="yr_next_page">下一页</string>
     <string name="yr_prev_page">上一页</string>
@@ -1083,10 +1085,6 @@
     <string name="yr_checkin_none_hint">今年还没有打卡记录。想留下战绩？去「冲了吗」页签个到</string>
     <string name="yr_checkin_footnote">数据来自「冲了吗」打卡日历</string>
 
-    <string name="yr_recipe_kicker">打卡篇 · 菜谱</string>
-    <string name="yr_recipe_title">你的年度菜谱</string>
-    <string name="yr_recipe_dominant">%1$s 占了 %2$d%%，是你最熟悉的「菜」。</string>
-    <string name="yr_recipe_single">专一！全年清一色 %1$s。</string>
 
     <string name="yr_dish_kicker">打卡篇 · 配菜</string>
     <string name="yr_dish_title">年度配菜</string>
@@ -1125,6 +1123,7 @@
 
     <string name="yr_persona_kicker">终章 · 称号</string>
     <string name="yr_persona_title">你的 %1$d 年度称号</string>
+    <string name="yr_persona_title_named">%1$s 的 %2$d 年度称号</string>
     <string name="yr_persona_because">因为</string>
     <string name="yr_persona_legend">传说中的冲人 👑</string>
     <string name="yr_persona_legend_desc">全年 %1$d 次，这具身体是租来的吧？</string>
@@ -1159,9 +1158,11 @@
     <string name="yr_reason_opens">打开了 %1$d 次</string>
 
     <string name="yr_outro_title">%1$d，继续。</string>
+    <string name="yr_outro_title_named">%2$s，%1$d，继续。</string>
     <string name="yr_outro_sub">感谢使用 %1$s</string>
-    <string name="yr_outro_hint">海报已经生成好了，保存或分享给同好吧</string>
+    <string name="yr_outro_hint">点「分享海报」生成你的专属海报，可保存到相册或分享给同好</string>
     <string name="yr_poster_title">%1$d 年度总结</string>
+    <string name="yr_poster_title_named">%1$s 的 %2$d 年度总结</string>
     <string name="yr_poster_label_watch">点开影片</string>
     <string name="yr_poster_label_watched">完看率</string>
     <string name="yr_poster_label_checkin">冲了</string>
@@ -1180,6 +1181,7 @@
     <string name="yr_banner_sub">这一年看了啥、冲了几次，都帮你记在小本本上了</string>
     <string name="yr_banner_cta">立即查看</string>
     <string name="yr_launch_dialog_title">你的 %1$d 年度总结出炉了</string>
+    <string name="yr_launch_dialog_title_named">%1$s，你的 %2$d 年度总结出炉了</string>
     <string name="yr_launch_dialog_message">这一年看了啥、冲了几次、囤了多少，H-chan 都帮你记在小本本上了。\n\n随时可以到「我的」页面重看。</string>
     <string name="yr_launch_dialog_cta">立即查看</string>
     <string name="yr_launch_dialog_later">稍后再说</string>
