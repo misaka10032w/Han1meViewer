@@ -10,7 +10,7 @@ import java.time.LocalDate
  */
 object YearInReviewSeason {
     private const val START_MONTH = 12
-    private const val START_DAY = 10
+    private const val START_DAY = 25
     private const val END_MONTH = 1
     private const val END_DAY = 31
 
