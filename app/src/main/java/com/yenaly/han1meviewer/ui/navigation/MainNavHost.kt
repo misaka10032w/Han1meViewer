@@ -71,6 +71,7 @@ import com.yenaly.han1meviewer.ui.settings.screen.AboutAppScreen
 import com.yenaly.han1meviewer.ui.search.SearchRouteScreen
 import com.yenaly.han1meviewer.ui.subscription.SubscriptionRouteScreen
 import com.yenaly.han1meviewer.ui.video.VideoRouteScreen
+import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewRouteScreen
 import com.yenaly.han1meviewer.ui.creatorcenter.viewmodel.CreatorCenterViewModel
 import com.yenaly.han1meviewer.ui.account.viewmodel.UserAccountViewModel
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
@@ -114,7 +115,7 @@ fun MainNavHost(
         .windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
-    val entryProvider = entryProvider<NavKey> {
+    val entryProvider = entryProvider {
         screen<HomeRoute> {
             HomeRouteScreen(
                 activity = activity,
@@ -151,6 +152,7 @@ fun MainNavHost(
                 },
                 onAvatarLongClick = onLogoutClick,
                 onDailyCheckInClick = { navigator.navigateSafely(DailyCheckInRoute) },
+                onYearInReviewClick = { navigator.navigateSafely(YearInReviewRoute) },
                 onCreatorCenterClick = {
                     if (isLoggedIn) {
                         navigator.navigateSafely(CreatorCenterRoute)
@@ -198,6 +200,14 @@ fun MainNavHost(
                 activity = activity,
                 onBack = onBack,
                 onNavigateToVideo = onNavigateToVideo,
+            )
+        }
+        screen<YearInReviewRoute> {
+            YearInReviewRouteScreen(
+                onBack = onBack,
+                onNavigateToVideo = onNavigateToVideo,
+                onGoHome = { navigator.goHome() },
+                userName = username,
             )
         }
         screen<DownloadRoute> {
@@ -419,8 +429,8 @@ fun MainNavHost(
             backStack = navigationState.entriesInUse,
             onBack = { navigator.goBack() },
             entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                rememberViewModelStoreNavEntryDecorator<NavKey>(),
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
             ),
             // 新页面进入：从右侧滑入，同时伴随淡入
             // 旧页面退出：向左轻微偏移（1/3 宽度）并缩小、淡出，营造“压在下面”的感觉

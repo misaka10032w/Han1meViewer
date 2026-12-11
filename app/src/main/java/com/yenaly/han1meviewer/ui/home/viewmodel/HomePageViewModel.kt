@@ -55,6 +55,11 @@ class HomePageViewModel @Inject constructor(private val appSession: AppSession) 
     fun acceptUsageNotice() =
         AppDataStore.settings.set { it.copy(misc = it.misc.copy(usageNoticeAccepted = true)) }
 
+    /** 年度总结启动引导弹出时记下日期，同一天内不再重复弹出。 */
+    fun markYearReviewPromptShown() = AppDataStore.settings.set {
+        it.copy(misc = it.misc.copy(yearReviewPromptDate = java.time.LocalDate.now().toString()))
+    }
+
     private val _homePageFlow = MutableStateFlow<PageState<HomeData>>(PageState.Loading)
     val homePageFlow = _homePageFlow.asStateFlow()
 
