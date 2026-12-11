@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.minutes
  * 并回写数据库，之后观看历史、配菜、下载等页面也随之受益。
  *
  * 调用方（年度总结 ViewModel）在封面加载失败且令牌确实已过期时调用 [refresh]；
- * 未过期时的失败是 CDN 边缘节点的瞬时拒绝，刷新拿回的仍是同一个令牌，不值得请求。
+ * 未过期时的失败不是令牌问题，刷新拿回的仍是同一个令牌，不值得请求。
  *
  * 只在年度总结里调用：每张封面最多一次页面请求，按影片去重、限制并发；
  * 刚续成功的影片在 [RECENT_SUCCESS_TTL_MILLIS] 内不重复请求，刚失败的在 [RECENT_FAILURE_TTL_MILLIS] 内不再重试。
