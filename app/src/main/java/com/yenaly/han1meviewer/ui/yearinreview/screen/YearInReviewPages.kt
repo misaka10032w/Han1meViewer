@@ -875,6 +875,7 @@ fun personaDescription(report: YearInReviewReport, personality: Personality): St
     val peak = peakHourOf(report.watch.hourOfDay, report.checkIn.hourOfDay)
     return when (personality) {
         Personality.LEGEND -> stringResource(R.string.yr_persona_legend_desc, report.checkIn.total)
+        Personality.CAPTAIN -> stringResource(R.string.yr_persona_captain_desc, report.checkIn.days)
         Personality.KEYFRAME_RADAR -> stringResource(R.string.yr_persona_radar_desc, report.keyframe.keyframes)
         Personality.HOARDER -> stringResource(
             R.string.yr_persona_hoarder_desc,
@@ -888,9 +889,26 @@ fun personaDescription(report: YearInReviewReport, personality: Personality): St
             report.checkIn.totalFeelingChars,
         )
 
+        Personality.SCHOLAR -> stringResource(R.string.yr_persona_scholar_desc, report.checkIn.totalFeelingChars)
+        Personality.FIRST_LOVE -> stringResource(
+            R.string.yr_persona_first_love_desc,
+            report.watch.topVideos.firstOrNull()?.count ?: 0,
+        )
         Personality.NEW_CHASER -> stringResource(R.string.yr_persona_new_chaser_desc, report.watch.newestRatio)
+        Personality.ARCHAEOLOGIST -> stringResource(R.string.yr_persona_archaeologist_desc, report.watch.newestRatio)
         Personality.COMPLETIONIST -> stringResource(R.string.yr_persona_completionist_desc, report.watch.watchedRate)
         Personality.SPEEDRUNNER -> stringResource(R.string.yr_persona_speedrunner_desc, report.watch.watchedRate)
+        Personality.CENTURY_CLUB -> stringResource(R.string.yr_persona_century_desc, report.watch.count)
+        Personality.GOURMET -> stringResource(R.string.yr_persona_gourmet_desc, report.sideDish?.unique ?: 0)
+        Personality.FAITHFUL -> stringResource(R.string.yr_persona_faithful_desc, report.sideDish?.count ?: 0)
+        Personality.SEARCHER -> stringResource(
+            R.string.yr_persona_searcher_desc,
+            report.search.advancedCount + report.search.simpleCount,
+        )
+        Personality.SPRINT_FINISHER -> stringResource(
+            R.string.yr_persona_sprinter_desc,
+            if (report.watch.count > 0) report.watch.monthly[11] * 100 / report.watch.count else 0,
+        )
         Personality.WELLNESS -> stringResource(R.string.yr_persona_wellness_desc, report.watch.count)
         Personality.NIGHT_OWL -> stringResource(R.string.yr_persona_night_owl_desc, peak)
         Personality.EARLY_BIRD -> stringResource(R.string.yr_persona_early_bird_desc, peak)
@@ -909,6 +927,13 @@ private fun reasonText(reason: PersonalityReason): String = when (reason) {
     is PersonalityReason.NewestRatio -> stringResource(R.string.yr_reason_newest, reason.pct)
     is PersonalityReason.NoCheckIn -> stringResource(R.string.yr_reason_no_checkin, reason.watched)
     is PersonalityReason.OpenCount -> stringResource(R.string.yr_reason_opens, reason.opens)
+    is PersonalityReason.CheckInDays -> stringResource(R.string.yr_reason_checkin_days, reason.days)
+    is PersonalityReason.TopVideoOpens -> stringResource(R.string.yr_reason_reopened, reason.count)
+    is PersonalityReason.VideosWatched -> stringResource(R.string.yr_reason_videos, reason.count)
+    is PersonalityReason.SideDishes -> stringResource(R.string.yr_reason_dishes, reason.unique)
+    is PersonalityReason.TopSideDish -> stringResource(R.string.yr_reason_top_dish, reason.count)
+    is PersonalityReason.SearchCount -> stringResource(R.string.yr_reason_searches, reason.total)
+    is PersonalityReason.DecemberShare -> stringResource(R.string.yr_reason_december, reason.pct)
 }
 
 /** 称号文字颜色：成就框的内容区是米白底，深色主题下不能用 onSurface（会是浅色）。 */

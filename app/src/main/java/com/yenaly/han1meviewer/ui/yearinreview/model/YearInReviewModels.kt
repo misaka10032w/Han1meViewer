@@ -249,15 +249,25 @@ enum class Personality(
     @param:StringRes val titleRes: Int,
     @param:StringRes val descRes: Int,
 ) {
+    // 顺序与判定优先级一致，见 YearInReviewCalculator.decidePersonality
     LEGEND("👑", R.string.yr_persona_legend, R.string.yr_persona_legend_desc),
+    CAPTAIN("✈️", R.string.yr_persona_captain, R.string.yr_persona_captain_desc),
     KEYFRAME_RADAR("📡", R.string.yr_persona_radar, R.string.yr_persona_radar_desc),
     HOARDER("🐹", R.string.yr_persona_hoarder, R.string.yr_persona_hoarder_desc),
     NIGHT_SAGE("🌙", R.string.yr_persona_night_sage, R.string.yr_persona_night_sage_desc),
+    SCHOLAR("📜", R.string.yr_persona_scholar, R.string.yr_persona_scholar_desc),
+    FIRST_LOVE("🌕", R.string.yr_persona_first_love, R.string.yr_persona_first_love_desc),
     NEW_CHASER("🆕", R.string.yr_persona_new_chaser, R.string.yr_persona_new_chaser_desc),
+    ARCHAEOLOGIST("🏺", R.string.yr_persona_archaeologist, R.string.yr_persona_archaeologist_desc),
     COMPLETIONIST("📖", R.string.yr_persona_completionist, R.string.yr_persona_completionist_desc),
     SPEEDRUNNER("⚡", R.string.yr_persona_speedrunner, R.string.yr_persona_speedrunner_desc),
+    CENTURY_CLUB("💯", R.string.yr_persona_century, R.string.yr_persona_century_desc),
+    GOURMET("🍱", R.string.yr_persona_gourmet, R.string.yr_persona_gourmet_desc),
+    FAITHFUL("❤️", R.string.yr_persona_faithful, R.string.yr_persona_faithful_desc),
+    SEARCHER("🔍", R.string.yr_persona_searcher, R.string.yr_persona_searcher_desc),
+    SPRINT_FINISHER("🏁", R.string.yr_persona_sprinter, R.string.yr_persona_sprinter_desc),
     WELLNESS("🧘", R.string.yr_persona_wellness, R.string.yr_persona_wellness_desc),
-    NIGHT_OWL("🌙", R.string.yr_persona_night_owl, R.string.yr_persona_night_owl_desc),
+    NIGHT_OWL("✈️", R.string.yr_persona_night_owl, R.string.yr_persona_night_owl_desc),
     EARLY_BIRD("🌅", R.string.yr_persona_early_bird, R.string.yr_persona_early_bird_desc),
     LOW_KEY("🎭", R.string.yr_persona_low_key, R.string.yr_persona_low_key_desc),
 }
@@ -273,7 +283,13 @@ sealed interface PersonalityReason {
     data class NewestRatio(val pct: Int) : PersonalityReason
     data class NoCheckIn(val watched: Int) : PersonalityReason
     data class OpenCount(val opens: Int, val videos: Int) : PersonalityReason
-}
+    data class CheckInDays(val days: Int) : PersonalityReason
+    data class TopVideoOpens(val count: Int) : PersonalityReason
+    data class VideosWatched(val count: Int) : PersonalityReason
+    data class SideDishes(val unique: Int) : PersonalityReason
+    data class TopSideDish(val count: Int) : PersonalityReason
+    data class SearchCount(val total: Int) : PersonalityReason
+    data class DecemberShare(val pct: Int) : PersonalityReason}
 
 data class PersonalityVerdict(
     val personality: Personality,
