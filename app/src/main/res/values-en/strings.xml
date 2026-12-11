@@ -1195,6 +1195,13 @@ Recommendations are as follows:\n
     <string name="yr_poster_unit_videos"></string>
     <string name="yr_poster_unit_times"></string>
     <string name="yr_poster_unit_days">days</string>
+    <string name="yr_poster_label_dish">Side dishes</string>
+    <string name="yr_poster_unit_dish"></string>
+    <string name="yr_poster_label_peak">Peak hour</string>
+    <string name="yr_poster_unit_hour">h</string>
+    <string name="yr_poster_label_keyframe">Keyframes</string>
+    <string name="yr_poster_unit_keyframe"></string>
+    <string name="yr_poster_label_download">Downloads</string>
     <string name="yr_poster_footer">Computed entirely on this device · %1$s</string>
     <string name="yr_poster_saved">Poster saved to gallery</string>
     <string name="yr_poster_save_failed">Failed to save poster</string>

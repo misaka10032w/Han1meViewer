@@ -917,7 +917,7 @@ fun personaDescription(report: YearInReviewReport, personality: Personality): St
 }
 
 @Composable
-private fun reasonText(reason: PersonalityReason): String = when (reason) {
+internal fun reasonText(reason: PersonalityReason): String = when (reason) {
     is PersonalityReason.CheckInTotal -> stringResource(R.string.yr_reason_checkin, reason.total)
     is PersonalityReason.Keyframes -> stringResource(R.string.yr_reason_keyframes, reason.count)
     is PersonalityReason.Downloads -> stringResource(R.string.yr_reason_downloads, reason.count)

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -42,16 +44,20 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.yearinreview.model.YearInReviewReport
+import com.yenaly.han1meviewer.ui.yearinreview.screen.personaDescription
+import com.yenaly.han1meviewer.ui.yearinreview.screen.reasonText
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -74,39 +80,80 @@ private val PosterTextDim = Color(0xFFC4B5FD)
 private val PosterAccent = Color(0xFFF472B6)
 private val PosterGold = Color(0xFFFBBF24)
 
-/** 一张海报上的一个统计格。 */
+/** 海报成绩单的一格。 */
 data class PosterStat(
     val label: String,
     val value: String,
     val unit: String,
 )
 
+/**
+ * 海报上的 6 格成绩单：点开影片、冲了次数必有；其余按「有数据才上」从完看率、配菜、
+ * 活跃高峰、关键帧、下载、相伴里依次补齐，避免出现一排 0。
+ */
 @Composable
-fun posterStats(report: YearInReviewReport): List<PosterStat> = listOf(
-    PosterStat(
-        label = stringResource(R.string.yr_poster_label_watch),
-        value = report.watch.count.toString(),
-        unit = stringResource(R.string.yr_poster_unit_videos),
-    ),
-    PosterStat(
-        label = stringResource(R.string.yr_poster_label_watched),
-        value = "${report.watch.watchedRate}%",
-        unit = "",
-    ),
-    PosterStat(
-        label = stringResource(R.string.yr_poster_label_checkin),
-        value = report.checkIn.total.toString(),
-        unit = stringResource(R.string.yr_poster_unit_times),
-    ),
-    PosterStat(
-        label = stringResource(R.string.yr_poster_label_days),
-        value = report.daysTogether.toString(),
-        unit = stringResource(R.string.yr_poster_unit_days),
-    ),
-)
+fun posterStats(report: YearInReviewReport): List<PosterStat> {
+    val mandatory = listOf(
+        PosterStat(
+            label = stringResource(R.string.yr_poster_label_watch),
+            value = report.watch.count.toString(),
+            unit = stringResource(R.string.yr_poster_unit_videos),
+        ),
+        PosterStat(
+            label = stringResource(R.string.yr_poster_label_checkin),
+            value = report.checkIn.total.toString(),
+            unit = stringResource(R.string.yr_poster_unit_times),
+        ),
+    )
+    val optional = listOfNotNull(
+        if (report.watch.count > 0) {
+            PosterStat(
+                label = stringResource(R.string.yr_poster_label_watched),
+                value = "${report.watch.watchedRate}%",
+                unit = "",
+            )
+        } else {
+            null
+        },
+        report.sideDish?.takeIf { it.unique > 0 }?.let {
+            PosterStat(stringResource(R.string.yr_poster_label_dish), it.unique.toString(), stringResource(R.string.yr_poster_unit_dish))
+        },
+        report.peakHourOrNull()?.let {
+            PosterStat(stringResource(R.string.yr_poster_label_peak), it.toString(), stringResource(R.string.yr_poster_unit_hour))
+        },
+        report.keyframe.takeIf { it.keyframes > 0 }?.let {
+            PosterStat(stringResource(R.string.yr_poster_label_keyframe), it.keyframes.toString(), stringResource(R.string.yr_poster_unit_keyframe))
+        },
+        report.download.takeIf { it.count > 0 }?.let {
+            PosterStat(stringResource(R.string.yr_poster_label_download), it.count.toString(), stringResource(R.string.yr_poster_unit_videos))
+        },
+        PosterStat(stringResource(R.string.yr_poster_label_days), report.daysTogether.toString(), stringResource(R.string.yr_poster_unit_days)),
+    )
+    return (mandatory + optional).take(POSTER_STAT_CELLS)
+}
+
+private const val POSTER_STAT_CELLS = 6
+private const val POSTER_TAG_LIMIT = 3
+
+/** 合并观影与打卡后的活跃峰值小时；没有记录时为 null。 */
+private fun YearInReviewReport.peakHourOrNull(): Int? {
+    var peak = -1
+    var best = 0
+    for (hour in 0..23) {
+        val value = watch.hourOfDay[hour] + checkIn.hourOfDay[hour]
+        if (value > best) {
+            best = value
+            peak = hour
+        }
+    }
+    return peak.takeIf { it >= 0 }
+}
 
 /**
  * 海报正文。按 [YearInReviewPosterSpec] 的设计尺寸布局，由外层决定渲染密度。
+ *
+ * 结构：标题 → 称号 + 俏皮描述 → 其余命中称号做成的话题标签 → 6 格成绩单 → 「因为」一行
+ * → 封面 → H-chan 气泡与页脚。
  *
  * @param covers 预加载好的封面位图（最多 6 张）；为空时显示占位块
  * @param userName 已登录时的用户名，出现在海报标题里；未登录为 null
@@ -118,7 +165,8 @@ fun YearInReviewPosterContent(
     modifier: Modifier = Modifier,
     userName: String? = null,
 ) {
-    val persona = report.personality.personality
+    val verdict = report.personality
+    val persona = verdict.personality
     val stats = posterStats(report)
     val appName = stringResource(R.string.app_launcher_name)
     val title = if (userName.isNullOrBlank()) {
@@ -126,6 +174,10 @@ fun YearInReviewPosterContent(
     } else {
         stringResource(R.string.yr_poster_title_named, userName, report.year)
     }
+    val tags = verdict.tags.take(POSTER_TAG_LIMIT)
+        .map { "#${stringResource(it.titleRes)}" }
+        .joinToString("  ")
+    val because = verdict.reasons.firstOrNull()?.let { reasonText(it) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -175,7 +227,7 @@ fun YearInReviewPosterContent(
                 fontWeight = FontWeight.Black,
                 color = PosterText,
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = persona.emoji, fontSize = 40.sp)
                 Spacer(modifier = Modifier.width(12.dp))
@@ -188,25 +240,48 @@ fun YearInReviewPosterContent(
                         fontWeight = FontWeight.Bold,
                         color = PosterText,
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.yr_persona_kicker),
+                        text = personaDescription(report, persona),
                         fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         color = PosterTextDim,
+                        maxLines = 2,
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            stats.chunked(2).forEach { rowStats ->
+            if (tags.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = tags,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PosterAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            stats.chunked(3).forEach { rowStats ->
                 Row(modifier = Modifier.fillMaxWidth()) {
                     rowStats.forEach { stat ->
                         PosterStatCell(stat = stat, modifier = Modifier.weight(1f))
                     }
-                    repeat(2 - rowStats.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    repeat(3 - rowStats.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            if (because != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${stringResource(R.string.yr_persona_because)} · $because",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PosterGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
             val tiles = covers.take(6)
             val shown = tiles.ifEmpty { List(3) { null } }
             shown.chunked(3).forEach { rowCovers ->
@@ -238,12 +313,33 @@ fun YearInReviewPosterContent(
             }
             Spacer(modifier = Modifier.weight(1f))
             HorizontalDivider(color = Color.White.copy(alpha = 0.18f), thickness = 1.dp)
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.yr_poster_footer, appName),
-                fontSize = 12.sp,
-                color = PosterTextDim,
-            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.yr_avatar),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.yr_cover_bubble),
+                        fontSize = 12.sp,
+                        color = PosterText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.yr_poster_footer, appName),
+                        fontSize = 11.sp,
+                        color = PosterTextDim,
+                    )
+                }
+            }
         }
     }
 }
@@ -251,23 +347,25 @@ fun YearInReviewPosterContent(
 @Composable
 private fun PosterStatCell(stat: PosterStat, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(text = stat.label, fontSize = 12.sp, color = PosterTextDim)
+        Text(text = stat.label, fontSize = 11.sp, color = PosterTextDim, maxLines = 1)
         Spacer(modifier = Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = stat.value,
-                fontSize = 30.sp,
-                lineHeight = 34.sp,
+                fontSize = 24.sp,
+                lineHeight = 28.sp,
                 fontWeight = FontWeight.Black,
                 color = PosterText,
+                maxLines = 1,
             )
             if (stat.unit.isNotEmpty()) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(text = stat.unit, fontSize = 13.sp, color = PosterTextDim, modifier = Modifier.padding(bottom = 4.dp))
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(text = stat.unit, fontSize = 11.sp, color = PosterTextDim, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
             }
         }
     }
 }
+
 
 // ---------------------------------------------------------------- 导出层
 

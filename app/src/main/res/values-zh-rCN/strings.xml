@@ -1195,6 +1195,13 @@
     <string name="yr_poster_unit_videos">部</string>
     <string name="yr_poster_unit_times">次</string>
     <string name="yr_poster_unit_days">天</string>
+    <string name="yr_poster_label_dish">配菜</string>
+    <string name="yr_poster_unit_dish">道</string>
+    <string name="yr_poster_label_peak">活跃高峰</string>
+    <string name="yr_poster_unit_hour">点</string>
+    <string name="yr_poster_label_keyframe">关键帧</string>
+    <string name="yr_poster_unit_keyframe">个</string>
+    <string name="yr_poster_label_download">下载</string>
     <string name="yr_poster_footer">所有数据仅在本机计算 · %1$s</string>
     <string name="yr_poster_saved">海报已保存到相册</string>
     <string name="yr_poster_save_failed">海报保存失败</string>

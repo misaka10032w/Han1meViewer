@@ -1195,6 +1195,13 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_poster_unit_videos">本</string>
     <string name="yr_poster_unit_times">回</string>
     <string name="yr_poster_unit_days">日</string>
+    <string name="yr_poster_label_dish">おかず</string>
+    <string name="yr_poster_unit_dish">種</string>
+    <string name="yr_poster_label_peak">活動ピーク</string>
+    <string name="yr_poster_unit_hour">時</string>
+    <string name="yr_poster_label_keyframe">キーフレーム</string>
+    <string name="yr_poster_unit_keyframe">個</string>
+    <string name="yr_poster_label_download">ダウンロード</string>
     <string name="yr_poster_footer">すべてのデータは端末内で計算 · %1$s</string>
     <string name="yr_poster_saved">ポスターをギャラリーに保存した</string>
     <string name="yr_poster_save_failed">ポスターの保存に失敗</string>

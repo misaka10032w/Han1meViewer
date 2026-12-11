@@ -294,6 +294,11 @@ sealed interface PersonalityReason {
 data class PersonalityVerdict(
     val personality: Personality,
     val reasons: List<PersonalityReason>,
+    /**
+     * 其余也命中的称号（按优先级）。主称号取首个命中，但一个人可以同时是多种人格，
+     * 分享海报把它们做成话题标签（#深夜航班 #夜行贤者 …）。
+     */
+    val tags: List<Personality> = emptyList(),
 )
 
 data class YearInReviewReport(

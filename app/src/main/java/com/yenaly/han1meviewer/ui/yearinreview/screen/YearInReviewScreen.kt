@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -616,7 +618,13 @@ private fun FinalePage(
     }
 }
 
-/** 点击「分享海报」后弹出的海报预览：可保存到相册或直接分享。 */
+/**
+ * 点击「分享海报」后弹出的海报预览：可保存到相册或直接分享。
+ *
+ * 海报按宽度定高（9:16）。系统「显示大小 / 字体」调大时，对话框内边距与按钮会跟着变高，
+ * 按宽度铺满会让整个对话框超出窗口；这里先按可用高度扣掉按钮区（随字体缩放估算）反推海报宽度，
+ * 再与可用宽度取小，保证任何缩放设置下都装得下，内容超出时仍可滚动兜底。
+ */
 @Composable
 private fun PosterDialog(
     report: YearInReviewReport,
@@ -631,40 +639,49 @@ private fun PosterDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        BoxWithConstraints(modifier = Modifier.padding(horizontal = 20.dp)) {
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val dialogPadding = 32.dp
+            // 间距 14 + 按钮行 48 + 关闭 48，按字体缩放放大
+            val chromeHeight = (14f + 96f * fontScale).dp
+            val posterMaxHeight = (maxHeight - dialogPadding - chromeHeight)
+                .coerceAtLeast(160.dp * fontScale)
+            val posterWidth = minOf(maxWidth, posterMaxHeight * 9f / 16f)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
             ) {
-                YearInReviewPosterPreview(
-                    report = report,
-                    covers = covers,
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp)),
-                    userName = userName,
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = onSave, enabled = !busy) {
-                        if (busy) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    YearInReviewPosterPreview(
+                        report = report,
+                        covers = covers,
+                        modifier = Modifier
+                            .width(posterWidth)
+                            .clip(RoundedCornerShape(16.dp)),
+                        userName = userName,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(onClick = onSave, enabled = !busy) {
+                            if (busy) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(stringResource(R.string.yr_save_image))
                         }
-                        Text(stringResource(R.string.yr_save_image))
+                        Button(onClick = onShare, enabled = !busy) {
+                            Text(stringResource(R.string.share))
+                        }
                     }
-                    Button(onClick = onShare, enabled = !busy) {
-                        Text(stringResource(R.string.share))
+                    TextButton(onClick = onDismiss, enabled = !busy) {
+                        Text(stringResource(R.string.close))
                     }
-                }
-                TextButton(onClick = onDismiss, enabled = !busy) {
-                    Text(stringResource(R.string.close))
                 }
             }
         }

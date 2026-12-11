@@ -372,8 +372,8 @@ object YearInReviewCalculator {
     }
 
     /**
-     * 按顺序首个命中即返回。规则越靠前越「稀有 / 有梗」，新增称号直接在对应位置插入一行，
-     * 并同步 [Personality] 枚举与四语言文案。
+     * 按顺序逐条判定：首个命中为主称号，其余命中的作为话题标签（见 [PersonalityVerdict.tags]）。
+     * 规则越靠前越「稀有 / 有梗」，新增称号直接在对应位置插一行，并同步 [Personality] 枚举与四语言文案。
      */
     private fun decidePersonality(
         watch: WatchStats,
@@ -386,120 +386,71 @@ object YearInReviewCalculator {
     ): PersonalityVerdict {
         val nightOwl = chronotype == Chronotype.DEEP_NIGHT || chronotype == Chronotype.MIDNIGHT
         val peak = peakHour(checkIn.hourOfDay, watch.hourOfDay)
-
-        if (checkIn.total >= LEGEND_MIN_CHECK_INS) {
-            return PersonalityVerdict(Personality.LEGEND, listOf(PersonalityReason.CheckInTotal(checkIn.total)))
-        }
-        if (nightOwl && checkIn.days >= CAPTAIN_MIN_DAYS) {
-            return PersonalityVerdict(
-                Personality.CAPTAIN,
-                listOf(PersonalityReason.NightPeak(peak), PersonalityReason.CheckInDays(checkIn.days)),
-            )
-        }
-        if (keyframe.keyframes >= RADAR_MIN_KEYFRAMES) {
-            return PersonalityVerdict(Personality.KEYFRAME_RADAR, listOf(PersonalityReason.Keyframes(keyframe.keyframes)))
-        }
-        if (download.count >= HOARDER_MIN_DOWNLOADS || download.totalBytes >= HOARDER_MIN_BYTES) {
-            return PersonalityVerdict(
-                Personality.HOARDER,
-                listOf(PersonalityReason.Downloads(download.count, download.totalBytes)),
-            )
-        }
-        if (nightOwl && checkIn.total >= NIGHT_SAGE_MIN_CHECK_INS &&
-            checkIn.totalFeelingChars >= NIGHT_SAGE_MIN_FEELING_CHARS
-        ) {
-            return PersonalityVerdict(
-                Personality.NIGHT_SAGE,
-                listOf(
-                    PersonalityReason.NightPeak(peak),
-                    PersonalityReason.CheckInTotal(checkIn.total),
-                    PersonalityReason.FeelingChars(checkIn.totalFeelingChars),
-                ),
-            )
-        }
-        if (checkIn.totalFeelingChars >= SCHOLAR_MIN_FEELING_CHARS) {
-            return PersonalityVerdict(
-                Personality.SCHOLAR,
-                listOf(PersonalityReason.FeelingChars(checkIn.totalFeelingChars)),
-            )
-        }
-        val topVideoOpens = watch.topVideos.firstOrNull()?.count ?: 0
-        if (topVideoOpens >= FIRST_LOVE_MIN_OPENS) {
-            return PersonalityVerdict(
-                Personality.FIRST_LOVE,
-                listOf(PersonalityReason.TopVideoOpens(topVideoOpens)),
-            )
-        }
-        if (watch.count >= 10 && watch.newestRatio >= 60) {
-            return PersonalityVerdict(Personality.NEW_CHASER, listOf(PersonalityReason.NewestRatio(watch.newestRatio)))
-        }
-        if (watch.count >= 10 && watch.newestRatio <= ARCHAEOLOGIST_MAX_NEWEST_RATIO) {
-            return PersonalityVerdict(
-                Personality.ARCHAEOLOGIST,
-                listOf(PersonalityReason.NewestRatio(watch.newestRatio)),
-            )
-        }
-        if (watch.count >= 10 && watch.watchedRate >= 85) {
-            return PersonalityVerdict(Personality.COMPLETIONIST, listOf(PersonalityReason.WatchedRate(watch.watchedRate)))
-        }
-        if (watch.count >= 20 && watch.watchedRate < 25) {
-            return PersonalityVerdict(
-                Personality.SPEEDRUNNER,
-                listOf(
-                    PersonalityReason.WatchedRate(watch.watchedRate),
-                    PersonalityReason.OpenCount(watch.totalOpenCount, watch.count),
-                ),
-            )
-        }
-        if (watch.count >= CENTURY_MIN_VIDEOS) {
-            return PersonalityVerdict(
-                Personality.CENTURY_CLUB,
-                listOf(PersonalityReason.VideosWatched(watch.count)),
-            )
-        }
-        if ((sideDish?.unique ?: 0) >= GOURMET_MIN_DISHES) {
-            return PersonalityVerdict(
-                Personality.GOURMET,
-                listOf(PersonalityReason.SideDishes(sideDish!!.unique)),
-            )
-        }
-        if (sideDish != null && sideDish.unique == 1 && sideDish.count >= FAITHFUL_MIN_TIMES) {
-            return PersonalityVerdict(
-                Personality.FAITHFUL,
-                listOf(PersonalityReason.TopSideDish(sideDish.count)),
-            )
-        }
         val searchTotal = search.advancedCount + search.simpleCount
-        if (searchTotal >= SEARCHER_MIN_SEARCHES) {
-            return PersonalityVerdict(Personality.SEARCHER, listOf(PersonalityReason.SearchCount(searchTotal)))
-        }
         val decemberShare = percent(watch.monthly[11], watch.count)
-        if (watch.count >= 10 && decemberShare >= SPRINT_FINISHER_MIN_DECEMBER_SHARE) {
-            return PersonalityVerdict(
-                Personality.SPRINT_FINISHER,
-                listOf(PersonalityReason.DecemberShare(decemberShare)),
-            )
-        }
-        if (checkIn.total == 0 && watch.count >= 1) {
-            return PersonalityVerdict(Personality.WELLNESS, listOf(PersonalityReason.NoCheckIn(watch.count)))
-        }
-        when (chronotype) {
-            Chronotype.DEEP_NIGHT, Chronotype.MIDNIGHT ->
-                return PersonalityVerdict(Personality.NIGHT_OWL, listOf(PersonalityReason.NightPeak(peak)))
+        val topVideoOpens = watch.topVideos.firstOrNull()?.count ?: 0
 
-            Chronotype.MORNING ->
-                return PersonalityVerdict(Personality.EARLY_BIRD, listOf(PersonalityReason.NightPeak(peak)))
+        fun verdict(personality: Personality, vararg reasons: PersonalityReason) =
+            PersonalityVerdict(personality, reasons.toList())
 
-            else -> Unit
-        }
-        return PersonalityVerdict(
+        val candidates = listOf(
+            (checkIn.total >= LEGEND_MIN_CHECK_INS) to
+                verdict(Personality.LEGEND, PersonalityReason.CheckInTotal(checkIn.total)),
+            (nightOwl && checkIn.days >= CAPTAIN_MIN_DAYS) to
+                verdict(Personality.CAPTAIN, PersonalityReason.NightPeak(peak), PersonalityReason.CheckInDays(checkIn.days)),
+            (keyframe.keyframes >= RADAR_MIN_KEYFRAMES) to
+                verdict(Personality.KEYFRAME_RADAR, PersonalityReason.Keyframes(keyframe.keyframes)),
+            (download.count >= HOARDER_MIN_DOWNLOADS || download.totalBytes >= HOARDER_MIN_BYTES) to
+                verdict(Personality.HOARDER, PersonalityReason.Downloads(download.count, download.totalBytes)),
+            (nightOwl && checkIn.total >= NIGHT_SAGE_MIN_CHECK_INS &&
+                checkIn.totalFeelingChars >= NIGHT_SAGE_MIN_FEELING_CHARS) to verdict(
+                Personality.NIGHT_SAGE,
+                PersonalityReason.NightPeak(peak),
+                PersonalityReason.CheckInTotal(checkIn.total),
+                PersonalityReason.FeelingChars(checkIn.totalFeelingChars),
+            ),
+            (checkIn.totalFeelingChars >= SCHOLAR_MIN_FEELING_CHARS) to
+                verdict(Personality.SCHOLAR, PersonalityReason.FeelingChars(checkIn.totalFeelingChars)),
+            (topVideoOpens >= FIRST_LOVE_MIN_OPENS) to
+                verdict(Personality.FIRST_LOVE, PersonalityReason.TopVideoOpens(topVideoOpens)),
+            (watch.count >= 10 && watch.newestRatio >= 60) to
+                verdict(Personality.NEW_CHASER, PersonalityReason.NewestRatio(watch.newestRatio)),
+            (watch.count >= 10 && watch.newestRatio <= ARCHAEOLOGIST_MAX_NEWEST_RATIO) to
+                verdict(Personality.ARCHAEOLOGIST, PersonalityReason.NewestRatio(watch.newestRatio)),
+            (watch.count >= 10 && watch.watchedRate >= 85) to
+                verdict(Personality.COMPLETIONIST, PersonalityReason.WatchedRate(watch.watchedRate)),
+            (watch.count >= 20 && watch.watchedRate < 25) to verdict(
+                Personality.SPEEDRUNNER,
+                PersonalityReason.WatchedRate(watch.watchedRate),
+                PersonalityReason.OpenCount(watch.totalOpenCount, watch.count),
+            ),
+            (watch.count >= CENTURY_MIN_VIDEOS) to
+                verdict(Personality.CENTURY_CLUB, PersonalityReason.VideosWatched(watch.count)),
+            ((sideDish?.unique ?: 0) >= GOURMET_MIN_DISHES) to
+                verdict(Personality.GOURMET, PersonalityReason.SideDishes(sideDish?.unique ?: 0)),
+            (sideDish != null && sideDish.unique == 1 && sideDish.count >= FAITHFUL_MIN_TIMES) to
+                verdict(Personality.FAITHFUL, PersonalityReason.TopSideDish(sideDish?.count ?: 0)),
+            (searchTotal >= SEARCHER_MIN_SEARCHES) to
+                verdict(Personality.SEARCHER, PersonalityReason.SearchCount(searchTotal)),
+            (watch.count >= 10 && decemberShare >= SPRINT_FINISHER_MIN_DECEMBER_SHARE) to
+                verdict(Personality.SPRINT_FINISHER, PersonalityReason.DecemberShare(decemberShare)),
+            (checkIn.total == 0 && watch.count >= 1) to
+                verdict(Personality.WELLNESS, PersonalityReason.NoCheckIn(watch.count)),
+            nightOwl to verdict(Personality.NIGHT_OWL, PersonalityReason.NightPeak(peak)),
+            (chronotype == Chronotype.MORNING) to
+                verdict(Personality.EARLY_BIRD, PersonalityReason.NightPeak(peak)),
+        )
+
+        val matched = candidates.filter { it.first }.map { it.second }
+        val main = matched.firstOrNull() ?: verdict(
             Personality.LOW_KEY,
-            if (watch.count > 0) {
-                listOf(PersonalityReason.OpenCount(watch.totalOpenCount, watch.count))
+            *if (watch.count > 0) {
+                arrayOf(PersonalityReason.OpenCount(watch.totalOpenCount, watch.count))
             } else {
-                emptyList()
+                emptyArray()
             },
         )
+        return main.copy(tags = matched.drop(1).map { it.personality })
     }
 
     /** 合并观影与打卡后的活跃峰值小时；没有任何记录时返回 -1。 */
