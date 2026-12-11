@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -93,15 +92,6 @@ fun ProfileScreen(
             title = stringResource(R.string.has_mastur),
             subtitle = stringResource(R.string.profile_check_in_desc),
             onClick = onDailyCheckInClick,
-        ),
-        ProfileEntry(
-            icon = Icons.Filled.AutoAwesome,
-            title = stringResource(R.string.yr_title),
-            subtitle = stringResource(
-                if (inSeason) R.string.yr_profile_entry_desc else R.string.yr_profile_entry_desc_offseason,
-                reportYear,
-            ),
-            onClick = onYearInReviewClick,
         ),
         ProfileEntry(
             icon = Icons.Filled.VideoCall,

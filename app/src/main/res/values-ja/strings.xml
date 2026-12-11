@@ -970,7 +970,6 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="not_wifi_confirm">再生する</string>
 
     <!-- ====== 年間まとめ Year in Review ====== -->
-    <string name="yr_title">年間まとめ</string>
     <string name="yr_report_of_year">%1$d 年間レポート</string>
     <string name="yr_swipe_up_hint">上にスワイプで開始</string>
     <string name="yr_swipe_next_hint">上にスワイプで次へ</string>
@@ -1207,8 +1206,6 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_poster_save_failed">ポスターの保存に失敗</string>
     <string name="yr_poster_share_failed">共有に失敗</string>
 
-    <string name="yr_profile_entry_desc">%1$d 年間レポートが公開中</string>
-    <string name="yr_profile_entry_desc_offseason">%1$d 年間レポートを見返す</string>
     <string name="yr_banner_title">%1$d 年間まとめが公開中</string>
     <string name="yr_banner_sub">何を見て、何回冲ったか、ぜんぶ手帳に記してあるよ</string>
     <string name="yr_banner_cta">今すぐ見る</string>
