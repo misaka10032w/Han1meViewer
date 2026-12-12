@@ -209,7 +209,10 @@ internal fun GetchuPreviewDetailContent(
                 }
                 .orEmpty()
         }
-        items(textSections, key = { it.title }) { section ->
+        itemsIndexed(
+            textSections,
+            key = { index, section -> "section-$index-${section.title}" },
+        ) { _, section ->
             GetchuTextSection(section = section)
         }
 

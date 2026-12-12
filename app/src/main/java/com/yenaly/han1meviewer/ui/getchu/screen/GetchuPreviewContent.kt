@@ -31,8 +31,8 @@ internal fun GetchuPreviewContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        preview.groups.forEach { group ->
-            item(key = "date-${group.releaseDate}") {
+        preview.groups.forEachIndexed { groupIndex, group ->
+            item(key = "date-$groupIndex-${group.releaseDate}") {
                 Text(
                     text = group.releaseDate,
                     style = MaterialTheme.typography.titleMedium,
@@ -40,7 +40,10 @@ internal fun GetchuPreviewContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            items(group.items, key = { it.id }) { item ->
+            itemsIndexed(
+                group.items,
+                key = { itemIndex, item -> "item-$groupIndex-$itemIndex-${item.id}" },
+            ) { _, item ->
                 GetchuPreviewItemCard(
                     item = item,
                     onClick = { onOpenDetail(item.id) },
