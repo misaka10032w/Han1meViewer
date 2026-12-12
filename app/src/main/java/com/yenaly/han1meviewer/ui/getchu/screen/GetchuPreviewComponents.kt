@@ -133,7 +133,10 @@ internal fun GetchuRelatedRow(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GetchuSectionTitle(title)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items, key = { it.id }) { item ->
+            itemsIndexed(
+                items,
+                key = { index, item -> "related-$index-${item.id}" },
+            ) { _, item ->
                 GetchuPreviewItemCard(
                     item = item,
                     onClick = { onNavigateToDetail(item.id) },

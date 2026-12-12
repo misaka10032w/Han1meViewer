@@ -159,22 +159,7 @@ object GetchuParser {
                 + body.extractGetchuVideoUrls())
             .distinct()
 
-        val sections = (
-                parseBody.extractGetchuTextSections() +
-                        body.extractGetchuTextSectionsFromRawHtml() +
-                        body.extractGetchuTextSectionsByBlocks() +
-                        body.extractGetchuTextSectionsByOrder() +
-                        body.extractGetchuLooseTextSectionsByOrder()
-                ).distinctBy { it.title to it.body }
-            .sortedWith(
-                compareBy { section ->
-                    when {
-                        section.title.contains("商品紹介") -> 0
-                        section.title.contains("ストーリー") -> 1
-                        else -> 2
-                    }
-                }
-            )
+        val sections = resolveGetchuTextSections(parseBody, body)
         val description = sections
             .filter { it.title.contains("商品紹介") || it.title.contains("ストーリー") }
             .filterNot { it.title.contains("商品一覧") || it.title.contains("関連商品") }
@@ -309,6 +294,50 @@ object GetchuParser {
 
     private fun Map<String, String>.firstValueContains(keyword: String): String? {
         return entries.firstOrNull { (key, _) -> key.contains(keyword) }?.value
+    }
+
+    internal fun resolveGetchuTextSections(
+        parseBody: Element,
+        body: String,
+    ): List<GetchuPreviewDetail.TextSection> {
+        val structured = mergeGetchuTextSections(
+            parseBody.extractGetchuTextSections(),
+            body.extractGetchuTextSectionsFromRawHtml(),
+            body.extractGetchuTextSectionsByBlocks(),
+        )
+        val resolved = structured
+            .ifEmpty { body.extractGetchuTextSectionsByOrder() }
+            .ifEmpty { body.extractGetchuLooseTextSectionsByOrder() }
+        return mergeGetchuTextSections(resolved)
+    }
+
+    private fun mergeGetchuTextSections(
+        vararg groups: List<GetchuPreviewDetail.TextSection>,
+    ): List<GetchuPreviewDetail.TextSection> {
+        val merged = linkedMapOf<String, GetchuPreviewDetail.TextSection>()
+        groups.forEach { list ->
+            list.forEach { section ->
+                val normalizedTitle = section.title.cleanGetchuText()
+                val normalizedBody = section.body.cleanGetchuText()
+                if (normalizedTitle.isBlank() || normalizedBody.isBlank()) return@forEach
+                merged.putIfAbsent(
+                    normalizedTitle,
+                    GetchuPreviewDetail.TextSection(
+                        title = normalizedTitle,
+                        body = normalizedBody,
+                    )
+                )
+            }
+        }
+        return merged.values.sortedWith(
+            compareBy { section ->
+                when {
+                    section.title.contains("商品紹介") -> 0
+                    section.title.contains("ストーリー") -> 1
+                    else -> 2
+                }
+            }
+        )
     }
 
     private fun Element.extractGetchuTextSections(): List<GetchuPreviewDetail.TextSection> {
