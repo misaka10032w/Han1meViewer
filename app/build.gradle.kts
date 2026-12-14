@@ -38,7 +38,7 @@ android {
         applicationId = "com.yenaly.han1meviewer"
         minSdk = property("min.sdk")?.toString()?.toIntOrNull()
         targetSdk = property("target.sdk")?.toString()?.toIntOrNull()
-        val (code, name) = createVersion(major = 1, minor = 7, patch = 0)
+        val (code, name) = createVersion(major = 1, minor = 7, patch = 1)
         versionCode = code
         versionName = name
 
@@ -223,6 +223,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.crashlytics.ndk)
     implementation(libs.firebase.perf)
     implementation(libs.firebase.config)
     debugImplementation(libs.androidx.ui.test.manifest)

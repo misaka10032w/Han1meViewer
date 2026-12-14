@@ -454,7 +454,7 @@
     <string name="analytics_summary">长按了解开启对开发者的重要性</string>
     <string name="analytics_title">使用情况统计</string>
     <string name="privacy">隐私</string>
-    <string name="about_analytics_summary">您同意让开发者收集您的设备信息与使用情况吗？这将对开发有很大帮助。&lt;br&gt;&lt;br&gt;数据统计服务由 Google Analytics for Firebase 提供，其隐私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 查看。&lt;br&gt;&lt;br&gt;若您同意参与数据统计，您的设备信息与应用使用情况将会被记录，其包括但不限于：Android API 版本、设备型号、语言所在地、本应用版本号、会话时长、应用功能使用次数。开发者承诺以下信息并不会被记录：电话号码、电子邮件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意参与数据统计之前，您的信息不会被记录。&lt;br&gt;&lt;br&gt;被记录的数据会由 Google Analytics for Firebase 进行分析，分析报表仅可被本应用开发者访问。</string>
+    <string name="about_analytics_summary">您同意让开发者收集您的设备信息与使用情况吗？这将对开发有很大帮助。&lt;br&gt;&lt;br&gt;数据统计服务由 Google Analytics for Firebase 提供，其隐私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 查看。&lt;br&gt;&lt;br&gt;若您同意参与数据统计，您的设备信息与应用使用情况将会被记录，其包括但不限于：Android API 版本、设备型号、语言所在地、本应用版本号、会话时长、应用功能使用次数。开发者承诺以下信息并不会被记录：电话号码、电子邮件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意参与数据统计之前，使用情况信息不会被记录。&lt;br&gt;&lt;br&gt;被记录的数据会由 Google Analytics for Firebase 进行分析，分析报表仅可被本应用开发者访问。&lt;br&gt;&lt;br&gt;另外，为排查故障，正式版会通过 Firebase Crashlytics 上报崩溃报告，该行为不受上面的统计开关控制。崩溃报告包含：设备型号与系统版本、应用版本与构建类型、崩溃线程与调用栈，以及崩溃时的网络与设置状态（当前站点、是否使用镜像或代理、是否启用 DoH、是否已登录，最后一项仅为“是”或“否”），不含 Cookie 和账号凭据。原生库崩溃的报告为 minidump 格式，可能包含崩溃线程栈附近的一小段内存。报告仅可被本应用开发者查看。崩溃页上的“回报错误”仅在您点击后通过系统分享发出。</string>
     <string name="about_analytics">关于使用情况统计</string>
     <string name="website_blocked_msg_2">网站被加固，修改为另外一个域名可能有奇效！</string>
     <string name="website_blocked_msg_3">可以提醒一下开发者，但不要催，网站被加固跟他没有任何关系哦～</string>
@@ -964,6 +964,17 @@
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">进度</string>
     <string name="player_video_load_failed">视频加载失败</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">网络连接失败</string>
+    <string name="player_error_reason_timeout">连接超时</string>
+    <string name="player_error_reason_source_unavailable">视频地址无效或已失效</string>
+    <string name="player_error_reason_file_not_found">文件不存在或已被删除</string>
+    <string name="player_error_reason_file_corrupted">文件已损坏或不完整</string>
+    <string name="player_error_reason_format_unsupported">视频格式不受支持</string>
+    <string name="player_error_reason_decoding_failed">视频解码失败</string>
+    <string name="player_error_reason_permission_denied">没有权限访问该文件</string>
+    <string name="player_error_reason_drm_protected">视频受版权保护，无法播放</string>
+    <string name="player_error_reason_unknown">未知错误</string>
     <string name="player_click_retry">点击重试</string>
     <string name="player_replay">重新播放</string>
     <string name="not_wifi_tips">当前使用移动网络，继续播放将消耗流量</string>
@@ -1215,4 +1226,35 @@
     <string name="yr_launch_dialog_cta">立即查看</string>
     <string name="yr_launch_dialog_later">稍后再说</string>
 
+    <!-- 关于 -> 最近崩溃（记录只存本机） -->
+    <string name="about_recent_crashes">最近崩溃</string>
+    <string name="about_recent_crashes_none">太好了！最近未发生任何崩溃！</string>
+    <string name="crash_kind_java">Java 崩溃</string>
+    <string name="crash_kind_native">Native 崩溃</string>
+    <string name="crash_kind_anr">应用无响应（ANR）</string>
+    <string name="crash_kind_unknown">未分类崩溃</string>
+    <string name="crash_unknown_title">检测到上次运行期间发生了崩溃，但本机没有可用的堆栈信息。</string>
+    <string name="crash_native_hint">堆栈是未解析的地址，反馈问题时请把详细信息一起复制。</string>
+    <string name="crash_no_detail">（没有堆栈信息）</string>
+    <string name="crash_detail_truncated">……（内容过长，显示已截断；点「复制」可获得完整内容）</string>
+    <string name="crash_detail">详细信息</string>
+    <string name="crash_thread_label">线程：%1$s</string>
+    <string name="crash_process_label">进程：%1$s</string>
+    <string name="crash_time_last_session">上次运行期间</string>
+    <string name="crash_time_just_now">刚刚</string>
+    <string name="crash_copy_record">复制</string>
+    <string name="crash_clear">清除记录</string>
+    <string name="crash_cleared">已清除</string>
+    <plurals name="crash_count">
+        <item quantity="other">共 %1$d 条</item>
+    </plurals>
+    <plurals name="crash_time_minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="crash_time_hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="crash_time_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
 </resources>

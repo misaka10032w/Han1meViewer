@@ -466,7 +466,7 @@
     <string name="analytics_summary">長按了解開啟對開發者的重要性</string>
     <string name="analytics_title">使用情況統計</string>
     <string name="privacy">隱私</string>
-    <string name="about_analytics_summary">您同意讓開發者收集您的裝置資訊與使用方式嗎？這對開發有很大幫助。&lt;br&gt;&lt;br&gt;資料統計服務由 Google Analytics for Firebase 提供，其隱私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 檢視。&lt;br&gt;&lt;br&gt;若您同意參與資料統計，您的裝置資訊與應用使用情況將會被記錄，其包括但不限於：Android API 版本、裝置型號、語言所在地、本應用版本號、會話時長、應用功能使用次數。開發者承諾以下資訊並不會被記錄：電話號碼、電子郵件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意參與資料統計之前，您的資訊不會被記錄。&lt;br&gt;&lt;br&gt;被記錄的資料會由 Google Analytics for Firebase 進行分析，分析報表僅由此應用程式開發者存取。</string>
+    <string name="about_analytics_summary">您同意讓開發者收集您的裝置資訊與使用方式嗎？這對開發有很大幫助。&lt;br&gt;&lt;br&gt;資料統計服務由 Google Analytics for Firebase 提供，其隱私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 檢視。&lt;br&gt;&lt;br&gt;若您同意參與資料統計，您的裝置資訊與應用使用情況將會被記錄，其包括但不限於：Android API 版本、裝置型號、語言所在地、本應用版本號、會話時長、應用功能使用次數。開發者承諾以下資訊並不會被記錄：電話號碼、電子郵件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意參與資料統計之前，使用情況資訊不會被記錄。&lt;br&gt;&lt;br&gt;被記錄的資料會由 Google Analytics for Firebase 進行分析，分析報表僅由此應用程式開發者存取。&lt;br&gt;&lt;br&gt;另外，為排查故障，正式版會透過 Firebase Crashlytics 上報當機報告，該行為不受上面的統計開關控制。當機報告包含：裝置型號與系統版本、應用版本與建置類型、當機執行緒與呼叫堆疊，以及當機時的網路與設定狀態（目前站點、是否使用鏡像或代理、是否啟用 DoH、是否已登入，最後一項僅為「是」或「否」），不含 Cookie 與帳號憑證。原生庫當機的報告為 minidump 格式，可能包含當機執行緒堆疊附近的一小段記憶體。報告僅可由本應用程式開發者檢視。當機頁上的「回報錯誤」僅在您點擊後透過系統分享送出。</string>
     <string name="about_analytics">關於使用情況統計</string>
     <string name="website_blocked_msg_2">網站被加固，修改為另外一個域名可能有奇效！</string>
     <string name="website_blocked_msg_3">可以提醒一下開發者，但不要催，網站被加固跟他沒有任何關係哦～</string>
@@ -997,6 +997,17 @@
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">進度</string>
     <string name="player_video_load_failed">影片載入失敗</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">網路連線失敗</string>
+    <string name="player_error_reason_timeout">連線逾時</string>
+    <string name="player_error_reason_source_unavailable">影片網址無效或已失效</string>
+    <string name="player_error_reason_file_not_found">檔案不存在或已被刪除</string>
+    <string name="player_error_reason_file_corrupted">檔案已損壞或不完整</string>
+    <string name="player_error_reason_format_unsupported">影片格式不受支援</string>
+    <string name="player_error_reason_decoding_failed">影片解碼失敗</string>
+    <string name="player_error_reason_permission_denied">沒有權限存取該檔案</string>
+    <string name="player_error_reason_drm_protected">影片受版權保護，無法播放</string>
+    <string name="player_error_reason_unknown">未知錯誤</string>
     <string name="player_click_retry">點擊重試</string>
     <string name="player_replay">重播</string>
     <string name="not_wifi_tips">當前使用行動網路，繼續播放將消耗流量</string>
@@ -1248,4 +1259,35 @@
     <string name="yr_launch_dialog_cta">立即查看</string>
     <string name="yr_launch_dialog_later">稍後再說</string>
 
+    <!-- 關於 -> 最近崩潰（記錄只存本機） -->
+    <string name="about_recent_crashes">最近當機</string>
+    <string name="about_recent_crashes_none">太好了！最近未發生任何當機！</string>
+    <string name="crash_kind_java">Java 當機</string>
+    <string name="crash_kind_native">Native 當機</string>
+    <string name="crash_kind_anr">應用程式無回應（ANR）</string>
+    <string name="crash_kind_unknown">未分類當機</string>
+    <string name="crash_unknown_title">偵測到上次執行期間發生了當機，但本機沒有可用的堆疊資訊。</string>
+    <string name="crash_native_hint">堆疊是未解析的位址，回報問題時請把詳細資訊一起複製。</string>
+    <string name="crash_no_detail">（沒有堆疊資訊）</string>
+    <string name="crash_detail_truncated">……（內容過長，顯示已截斷；點「複製」可取得完整內容）</string>
+    <string name="crash_detail">詳細資訊</string>
+    <string name="crash_thread_label">執行緒：%1$s</string>
+    <string name="crash_process_label">處理程序：%1$s</string>
+    <string name="crash_time_last_session">上次執行期間</string>
+    <string name="crash_time_just_now">剛剛</string>
+    <string name="crash_copy_record">複製</string>
+    <string name="crash_clear">清除記錄</string>
+    <string name="crash_cleared">已清除</string>
+    <plurals name="crash_count">
+        <item quantity="other">共 %1$d 筆</item>
+    </plurals>
+    <plurals name="crash_time_minutes_ago">
+        <item quantity="other">%1$d 分鐘前</item>
+    </plurals>
+    <plurals name="crash_time_hours_ago">
+        <item quantity="other">%1$d 小時前</item>
+    </plurals>
+    <plurals name="crash_time_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
 </resources>

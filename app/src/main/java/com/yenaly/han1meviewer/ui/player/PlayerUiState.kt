@@ -79,6 +79,9 @@ data class PlayerUiState(
     /** 是否已设置可用媒体（false 时中键点击提示无法获取链接）。 */
     val hasMedia: Boolean = false,
 
+    /** 播放失败原因（仅 [PlayerState.ERROR] 态有效；重新加载/重试时清空）。 */
+    val errorReason: PlayerErrorReason? = null,
+
     /**
      * 总时长（ms），未知为 0。
      *

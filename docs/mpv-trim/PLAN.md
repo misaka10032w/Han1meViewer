@@ -11,6 +11,13 @@
 >   （tag 版 `getPropertyBoolean` 返回可空、EventObserver 新增 MPVNode 重载）
 > - WSL 构建环境保留在 `~/mpv-lite`，重编入口 `bash /mnt/d/fftrim/build_all.sh native|aar`
 > - 注意：AAR 阶段必须先 strip prefix 与 libc++_shared（原 CI 环节，本地路径默认缺失）
+>
+> **✅ 2026-12-14 重编：带上崩溃符号信息**（详见第七节）：
+> - 全部 44 个 `.so` 都有 GNU build ID；带 DWARF 的未 strip 库归档在
+>   `D:\fftrim\symbols\20261214-211706\`（198 MB）；符号已于当天上传到 Firebase 的 release 应用
+> - AAR 整体只大了 43 KB；旧 AAR 备份在 `D:\fftrim\mpv-android-lite-0.1.7.aar.bak-before-buildid`
+> - 重编入口改为 `bash /mnt/d/fftrim/start_buildid.sh --wait --clean <架构...>`（24 核约 1.5 分钟/架构）
+> - 已验证：模拟器启动、libmpv 加载、MPVLib init 正常；第四节的播放回归清单**尚未重跑**
 
 
 > 目标：把 `com.github.abdallahmehiz:mpv-android:v0.1.7` 里的 ffmpeg 全家桶
@@ -195,6 +202,76 @@ splits {
 - **升级 Han1meViewer 播放需求**（如将来加字幕/更多格式）：往第二节的
   保留清单里加组件，重新 buildall 即可，脚本骨架不用动
 - 本机实验产物：`D:\fftrim`（源码 + 3 个配置构建树，~1.5 GB，可删）
+
+## 七、崩溃符号信息（Crashlytics NDK，2026-12-14 实施）
+
+MPV 的 native 崩溃要在 Crashlytics 里看到可读堆栈，需要三样东西，缺一不可：
+
+1. **GNU build ID**：Crashlytics 靠它把崩溃地址和符号对上。此前 libmpv 和 libav* 都没有。
+2. **未 strip 的库**：`build_all.sh aar` 的 strip 是原地覆盖，之前未 strip 版本没有任何留存。
+3. **DWARF（`-g`）**：只有符号表能到函数名，带 DWARF 才能到源码行。ffmpeg 的 configure 默认带 `-g`；
+   mpv 等 meson 依赖的 cross file 是 `buildtype = 'release'`，不带。
+
+### 改动
+
+| 位置 | 改动 | 作用 |
+|---|---|---|
+| WSL `buildscripts/buildall.sh`（补丁脚本 `D:\fftrim\patch_buildid.py`，幂等） | `LDFLAGS` 追加 `-Wl,--build-id` | ffmpeg 等 configure 依赖带上 build ID |
+| 同上，meson cross file | 新增 `[properties]`：`c_args = ['-g']`、`c_link_args = ['-Wl,--build-id']` | libmpv 等 meson 依赖带上 build ID 与 DWARF；buildtype 仍是 release，优化等级不变 |
+| `D:\fftrim\build_all.sh` 的 `aar` 阶段 | strip **之前**把 `prefix/*/lib/*.so` 归档到 `D:\fftrim\symbols\<时间戳>\<ABI>\`；AAR 打完后补入 `obj/local` 的未 strip `libplayer.so` 和 NDK sysroot 的未 strip `libc++_shared.so`；写 `MANIFEST.txt` | 未 strip 产物不再丢 |
+| `D:\fftrim\start_buildid.sh` | 带符号信息的重编入口 | 见下面的流程 |
+| `D:\fftrim\check_symbols_archive.sh` | 逐一比对归档里未 strip 库与 AAR 里已 strip 库的 build ID | 防止归档与发布的二进制对不上 |
+
+这些改动只影响归档的未 strip 产物，AAR 里的库 strip 之后不残留任何调试段。体积上 ffmpeg 各库只大了
+build ID 那一百来字节；libmpv 每架构大了约 22 KB（`.text` +10.8 KB、`.rodata` +8.8 KB），原因没有查明。
+
+### 重编流程
+
+```bash
+# 都在 WSL 里执行。--clean 在改了编译/链接参数后必须带：ffmpeg 走 make，
+# 不会因为 LDFLAGS 变了就重新链接出带 build ID 的 .so
+bash /mnt/d/fftrim/start_buildid.sh --wait --clean arm64 armv7l x86_64 x86
+bash /mnt/d/fftrim/build_all.sh aar       # 归档 + strip + ndk-build + AAR
+bash /mnt/d/fftrim/fix_libcpp.sh          # strip libc++_shared、重打 AAR、拷到 app/libs/
+bash /mnt/d/fftrim/check_symbols_archive.sh /mnt/d/fftrim/symbols/<时间戳>   # 44 个库的 build ID 必须全部对得上
+```
+
+`start_buildid.sh` 是脱钩运行的，但 WSL 在没有任何 wsl.exe 会话连着时会停掉整个发行版、后台进程一起没。
+从 Windows 侧调用务必带 `--wait`；在 WSL 终端里跑则保持终端开着。
+
+### 上传符号
+
+符号按 build ID 存在 Firebase 服务端，**每次重编 AAR 传一次即可**，之后用同一个 AAR 发的每个版本都自动覆盖，
+app 的 CI 不需要未 strip 库。
+
+离线生成已验证可用（Windows，JDK 25，7 秒，44 个文件共 78 MB）：
+
+```powershell
+java -jar <Gradle 缓存>/firebase-crashlytics-buildtools-3.0.8.jar -generateNativeSymbols `
+  -unstrippedLibrariesDir D:\fftrim\symbols\<时间戳> -symbolFileCacheDir <输出目录> -symbolGenerator csym
+```
+
+- 必须用 `csym`：自带的 Windows 版 `dump_syms.exe` 处理不了这批 ELF，`breakpad` 模式直接 exit=1。
+- 别在仓库目录下跑：它会把 `dump_syms.exe` 解压到当前目录的 `.crashlytics\`。
+- 上传（2026-12-14 已实测：44 个文件全部返回 200，约 2.5 分钟）。先 `npx firebase-tools login`（浏览器授权），再执行：
+
+  ```powershell
+  java -jar <jar> -uploadNativeSymbols -symbolGenerator csym -symbolFileCacheDir <cSYM 目录> `
+    -androidApplicationId com.yenaly.han1meviewer -googleAppId <release 应用的 App ID>
+  ```
+
+  - 上传时也必须带 `-symbolGenerator csym`。漏了会按 Breakpad 格式解析，报 `Could not find valid module record for Breakpad file`。
+  - 上传成功后工具会删掉本地的 cSYM 文件；未 strip 归档不受影响，需要时重新生成即可。
+  - App ID 取自本地 `app/google-services.json`（不入库）里 `client[].client_info.mobilesdk_app_id`。文件里有两个 client，
+    要用 `package_name` 为 `com.yenaly.han1meviewer` 的那个，即 release 应用；debug 包是另一个，别选错。
+
+归档目录不要删：忘传符号或将来补传都靠它。libc++_shared.so 的未 strip 版取自 NDK r28b sysroot
+（目录名是 triple，不是 ABI 名），换 NDK 版本后要重新取。
+
+### 遗留
+
+- mbedtls、lua 是 make 构建且没有 `-g`，链接进 libavformat / libmpv 的那部分帧只有函数名、没有行号。
+- 重编后的播放回归清单（第四节）尚未重跑。
 
 ## 附：实验方法备忘
 

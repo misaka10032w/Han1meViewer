@@ -15,6 +15,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExperimentalWorkRequestBuilderApi
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
@@ -145,6 +146,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
         /**
          * 方便统一管理下载 Worker 的创建
          */
+        @OptIn(ExperimentalWorkRequestBuilderApi::class)
         inline fun build(
             constraintsRequired: Boolean = true,
             action: OneTimeWorkRequest.Builder.() -> Unit = {}
@@ -164,7 +166,9 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 }.setBackoffCriteria(
                     BackoffPolicy.LINEAR,
                     BACKOFF_DELAY, TimeUnit.MILLISECONDS
-                ).apply(action).build()
+                // 系统中断也退避，给 Manager 留出检测 FGS 超时并暂停任务的窗口
+                ).setBackoffForSystemInterruptions()
+                    .apply(action).build()
         }
 
         fun getRunningWorkInfoCount(context: Context): Flow<Int> {
@@ -214,7 +218,10 @@ class HanimeDownloadWorker @AssistedInject constructor(
         val running = runningCounts.computeIfAbsent(videoCode) { AtomicInteger() }
         running.incrementAndGet()
         try {
-            setForeground(createForegroundInfo())
+            // 占位/删除任务只做短暂操作，无需前台服务，避免 FGS 启停重叠
+            if (!shouldDelete && !isInWaitingQueue) {
+                setForeground(createForegroundInfo())
+            }
             val result = download()
             Log.i(TAG, "■ Worker 结束：videoCode=$videoCode, result=$result")
             return result
