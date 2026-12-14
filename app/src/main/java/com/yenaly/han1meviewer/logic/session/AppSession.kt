@@ -3,6 +3,7 @@ package com.yenaly.han1meviewer.logic.session
 import android.content.Context
 import android.util.Log
 import androidx.work.WorkManager
+import androidx.work.await
 import com.google.firebase.Firebase
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
@@ -75,11 +76,10 @@ class AppSession @Inject constructor(
             // 本类在 Application 字段注入期间被构造，而 WorkManager 按需初始化会读取同一阶段的 hiltWorkerFactory；
             // 推迟到当前主线程消息（整个 onCreate 注入）之后再触碰 WorkManager
             scope.launch(Dispatchers.Main) {
-                // 清掉残留的更新任务，防止每次启动都弹出旧的更新请求
-                workManager.pruneWork()
-
-                scope.launch(Dispatchers.IO) {
+                // 先 init 读取 FGS 超时记录，再 prune；并等 prune 完再收集旧更新结果
+                val downloadInit = scope.launch(Dispatchers.IO) {
                     HanimeDownloadManager.init()
+                    workManager.pruneWork().await()
                 }
 
                 scope.launch {
@@ -93,6 +93,7 @@ class AppSession @Inject constructor(
                 }
 
                 scope.launch {
+                    downloadInit.join()
                     HUpdateWorker.collectOutput(context)
                 }
 
