@@ -57,15 +57,19 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yenaly.han1meviewer.BuildConfig
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_FORUM_URL
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_ISSUE_URL
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_URL
+import com.yenaly.han1meviewer.logic.crash.CrashRecord
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -73,6 +77,7 @@ import com.yenaly.han1meviewer.ui.component.settings.SettingInfoItem
 import com.yenaly.han1meviewer.ui.component.settings.SettingNavigationItem
 import com.yenaly.han1meviewer.ui.component.settings.SettingsGroupTitle
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyColumn
+import com.yenaly.han1meviewer.ui.settings.viewmodel.AboutViewModel
 import com.yenaly.han1meviewer.util.ext.browse
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -82,14 +87,16 @@ private const val EASTER_EGG_TAP_COUNT = 7
 /**
  * 设置 -> 关于 -> 关于 页面。
  *
- * 展示版本、构建、运行环境和项目入口。
+ * 展示版本、构建、运行环境、本机的最近崩溃和项目入口。
  * 连续点击顶部应用信息卡片 7 次会触发暂时占位的彩蛋 Toast。
  */
 @Composable
-fun AboutAppScreen() {
+fun AboutAppScreen(viewModel: AboutViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var easterEggTapCount by remember { mutableIntStateOf(0) }
     val easterEggToast = stringResource(R.string.about_easter_egg_toast)
+    val crashHistory by viewModel.crashHistory.collectAsStateWithLifecycle()
+    var showCrashHistory by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(easterEggTapCount) {
         if (easterEggTapCount in 1 until EASTER_EGG_TAP_COUNT) {
@@ -168,6 +175,14 @@ fun AboutAppScreen() {
                     .filter { it.isNotBlank() }
                     .joinToString(" "),
                 iconRes = R.drawable.baseline_mobile_data_24,
+            )
+        }
+        item(key = "about_recent_crashes") {
+            SettingNavigationItem(
+                title = stringResource(R.string.about_recent_crashes),
+                summary = recentCrashesSummary(crashHistory),
+                iconRes = R.drawable.ic_baseline_history_24,
+                onClick = { showCrashHistory = true },
             )
         }
 
@@ -250,6 +265,30 @@ fun AboutAppScreen() {
             AboutThanks(stringResource(R.string.about_thanks))
         }
     }
+
+    if (showCrashHistory) {
+        CrashHistorySheet(
+            records = crashHistory,
+            onClear = viewModel::clearCrashHistory,
+            onDismiss = { showCrashHistory = false },
+        )
+    }
+}
+
+/** 「最近崩溃」那一行的副标题 */
+@Composable
+private fun recentCrashesSummary(records: List<CrashRecord>): String {
+    val recent = records.firstOrNull()
+        ?: return stringResource(R.string.about_recent_crashes_none)
+    val count = pluralStringResource(
+        R.plurals.crash_count, records.size, records.size,
+    )
+    return listOf(
+        stringResource(recent.kind.labelRes()),
+        recent.title.take(60),
+        crashTimeText(recent),
+        count,
+    ).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 

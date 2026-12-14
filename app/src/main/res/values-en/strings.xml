@@ -449,7 +449,7 @@ Recommendations are as follows:\n
     <string name="analytics_summary">Long press to understand the importance of enabling this for developers</string>
     <string name="analytics_title">Collect Usage Data</string>
     <string name="privacy">Privacy</string>
-    <string name="about_analytics_summary">Would you mind if the developer collected your device information and your usage? It will help the developer a lot.&lt;br&gt;&lt;br&gt;Data analysis service is provided by Google Analytics for Firebase. Its privacy policy can be found at &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt;.&lt;br&gt;&lt;br&gt;If you agree to join data analysis, your device information and your usage will be collected, including but not limited to Android API version, equipment model, language residence, the application version, conversion time, function times. The developer promise that these information will NOT be collected, including phone number, e-mail address, IMEI.&lt;br&gt;&lt;br&gt;Your information will not be collected until you agree to join data analysis.&lt;br&gt;&lt;br&gt;The collected information will be analyzed by Google Analytics for Firebase. The analysis report can only be viewed by the developer of this application.</string>
+    <string name="about_analytics_summary">Would you mind if the developer collected your device information and your usage? It will help the developer a lot.&lt;br&gt;&lt;br&gt;Data analysis service is provided by Google Analytics for Firebase. Its privacy policy can be found at &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt;.&lt;br&gt;&lt;br&gt;If you agree to join data analysis, your device information and your usage will be collected, including but not limited to Android API version, equipment model, language residence, the application version, conversion time, function times. The developer promise that these information will NOT be collected, including phone number, e-mail address, IMEI.&lt;br&gt;&lt;br&gt;Your usage information will not be collected until you agree to join data analysis.&lt;br&gt;&lt;br&gt;The collected information will be analyzed by Google Analytics for Firebase. The analysis report can only be viewed by the developer of this application.&lt;br&gt;&lt;br&gt;Additionally, to troubleshoot failures, release builds report crashes through Firebase Crashlytics. This is not controlled by the statistics switch above. A crash report contains the device model and OS version, the app version and build type, the crashing thread and its stack trace, and the network and settings state at the time of the crash (current site, whether a mirror site or proxy is in use, whether DoH is enabled, and whether you are logged in; the last one only as yes or no). It contains no cookies or account credentials. Reports of crashes in native libraries are in minidump format and may include a small piece of memory near the crashing thread\'s stack. Reports can only be viewed by the developer of this application. “Report error” on the crash screen only shares through the system share sheet after you tap it.</string>
     <string name="about_analytics">About Analytics</string>
     <string name="website_blocked_msg_2">The website is blocked, changing to another domain name might work!</string>
     <string name="website_blocked_msg_3">You can notify the developer, but don\'t rush them, the website being blocked is not their fault~</string>
@@ -1215,4 +1215,39 @@ Recommendations are as follows:\n
     <string name="yr_launch_dialog_cta">View now</string>
     <string name="yr_launch_dialog_later">Maybe later</string>
 
+    <!-- About -> Recent crashes (records stay on this device) -->
+    <string name="about_recent_crashes">Recent crashes</string>
+    <string name="about_recent_crashes_none">Great! No crashes recently!</string>
+    <string name="crash_kind_java">Java crash</string>
+    <string name="crash_kind_native">Native crash</string>
+    <string name="crash_kind_anr">App not responding (ANR)</string>
+    <string name="crash_kind_unknown">Unclassified crash</string>
+    <string name="crash_unknown_title">A crash was detected during the last run, but no stack trace is available on this device.</string>
+    <string name="crash_native_hint">The stack shows unresolved addresses. Copy the details as well when reporting the issue.</string>
+    <string name="crash_no_detail">(no stack trace)</string>
+    <string name="crash_detail_truncated">… (display truncated because the content is long; tap Copy to get the full content)</string>
+    <string name="crash_detail">Details</string>
+    <string name="crash_thread_label">Thread: %1$s</string>
+    <string name="crash_process_label">Process: %1$s</string>
+    <string name="crash_time_last_session">During the last run</string>
+    <string name="crash_time_just_now">Just now</string>
+    <string name="crash_copy_record">Copy</string>
+    <string name="crash_clear">Clear history</string>
+    <string name="crash_cleared">Cleared</string>
+    <plurals name="crash_count">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
+    </plurals>
+    <plurals name="crash_time_minutes_ago">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="crash_time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="crash_time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
 </resources>

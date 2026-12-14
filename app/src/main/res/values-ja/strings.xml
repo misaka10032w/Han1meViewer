@@ -457,7 +457,7 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="analytics_summary">長押しで有効化が開発者にとっての重要性を確認</string>
     <string name="analytics_title">利用状況統計</string>
     <string name="privacy">プライバシー</string>
-    <string name="about_analytics_summary">開発者による端末情報と利用状況の収集に同意しますか？開発に大きく役立ちます。&lt;br&gt;&lt;br&gt;データ統計サービスは Google Analytics for Firebase により提供、プライバシーポリシーは &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; で確認可。&lt;br&gt;&lt;br&gt;データ統計に参加同意すると、端末情報とアプリ利用状況が記録されます。これには以下が含まれます（ただしこれらに限定されません）：Android APIバージョン、端末モデル、言語地域、アプリバージョン、セッション時間、アプリ機能使用回数。開発者は以下の情報が記録されないことを約束：電話番号、メールアドレス、IMEI。&lt;br&gt;&lt;br&gt;データ統計参加同意前は、情報は記録されません。&lt;br&gt;&lt;br&gt;記録されたデータは Google Analytics for Firebase により分析され、分析レポートは本アプリ開発者のみがアクセス可。</string>
+    <string name="about_analytics_summary">開発者による端末情報と利用状況の収集に同意しますか？開発に大きく役立ちます。&lt;br&gt;&lt;br&gt;データ統計サービスは Google Analytics for Firebase により提供、プライバシーポリシーは &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; で確認可。&lt;br&gt;&lt;br&gt;データ統計に参加同意すると、端末情報とアプリ利用状況が記録されます。これには以下が含まれます（ただしこれらに限定されません）：Android APIバージョン、端末モデル、言語地域、アプリバージョン、セッション時間、アプリ機能使用回数。開発者は以下の情報が記録されないことを約束：電話番号、メールアドレス、IMEI。&lt;br&gt;&lt;br&gt;データ統計参加同意前は、利用状況の情報は記録されません。&lt;br&gt;&lt;br&gt;記録されたデータは Google Analytics for Firebase により分析され、分析レポートは本アプリ開発者のみがアクセス可。&lt;br&gt;&lt;br&gt;また、不具合の調査のため、リリース版では Firebase Crashlytics 経由でクラッシュレポートを送信します。この動作は上の統計スイッチの対象外です。クラッシュレポートには、端末モデルと OS バージョン、アプリバージョンとビルド種別、クラッシュしたスレッドとスタックトレース、クラッシュ時のネットワークと設定の状態（現在のサイト、ミラーサイトやプロキシの使用有無、DoH の有効化有無、ログイン済みかどうか。最後の項目は「はい／いいえ」のみ）が含まれ、Cookie やアカウントの認証情報は含まれません。ネイティブライブラリのクラッシュレポートは minidump 形式で、クラッシュしたスレッドのスタック付近のごく一部のメモリを含む場合があります。レポートは本アプリの開発者のみが閲覧できます。クラッシュ画面の「エラーを報告」は、タップした場合にのみシステムの共有機能から送信されます。</string>
     <string name="about_analytics">利用状況統計について</string>
     <string name="website_blocked_msg_2">サイトが強化された、別のドメインに変更すると効果があるかも！</string>
     <string name="website_blocked_msg_3">開発者に通知可、ただし急かさないで。サイト強化は開発者とは関係ありません～</string>
@@ -1215,4 +1215,35 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="yr_launch_dialog_cta">今すぐ見る</string>
     <string name="yr_launch_dialog_later">また後で</string>
 
+    <!-- について -> 最近のクラッシュ（記録は端末内にのみ保存） -->
+    <string name="about_recent_crashes">最近のクラッシュ</string>
+    <string name="about_recent_crashes_none">良かった！最近クラッシュは発生していません！</string>
+    <string name="crash_kind_java">Java クラッシュ</string>
+    <string name="crash_kind_native">ネイティブクラッシュ</string>
+    <string name="crash_kind_anr">アプリ無応答（ANR）</string>
+    <string name="crash_kind_unknown">分類不明のクラッシュ</string>
+    <string name="crash_unknown_title">前回の実行中にクラッシュを検出しましたが、端末内に利用可能なスタック情報はありません。</string>
+    <string name="crash_native_hint">スタックは未解決のアドレスです。問題を報告する際は詳細も一緒にコピーしてください。</string>
+    <string name="crash_no_detail">（スタック情報なし）</string>
+    <string name="crash_detail_truncated">……（長いため表示は途中で切り捨てています。「コピー」で全文を取得できます）</string>
+    <string name="crash_detail">詳細</string>
+    <string name="crash_thread_label">スレッド：%1$s</string>
+    <string name="crash_process_label">プロセス：%1$s</string>
+    <string name="crash_time_last_session">前回の実行中</string>
+    <string name="crash_time_just_now">たった今</string>
+    <string name="crash_copy_record">コピー</string>
+    <string name="crash_clear">履歴を消去</string>
+    <string name="crash_cleared">消去しました</string>
+    <plurals name="crash_count">
+        <item quantity="other">%1$d 件</item>
+    </plurals>
+    <plurals name="crash_time_minutes_ago">
+        <item quantity="other">%1$d 分前</item>
+    </plurals>
+    <plurals name="crash_time_hours_ago">
+        <item quantity="other">%1$d 時間前</item>
+    </plurals>
+    <plurals name="crash_time_days_ago">
+        <item quantity="other">%1$d 日前</item>
+    </plurals>
 </resources>
