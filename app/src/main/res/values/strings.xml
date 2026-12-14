@@ -997,6 +997,17 @@
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">進度</string>
     <string name="player_video_load_failed">影片載入失敗</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">網路連線失敗</string>
+    <string name="player_error_reason_timeout">連線逾時</string>
+    <string name="player_error_reason_source_unavailable">影片網址無效或已失效</string>
+    <string name="player_error_reason_file_not_found">檔案不存在或已被刪除</string>
+    <string name="player_error_reason_file_corrupted">檔案已損壞或不完整</string>
+    <string name="player_error_reason_format_unsupported">影片格式不受支援</string>
+    <string name="player_error_reason_decoding_failed">影片解碼失敗</string>
+    <string name="player_error_reason_permission_denied">沒有權限存取該檔案</string>
+    <string name="player_error_reason_drm_protected">影片受版權保護，無法播放</string>
+    <string name="player_error_reason_unknown">未知錯誤</string>
     <string name="player_click_retry">點擊重試</string>
     <string name="player_replay">重播</string>
     <string name="not_wifi_tips">當前使用行動網路，繼續播放將消耗流量</string>

@@ -960,6 +960,17 @@ Recommendations are as follows:\n
     <string name="gesture_volume">Volume</string>
     <string name="gesture_progress">Seek</string>
     <string name="player_video_load_failed">Failed to load video</string>
+    <string name="player_error_reason">Reason: %1$s</string>
+    <string name="player_error_reason_network">Network connection failed</string>
+    <string name="player_error_reason_timeout">Connection timed out</string>
+    <string name="player_error_reason_source_unavailable">The video address is invalid or has expired</string>
+    <string name="player_error_reason_file_not_found">The file does not exist or has been deleted</string>
+    <string name="player_error_reason_file_corrupted">The file is corrupted or incomplete</string>
+    <string name="player_error_reason_format_unsupported">Unsupported video format</string>
+    <string name="player_error_reason_decoding_failed">Video decoding failed</string>
+    <string name="player_error_reason_permission_denied">No permission to access this file</string>
+    <string name="player_error_reason_drm_protected">This video is DRM-protected and cannot be played</string>
+    <string name="player_error_reason_unknown">Unknown error</string>
     <string name="player_click_retry">Tap to retry</string>
     <string name="player_replay">Replay</string>
     <string name="not_wifi_tips">You are on a mobile network. Streaming may use cellular data.</string>

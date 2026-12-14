@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.player.kernel
 
 import android.content.Context
 import android.view.Surface
+import com.yenaly.han1meviewer.ui.player.PlayerErrorReason
 
 /**
  * 播放内核类型。
@@ -86,8 +87,13 @@ interface KernelListener {
     /** 视频尺寸变化（像素宽高，已含像素宽高比换算）。 */
     fun onVideoSizeChanged(width: Int, height: Int) {}
 
-    /** 播放出错。 */
-    fun onError(error: Throwable? = null) {}
+    /**
+     * 播放出错。
+     *
+     * @param error 底层异常，可为 null（例如 mpv 只上报 END_FILE 事件）
+     * @param reason 内核对失败原因的分类；null 时由控制器根据 [error] 推断
+     */
+    fun onError(error: Throwable? = null, reason: PlayerErrorReason? = null) {}
 }
 
 /**

@@ -964,6 +964,17 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">シーク</string>
     <string name="player_video_load_failed">動画の読み込みに失敗しました</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">ネットワーク接続に失敗しました</string>
+    <string name="player_error_reason_timeout">接続がタイムアウトしました</string>
+    <string name="player_error_reason_source_unavailable">動画のアドレスが無効か期限切れです</string>
+    <string name="player_error_reason_file_not_found">ファイルが存在しないか削除されています</string>
+    <string name="player_error_reason_file_corrupted">ファイルが破損しているか不完全です</string>
+    <string name="player_error_reason_format_unsupported">動画形式に対応していません</string>
+    <string name="player_error_reason_decoding_failed">動画のデコードに失敗しました</string>
+    <string name="player_error_reason_permission_denied">このファイルにアクセスする権限がありません</string>
+    <string name="player_error_reason_drm_protected">この動画は著作権で保護されているため再生できません</string>
+    <string name="player_error_reason_unknown">不明なエラー</string>
     <string name="player_click_retry">タップして再試行</string>
     <string name="player_replay">再生し直す</string>
     <string name="not_wifi_tips">モバイルネットワークに接続しています。再生にはデータ通信が発生します</string>

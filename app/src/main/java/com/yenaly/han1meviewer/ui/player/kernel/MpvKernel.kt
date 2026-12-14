@@ -13,6 +13,7 @@ import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.logic.network.HProxySelector
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.player.PlayerErrorReason
 import com.yenaly.han1meviewer.util.ui.AnimeShaders
 import com.yenaly.han1meviewer.util.ui.AnimeShaders.getCert
 import `is`.xyz.mpv.MPVLib
@@ -110,6 +111,13 @@ class MpvKernel(
     private var pendingPath: String? = null
     private var pendingRequest: MediaRequest? = null
 
+    /** 当前请求是否指向本地文件：失败时用于区分网络错误与文件损坏。 */
+    @Volatile
+    private var sourceIsLocal = false
+
+    /** 打开媒体地址失败时的原因（[prepareUri] 写入，[prepare] 上报）。 */
+    private var prepareFailureReason: PlayerErrorReason? = null
+
     private val certFile = getCert(context)
 
     /** mpv 事件观察者回调里持续刷新的缓存值（mpv 事件线程写，主线程读）。 */
@@ -195,7 +203,11 @@ class MpvKernel(
                                         "${STALL_TO_ERROR_WINDOW_MS / 1000}s, report ERROR",
                             )
                             stopStallWatchdog()
-                            listener?.onError(IllegalStateException("playback stalled"))
+                            listener?.onError(
+                                IllegalStateException("playback stalled"),
+                                if (sourceIsLocal) PlayerErrorReason.FILE_CORRUPTED
+                                else PlayerErrorReason.NETWORK,
+                            )
                             return
                         }
                         stallCheckpointAtMs = now
@@ -239,7 +251,10 @@ class MpvKernel(
         if (pendingLoad) {
             pendingLoad = false
             Log.e(TAG, "prepare timeout, report ERROR")
-            listener?.onError(IllegalStateException("prepare timeout"))
+            listener?.onError(
+                IllegalStateException("prepare timeout"),
+                PlayerErrorReason.TIMEOUT,
+            )
         }
     }
 
@@ -393,7 +408,7 @@ class MpvKernel(
         } catch (e: Exception) {
             GlobalToasts.show(e.message.orEmpty(), level = GlobalToasts.ToastLevel.ERROR)
         }
-        observedProperties.forEach { (name, type) ->
+        observedProperties.forEach { [name, type] ->
             MPVLib.observeProperty(name, type)
         }
         MPVLib.addObserver(mpvEventObserver)
@@ -401,6 +416,7 @@ class MpvKernel(
 
     /** 网络地址直接播放；本地 file/content URI 转 `fd://`。 */
     private fun prepareUri(uri: Uri): String? {
+        prepareFailureReason = null
         return when (uri.scheme) {
             "http", "https" -> uri.toString()
 
@@ -411,13 +427,22 @@ class MpvKernel(
                     Log.d(TAG, "Detached FD = $detachFd")
                     pfdFilePath = true
                     if (detachFd != null) "fd://$detachFd" else null
+                } catch (e: SecurityException) {
+                    Log.e(TAG, "No permission to open local file: $uri", e)
+                    prepareFailureReason = PlayerErrorReason.PERMISSION_DENIED
+                    null
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Log.e(TAG, "Failed to open local file: $uri", e)
+                    prepareFailureReason = PlayerErrorReason.FILE_NOT_FOUND
                     null
                 }
             }
 
-            else -> null
+            else -> {
+                Log.e(TAG, "Unsupported URI scheme: ${uri.scheme}")
+                prepareFailureReason = PlayerErrorReason.SOURCE_UNAVAILABLE
+                null
+            }
         }
     }
 
@@ -454,12 +479,22 @@ class MpvKernel(
         init()
         if (request.url.isEmpty()) {
             Log.e(TAG, "视频链接为空")
+            listener?.onError(null, PlayerErrorReason.SOURCE_UNAVAILABLE)
             return
         }
         Log.i(TAG, "URL Link = ${request.url}")
         MPVLib.setOptionString("force-window", "yes")
 
-        val path = prepareUri(request.url.toUri()) ?: return
+        val uri = request.url.toUri()
+        val scheme = uri.scheme?.lowercase()
+        sourceIsLocal = scheme == "file" || scheme == "content"
+        val path = prepareUri(uri)
+        if (path == null) {
+            val reason = prepareFailureReason ?: PlayerErrorReason.SOURCE_UNAVAILABLE
+            Log.e(TAG, "Cannot prepare media source: ${request.url} ($reason)")
+            listener?.onError(null, reason)
+            return
+        }
         applyHttpHeaders(request.headers)
         if (currentSurface != null) {
             loadFile(path, request)
@@ -724,7 +759,11 @@ class MpvKernel(
                             pendingLoad -> {
                                 pendingLoad = false
                                 releaseCurrentPfd("MPV_EVENT_END_FILE(error)")
-                                listener?.onError(null)
+                                listener?.onError(
+                                    null,
+                                    if (sourceIsLocal) PlayerErrorReason.FILE_CORRUPTED
+                                    else PlayerErrorReason.NETWORK,
+                                )
                             }
 
                             fileActive -> {
@@ -743,7 +782,11 @@ class MpvKernel(
                                         "stream ended at ${mpvTimePos}s / ${mpvDuration}s, treat as error",
                                     )
                                     releaseCurrentPfd("MPV_EVENT_END_FILE(interrupted)")
-                                    listener?.onError(null)
+                                    listener?.onError(
+                                        null,
+                                        if (sourceIsLocal) PlayerErrorReason.FILE_CORRUPTED
+                                        else PlayerErrorReason.NETWORK,
+                                    )
                                 }
                             }
 

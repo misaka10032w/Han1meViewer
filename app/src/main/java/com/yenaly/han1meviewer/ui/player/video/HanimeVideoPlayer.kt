@@ -66,9 +66,11 @@ import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.player.HanimePlayerController
 import com.yenaly.han1meviewer.ui.player.PlayerDefaults
+import com.yenaly.han1meviewer.ui.player.PlayerErrorReason
 import com.yenaly.han1meviewer.ui.player.PlayerEvent
 import com.yenaly.han1meviewer.ui.player.PlayerState
 import com.yenaly.han1meviewer.ui.player.PlayerUtils
+import com.yenaly.han1meviewer.ui.player.messageRes
 import com.yenaly.han1meviewer.ui.player.kernel.KernelType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -489,6 +491,7 @@ fun HanimeVideoPlayer(
         // 6. 中部控件（loading / 播放暂停）
         PlayerCenterArea(
             state = if (videoInfoLoading) PlayerState.PREPARING else uiState.state,
+            errorReason = uiState.errorReason ?: PlayerErrorReason.UNKNOWN,
             controlsVisible = controlsVisible,
             gestureLocked = uiState.isGestureLocked,
             onPlayClick = {
@@ -730,6 +733,7 @@ fun HanimeVideoPlayer(
 @Composable
 private fun PlayerCenterArea(
     state: PlayerState,
+    errorReason: PlayerErrorReason,
     controlsVisible: Boolean,
     gestureLocked: Boolean,
     onPlayClick: () -> Unit,
@@ -746,7 +750,7 @@ private fun PlayerCenterArea(
 
             // 出错重试
             PlayerState.ERROR -> {
-                RetryCard(onRetry = onRetry)
+                RetryCard(reason = errorReason, onRetry = onRetry)
             }
 
             // 暂停/完成/未开始：大播放键（手势锁定时与其它控件一起隐藏）
@@ -802,7 +806,10 @@ private fun PlayerCenterArea(
  * 加载失败重试卡片。
  */
 @Composable
-private fun RetryCard(onRetry: () -> Unit) {
+private fun RetryCard(
+    reason: PlayerErrorReason,
+    onRetry: () -> Unit,
+) {
     Card(shape = RoundedCornerShape(28.dp)) {
         Column(
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
@@ -811,6 +818,16 @@ private fun RetryCard(onRetry: () -> Unit) {
             Text(
                 text = stringResource(R.string.player_video_load_failed),
                 style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.player_error_reason,
+                    stringResource(reason.messageRes),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
             FilledTonalButton(onClick = onRetry) {

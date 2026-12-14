@@ -964,6 +964,17 @@
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">进度</string>
     <string name="player_video_load_failed">视频加载失败</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">网络连接失败</string>
+    <string name="player_error_reason_timeout">连接超时</string>
+    <string name="player_error_reason_source_unavailable">视频地址无效或已失效</string>
+    <string name="player_error_reason_file_not_found">文件不存在或已被删除</string>
+    <string name="player_error_reason_file_corrupted">文件已损坏或不完整</string>
+    <string name="player_error_reason_format_unsupported">视频格式不受支持</string>
+    <string name="player_error_reason_decoding_failed">视频解码失败</string>
+    <string name="player_error_reason_permission_denied">没有权限访问该文件</string>
+    <string name="player_error_reason_drm_protected">视频受版权保护，无法播放</string>
+    <string name="player_error_reason_unknown">未知错误</string>
     <string name="player_click_retry">点击重试</string>
     <string name="player_replay">重新播放</string>
     <string name="not_wifi_tips">当前使用移动网络，继续播放将消耗流量</string>
