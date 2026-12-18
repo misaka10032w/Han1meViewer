@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.worker
 
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -74,6 +75,27 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+
+/**
+ * 一次下载实际读写的目标。
+ *
+ * [uriString] 是数据库里保存的、也是实际创建出来的文档 URI：[safUri] 非空表示 SAF，
+ * 否则 [file] 为普通文件。续传必须使用这里已有的 URI，不能按标题重新拼名字。
+ */
+private data class DownloadTarget(
+    val uriString: String,
+    val safUri: Uri?,
+    val file: File?,
+)
+
+private fun downloadTargetFromStoredUri(raw: String): DownloadTarget {
+    val uri = raw.toUri()
+    return if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
+        DownloadTarget(raw, uri, null)
+    } else {
+        DownloadTarget(raw, null, File(uri.path ?: raw))
+    }
+}
 
 /**
  * @project Han1meViewer
@@ -230,25 +252,43 @@ class HanimeDownloadWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun createNewRaf(file: File): HanimeDownloadEntity? {
+    /**
+     * 新建视频文件（SAF 优先，否则普通文件）。文件名只使用 videoCode / 清晰度，见 [DownloadFileNames]。
+     */
+    private fun createNewDownloadTarget(): DownloadTarget? {
+        val fileName = createVideoName(videoCode, quality, videoType)
+        SafFileManager.getDownloadVideoFileUri(context, videoCode, fileName)?.let { uri ->
+            return DownloadTarget(uri.toString(), uri, null)
+        }
+        val file = HFileManager.getDownloadVideoFile(
+            context = context,
+            videoCode = videoCode,
+            quality = quality,
+            suffix = videoType,
+        )
+        if (!file.createFileIfNotExists()) return null
+        return DownloadTarget(file.toUri().toString(), null, file)
+    }
+
+    private suspend fun createNewRaf(): HanimeDownloadEntity? {
         return withContext(Dispatchers.IO) {
             var raf: RandomAccessFile? = null
-            var safUri: Uri? = null
+            var target: DownloadTarget? = null
             try {
-                // SAF 优先
-                safUri = SafFileManager.getDownloadVideoFileUri(context, videoCode, createVideoName(hanimeName, quality, videoType))
-                Log.i(TAG,safUri.toString())
-                if (safUri != null) {
-                    context.contentResolver.openFileDescriptor(safUri, "rw")?.closeQuietly()
-                } else {
-                    file.createFileIfNotExists()
-                    raf = RandomAccessFile(file, "rwd")
+                target = createNewDownloadTarget()
+                if (target == null) {
+                    Log.e(TAG, "❌ 无法创建下载文件：videoCode=$videoCode")
+                    return@withContext null
                 }
+                Log.i(TAG, "下载文件：${target.uriString}")
+                raf = target.file?.let { RandomAccessFile(it, "rwd") }
 
                 val len = fetchContentLength()
                 if (len == null) {
                     Log.e(TAG, "❌ 文件长度获取失败：videoCode=$videoCode, url=${downloadUrl.take(80)}...")
-                    SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
+                    SafFileManager.cleanupFailedDownload(
+                        context, videoCode, target.file?.name.orEmpty(), target.safUri
+                    )
                     return@withContext null
                 }
                 Log.i(TAG, "文件长度获取成功：videoCode=$videoCode, length=$len")
@@ -261,7 +301,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                         title = hanimeName,
                         addDate = System.currentTimeMillis(),
                         videoCode = videoCode,
-                        videoUri = safUri?.toString() ?: file.toUri().toString(),
+                        videoUri = target.uriString,
                         quality = quality,
                         videoUrl = downloadUrl,
                         length = len,
@@ -279,7 +319,9 @@ class HanimeDownloadWorker @AssistedInject constructor(
                     throw e
                 }
                 e.printStackTrace()
-                SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
+                SafFileManager.cleanupFailedDownload(
+                    context, videoCode, target?.file?.name.orEmpty(), target?.safUri
+                )
             } finally {
                 raf?.closeQuietly()
             }
@@ -332,14 +374,10 @@ class HanimeDownloadWorker @AssistedInject constructor(
 
     private suspend fun download(): Result {
         return withContext(Dispatchers.IO) {
-            val file = HFileManager.getDownloadVideoFile(
-                context = context, title = hanimeName, quality = quality, suffix = videoType, videoCode = videoCode
-            )
             if (!shouldDelete && !isInWaitingQueue) {
                 // 一启动就置为"下载中"：点开始后界面立即响应，不必等 SAF 目录操作完成
                 DatabaseRepo.HanimeDownload.updateState(videoCode, quality, DownloadState.Downloading)
             }
-            val safUri = SafFileManager.getDownloadVideoFileUri(context, videoCode, createVideoName(hanimeName, quality, videoType))
             // 删除任务。重下载的旧目录已在入队前清掉（见 VideoRouteActions），这里不再删，
             // 否则会把入队后补写的 info.json 一并删掉
             if (shouldDelete) {
@@ -350,7 +388,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
             }
             var entity = try {
                 DatabaseRepo.HanimeDownload.find(videoCode, quality) ?: run {
-                    createNewRaf(file)
+                    createNewRaf()
                     DatabaseRepo.HanimeDownload.find(videoCode, quality)
                         ?: return@withContext run {
                             Log.d(TAG, "entity is null, create new raf failed")
@@ -398,12 +436,43 @@ class HanimeDownloadWorker @AssistedInject constructor(
                         "hasCover=${entity.coverUri != null}"
             )
 
+            // 目标文件以数据库里的实际 URI 为准。
+            // 旧版本使用标题拼文件名，Provider 截断后同一标题再查找/创建会得到不同文档；
+            // 续传时若重新按文件名创建，就会写进新文档而数据库还指着旧文档。
+            // 只有占位实体（videoUri 为空）才新建文件，并立刻把实际返回的 URI 落库。
+            val target = entity.videoUri.takeIf { it.isNotBlank() }
+                ?.let { downloadTargetFromStoredUri(it) }
+                ?: createNewDownloadTarget()?.also { created ->
+                    entity = entity.copy(videoUri = created.uriString)
+                    DatabaseRepo.HanimeDownload.updateVideoUri(videoCode, quality, created.uriString)
+                    Log.i(TAG, "已记录实际下载文件 URI：videoCode=$videoCode, uri=${created.uriString}")
+                }
+            if (target == null) {
+                Log.e(TAG, "❌ 无法创建或定位下载文件：videoCode=$videoCode")
+                val reason = context.getString(R.string.download_error_file_info)
+                logDownloadResult("failure", "file_target")
+                showFailureNotification(reason)
+                mainScope.launch {
+                    GlobalToasts.show(
+                        context.getString(R.string.download_task_failed_s_reason_s, hanimeName, reason),
+                        level = GlobalToasts.ToastLevel.ERROR,
+                    )
+                }
+                return@withContext Result.failure(
+                    workDataOf(DownloadState.STATE to DownloadState.Failed.mask)
+                )
+            }
+            val safUri = target.safUri
+            val file = target.file
+
             // UI 层占位入库的实体 length=0，此处补全真实长度
             if (entity.length <= 0) {
                 val len = fetchContentLength()
                 if (len == null || len <= 0) {
                     Log.e(TAG, "❌ 占位实体长度补全失败：videoCode=$videoCode")
-                    SafFileManager.cleanupFailedDownload(context, videoCode, file.name, safUri)
+                    SafFileManager.cleanupFailedDownload(
+                        context, videoCode, file?.name.orEmpty(), safUri
+                    )
                     DatabaseRepo.HanimeDownload.delete(videoCode, quality)
                     logDownloadResult("failure", "placeholder_len")
                     return@withContext Result.failure(
@@ -412,8 +481,8 @@ class HanimeDownloadWorker @AssistedInject constructor(
                 }
                 entity = entity.copy(
                     length = len,
-                    // 占位实体的 videoUri 为空，本地播放需要它，一并补上
-                    videoUri = safUri?.toString() ?: file.toUri().toString()
+                    // 上面已经把实际下载 URI 写进 entity / 数据库
+                    videoUri = target.uriString,
                 )
                 DatabaseRepo.HanimeDownload.update(entity)
                 Log.i(TAG, "占位实体长度已补全：videoCode=$videoCode, length=$len")
@@ -466,7 +535,7 @@ class HanimeDownloadWorker @AssistedInject constructor(
                     }
                     safChannel.position(downloadedLength)
                 } else {
-                    raf = RandomAccessFile(file, "rwd")
+                    raf = RandomAccessFile(requireNotNull(file), "rwd")
                     if (needRange) raf.seek(downloadedLength)
                 }
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -721,8 +790,8 @@ class HanimeDownloadWorker @AssistedInject constructor(
             val imgRes = SingletonImageLoader.get(context).execute(
                 ImageRequest.Builder(context).data(entity.coverUrl).build()
             )
-            val (os, uri) = SafFileManager.openOutputStreamForCover(
-                context, entity.videoCode, entity.title
+            val [os, uri] = SafFileManager.openOutputStreamForCover(
+                context, entity.videoCode
             )
             val isSuccess = os?.use { out -> imgRes.image?.toBitmap()?.saveTo(out) == true } ?: false
             if (isSuccess && uri != null) {

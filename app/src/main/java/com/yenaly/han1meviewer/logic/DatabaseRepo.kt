@@ -315,6 +315,9 @@ object DatabaseRepo {
         suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long) =
             hanimeDownloadDao.updateProgress(videoCode, quality, downloadedLength)
 
+        suspend fun updateVideoUri(videoCode: String, quality: String, videoUri: String) =
+            hanimeDownloadDao.updateVideoUri(videoCode, quality, videoUri)
+
         suspend fun updateCoverUrl(videoCode: String, coverUrl: String) =
             hanimeDownloadDao.updateCoverUrl(videoCode, coverUrl)
 

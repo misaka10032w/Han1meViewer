@@ -30,17 +30,17 @@ import java.util.Locale
 @Deprecated(
     "Use alternative",
     ReplaceWith(
-        "HFileManager.createVideoName(title, quality, suffix)",
+        "HFileManager.createVideoName(videoCode, quality, suffix)",
         imports = ["com.yenaly.han1meviewer.util.file.HFileManager"]
     )
 )
 fun createDownloadName(title: String, quality: String, suffix: String = HFileManager.DEF_VIDEO_TYPE) =
-    "${title}_${quality}.${suffix}"
+    HFileManager.createVideoName(title, quality, suffix)
 
 @Deprecated(
     "Use alternative",
     ReplaceWith(
-        "HFileManager.getDownloadVideoFile(videoCode, title, quality, suffix)",
+        "HFileManager.getDownloadVideoFile(context, videoCode, quality, suffix)",
         imports = ["com.yenaly.han1meviewer.util.file.HFileManager"]
     )
 )
