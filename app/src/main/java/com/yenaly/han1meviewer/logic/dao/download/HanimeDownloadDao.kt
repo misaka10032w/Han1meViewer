@@ -116,6 +116,14 @@ abstract class HanimeDownloadDao {
     @Query("UPDATE HanimeDownloadEntity SET downloadedLength = :downloadedLength WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
     abstract suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long)
 
+    /**
+     * 只更新视频文件的本地 URI。
+     *
+     * 用实际创建/找到的文档 URI 落库，后续续传、播放都以它为准，不再按标题重新拼文件名。
+     */
+    @Query("UPDATE HanimeDownloadEntity SET videoUri = :videoUri WHERE (`videoCode` = :videoCode AND `quality` = :quality)")
+    abstract suspend fun updateVideoUri(videoCode: String, quality: String, videoUri: String)
+
     /** 续链：只换远端封面地址（本地封面 [HanimeDownloadEntity.coverUri] 不受影响）。 */
     @Query("UPDATE HanimeDownloadEntity SET coverUrl = :coverUrl WHERE (`videoCode` = :videoCode)")
     abstract suspend fun updateCoverUrl(videoCode: String, coverUrl: String)
