@@ -78,6 +78,7 @@ fun RenderVideoIntroductionContent(
         getHanimeShareText(title, videoCode)
     }.orEmpty()
     val introScrollState = viewModel.getIntroScrollState(videoCode)
+    val reverseSeriesOrder = settings.player.reverseSeriesOrder
 
     HanimeTheme {
         VideoIntroductionScreen(
@@ -86,7 +87,7 @@ fun RenderVideoIntroductionContent(
             fromDownload = fromDownload,
             hideRelatedInIntro = hideRelatedInIntro,
             shareText = videoShareText,
-            playlistInitialIndex = viewModel.getPlaylistFirstVisibleIndex(videoCode),
+            playlistInitialIndex = viewModel.getPlaylistFirstVisibleIndex(videoCode, reverseSeriesOrder),
             introFirstVisibleItemIndex = introScrollState.firstVisibleItemIndex,
             introFirstVisibleItemScrollOffset = introScrollState.firstVisibleItemScrollOffset,
             downloadPrompt = pendingDownloadPrompt,
@@ -136,7 +137,7 @@ fun RenderVideoIntroductionContent(
                 null
             },
             onPlaylistScrollChange = { index ->
-                viewModel.setPlaylistFirstVisibleIndex(videoCode, index)
+                viewModel.setPlaylistFirstVisibleIndex(videoCode, reverseSeriesOrder, index)
             },
             onIntroductionScrollChange = { index, offset ->
                 viewModel.setIntroScrollState(videoCode, index, offset)
@@ -150,10 +151,12 @@ fun RenderVideoIntroductionContent(
             groupNameTraditional = settings.download.groupNameTraditional
                 ?: (settings.player.videoLanguage == "zht"),
             autoPlayNext = settings.player.autoPlayNext,
+            reverseSeriesOrder = reverseSeriesOrder,
             onDownloadAutoGroupChange = viewModel::setDownloadAutoGroup,
             onGroupNameFromSeriesNameChange = viewModel::setGroupNameFromSeriesName,
             onGroupNameTraditionalChange = viewModel::setGroupNameTraditional,
             onAutoPlayNextChange = viewModel::setAutoPlayNext,
+            onReverseSeriesOrderChange = viewModel::setReverseSeriesOrder,
         )
     }
 }

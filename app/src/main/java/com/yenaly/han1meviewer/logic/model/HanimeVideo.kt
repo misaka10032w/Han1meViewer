@@ -130,7 +130,13 @@ data class HanimeVideo(
     data class Playlist(
         val playlistName: String?,
         val video: List<HanimeInfo>,
-    )
+    ) {
+        // 站點偶爾返回重複影片，列表和自動續播都以去重後的順序為準。
+        fun inPlaybackOrder(reverse: Boolean): Playlist {
+            val unique = video.distinctBy(HanimeInfo::videoCode)
+            return copy(video = if (reverse) unique.asReversed() else unique)
+        }
+    }
 
     /**
      * 影片的一個版本。
