@@ -1290,4 +1290,14 @@
     <plurals name="crash_time_days_ago">
         <item quantity="other">%1$d 天前</item>
     </plurals>
+    <string name="batch_download">批次下載</string>
+    <string name="batch_download_selected">已選 %1$d 個</string>
+    <string name="batch_download_quality_title">選擇下載畫質（%1$d 個影片）</string>
+    <string name="batch_download_quality_highest">最高可用畫質</string>
+    <string name="batch_download_start">開始下載</string>
+    <string name="batch_download_deselect_all">取消全選</string>
+    <string name="batch_download_enqueuing">正在加入下載佇列（%1$d/%2$d）…</string>
+    <string name="batch_download_result">批次加入完成：新增 %1$d，略過 %2$d，失敗 %3$d</string>
+    <string name="batch_download_already_running">已有批次下載任務正在加入佇列，請稍候</string>
+    <string name="batch_download_no_selection">請先選擇要下載的影片</string>
 </resources>

@@ -1261,4 +1261,14 @@ Recommendations are as follows:\n
         <item quantity="one">%1$d day ago</item>
         <item quantity="other">%1$d days ago</item>
     </plurals>
+    <string name="batch_download">Batch download</string>
+    <string name="batch_download_selected">%1$d selected</string>
+    <string name="batch_download_quality_title">Select quality (%1$d videos)</string>
+    <string name="batch_download_quality_highest">Highest available</string>
+    <string name="batch_download_start">Start download</string>
+    <string name="batch_download_deselect_all">Deselect all</string>
+    <string name="batch_download_enqueuing">Queuing downloads (%1$d/%2$d)…</string>
+    <string name="batch_download_result">Queued %1$d, skipped %2$d, failed %3$d</string>
+    <string name="batch_download_already_running">A batch download job is already queuing items</string>
+    <string name="batch_download_no_selection">Select at least one video first</string>
 </resources>

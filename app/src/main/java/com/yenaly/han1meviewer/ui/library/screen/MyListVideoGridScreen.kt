@@ -7,6 +7,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,6 +39,7 @@ import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
+import com.yenaly.han1meviewer.worker.BatchDownloadHelper
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -68,11 +71,16 @@ fun VideoGridScreen(
     onLoadMore: () -> Unit,
     onGoToPage: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     val gridState = rememberLazyGridState()
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var helpDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var qualityDialogVisible by remember { mutableStateOf(false) }
     val searchPagination = Preferences.searchPagination
     val items = state.dataOrNull?.items?.hanimeInfo.orEmpty()
+    val allSelected = items.isNotEmpty() && selectedCodes.size == items.size
 
     LaunchedEffect(Unit) {
         if (state is PageState.Loading) onRefresh()
@@ -103,8 +111,25 @@ fun VideoGridScreen(
         onDismiss = { helpDialogVisible = false },
     )
 
+    BatchQualityDialog(
+        visible = qualityDialogVisible,
+        selectedCount = selectedCodes.size,
+        onConfirm = { quality ->
+            val targets = items.filter { it.videoCode in selectedCodes }
+            BatchDownloadHelper.enqueueVideos(context, targets, preferredQuality = quality)
+            qualityDialogVisible = false
+            selectionMode = false
+            selectedCodes = emptySet()
+        },
+        onDismiss = { qualityDialogVisible = false },
+    )
+
     HanimeScaffold(
-        title = stringResource(titleRes),
+        title = if (selectionMode) {
+            stringResource(R.string.batch_download_selected, selectedCodes.size)
+        } else {
+            stringResource(titleRes)
+        },
         subtitle = {
             Text(
                 text = stringResource(R.string.video_count, items.size),
@@ -112,13 +137,71 @@ fun VideoGridScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        onBack = onBack,
+        onBack = {
+            if (selectionMode) {
+                selectionMode = false
+                selectedCodes = emptySet()
+            } else {
+                onBack()
+            }
+        },
         actions = {
-            FilledIconButton(onClick = { helpDialogVisible = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_baseline_help_24),
-                    contentDescription = stringResource(R.string.help),
-                )
+            if (selectionMode) {
+                TextButton(
+                    onClick = {
+                        selectedCodes = if (allSelected) {
+                            emptySet()
+                        } else {
+                            items.map { it.videoCode }.toSet()
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (allSelected) R.string.batch_download_deselect_all else R.string.select_all
+                        )
+                    )
+                }
+                FilledIconButton(
+                    onClick = { qualityDialogVisible = true },
+                    enabled = selectedCodes.isNotEmpty(),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_download_24),
+                        contentDescription = stringResource(R.string.batch_download),
+                    )
+                }
+                FilledIconButton(
+                    onClick = {
+                        selectionMode = false
+                        selectedCodes = emptySet()
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_close_24),
+                        contentDescription = stringResource(R.string.cancel),
+                    )
+                }
+            } else {
+                if (items.isNotEmpty()) {
+                    FilledIconButton(
+                        onClick = {
+                            selectionMode = true
+                            selectedCodes = emptySet()
+                        },
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_baseline_download_24),
+                            contentDescription = stringResource(R.string.batch_download),
+                        )
+                    }
+                }
+                FilledIconButton(onClick = { helpDialogVisible = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_help_24),
+                        contentDescription = stringResource(R.string.help),
+                    )
+                }
             }
         },
     ) { paddingValues ->
@@ -152,6 +235,15 @@ fun VideoGridScreen(
                     onDeleteItem = { pendingDelete = it },
                     onGoToPage = onGoToPage,
                     onLoadMore = onLoadMore,
+                    selectionMode = selectionMode,
+                    selectedCodes = selectedCodes,
+                    onToggleSelect = { code ->
+                        selectedCodes = if (code in selectedCodes) {
+                            selectedCodes - code
+                        } else {
+                            selectedCodes + code
+                        }
+                    },
                 )
             }
         }
