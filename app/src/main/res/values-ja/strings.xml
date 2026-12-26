@@ -42,6 +42,30 @@
         <item quantity="other">返信%1$d件を表示</item>
     </plurals>
     <string name="comment_not_found">コメントはありません</string>
+    <string name="my_comments_and_replies">コメントと返信</string>
+    <string name="my_comments_desc">投稿したコメントと返信を確認</string>
+    <string name="comment_filter_all">すべて</string>
+    <string name="comment_filter_comments">コメント</string>
+    <string name="comment_filter_replies">返信</string>
+    <string name="no_comment_history">まだコメントや返信はありません</string>
+    <string name="comment_target_not_found">コメントが見つかりません。削除された可能性があります</string>
+    <string name="notifications">通知</string>
+    <string name="notification_filter_unread">未読</string>
+    <string name="notification_filter_replies">コメントと返信</string>
+    <string name="notification_filter_likes">いいねと登録</string>
+    <string name="notification_filter_system">システム</string>
+    <string name="no_notifications">通知はありません</string>
+    <string name="no_system_notifications">システム通知はありません</string>
+    <string name="notifications_with_unread">通知、未読 %1$s 件</string>
+    <string name="profile_with_unread">マイページ、未読 %1$s 件</string>
+    <string name="notification_read_failed">既読にできませんでした。もう一度お試しください</string>
+    <string name="mark_all_read">すべて既読</string>
+    <string name="mark_all_read_title">すべて既読にしますか？</string>
+    <string name="mark_all_read_message">未読の通知をすべて既読にします。この操作は元に戻せません。</string>
+    <string name="all_notifications_read">すべての通知を既読にしました</string>
+    <string name="mark_all_read_failed">一部の通知を既読にできませんでした。もう一度お試しください</string>
+    <string name="notification_type_like">いいね</string>
+    <string name="notification_type_reply">返信</string>
     <string name="hanime_list">新作リスト</string>
     <string name="latest_hanime_list_monthly">%s 裏アニメ新作リスト</string>
     <string name="preview_page_updating_getchu_hint">現在、新作アニメ予告はありません。先に Getchu の新作予告を確認できます。Getchu へのアクセスには VPN が必要な場合があります。</string>
@@ -755,6 +779,9 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="refresh_failed">更新に失敗しました</string>
     <plurals name="video_count">
         <item quantity="other">%d本の動画</item>
+    </plurals>
+    <plurals name="reply_count">
+        <item quantity="other">返信 %d 件</item>
     </plurals>
     <plurals name="load_complete_with_pages">
         <item quantity="other">読み込み完了、全%dページ</item>

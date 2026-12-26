@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -25,8 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,8 +51,10 @@ import com.yenaly.han1meviewer.ui.component.preview.fakeCommentList
 import com.yenaly.han1meviewer.ui.component.video.VideoCommentCard
 import com.yenaly.han1meviewer.util.text.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.text.safeSortedBy
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ChildCommentScreen(
@@ -64,6 +67,9 @@ fun ChildCommentScreen(
     onThumbUp: (VideoComments.VideoComment) -> Unit,
     onThumbDown: (VideoComments.VideoComment) -> Unit,
     onReplyStateChange: (Boolean) -> Unit = {},
+    focusedReplyId: String? = null,
+    onFocusConsumed: () -> Unit = {},
+    onFocusTargetMissing: () -> Unit = {},
 ) {
     val state by commentStateFlow.collectAsStateWithLifecycle()
     val comments = (state as? PageState.Success)?.info.orEmpty()
@@ -91,6 +97,30 @@ fun ChildCommentScreen(
         } else {
             allSortedComments
         }
+    }
+    val listState = rememberLazyListState()
+    var highlightedReplyId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(focusedReplyId, sortedComments, state) {
+        val targetId = focusedReplyId ?: return@LaunchedEffect
+        if (state is PageState.Loading) return@LaunchedEffect
+        val targetIndex = sortedComments.indexOfFirst { it.matchesCommentId(targetId) }
+        if (targetIndex < 0) {
+            // 请求失败时页面已有错误与重试入口；保留目标，重试成功后再定位。
+            if (state is PageState.Success || state is PageState.Empty || state is PageState.NoMoreData) {
+                onFocusTargetMissing()
+            }
+            return@LaunchedEffect
+        }
+        listState.animateScrollToItem(targetIndex + if (blockedCommentCount > 0) 1 else 0)
+        highlightedReplyId = targetId
+        onFocusConsumed()
+    }
+
+    LaunchedEffect(highlightedReplyId) {
+        val targetId = highlightedReplyId ?: return@LaunchedEffect
+        delay(2_500.milliseconds)
+        if (highlightedReplyId == targetId) highlightedReplyId = null
     }
 
     BackHandler(enabled = replyingComment != null) {
@@ -151,7 +181,11 @@ fun ChildCommentScreen(
 
             if (allSortedComments.isNotEmpty()) {
                 Text(
-                    text = pluralStringResource(R.plurals.video_count, allSortedComments.size, allSortedComments.size),
+                    text = pluralStringResource(
+                        R.plurals.reply_count,
+                        allSortedComments.size,
+                        allSortedComments.size
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -189,6 +223,7 @@ fun ChildCommentScreen(
                 },
             ) {
                 LazyColumn(
+                    state = listState,
                     enableItemAnimation = false,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
@@ -212,6 +247,7 @@ fun ChildCommentScreen(
                         VideoCommentCard(
                             comment = comment,
                             isKeywordBlocked = contentFilter.matchesComment(comment.content),
+                            isHighlighted = comment.matchesCommentId(highlightedReplyId),
                             onReply = {
                                 if (!isAlreadyLogin) {
                                     GlobalToasts.show(

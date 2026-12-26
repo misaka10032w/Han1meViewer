@@ -29,6 +29,13 @@ interface HanimeCommentService {
         @Query("id") commentId: String,
     ): Response<ResponseBody>
 
+    @GET("user/{userId}/comments")
+    suspend fun getUserCommentHistory(
+        @Path("userId") userId: String,
+        @Query("sub") filter: String,
+        @Query("page") page: Int,
+    ): Response<ResponseBody>
+
     @FormUrlEncoded
     @POST("createComment")
     suspend fun postComment(

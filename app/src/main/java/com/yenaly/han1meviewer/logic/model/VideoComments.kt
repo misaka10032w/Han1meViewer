@@ -43,16 +43,24 @@ data class VideoComments(
     ) {
 
         val replyTargetIdOrNull get() = post.foreignId ?: id
-        val stableKey get() = replyTargetIdOrNull
-            ?: reportableId
-            ?: buildString {
-                append(username)
-                append('|')
-                append(date)
-                append('|')
-                append(content.hashCode())
-            }
+        val stableKey
+            get() = replyTargetIdOrNull
+                ?: reportableId
+                ?: buildString {
+                    append(username)
+                    append('|')
+                    append(date)
+                    append('|')
+                    append(content.hashCode())
+                }
         val realLikesCount get() = thumbUp
+        fun matchesCommentId(commentId: String?): Boolean = commentId != null && (
+                id == commentId ||
+                        replyTargetIdOrNull == commentId ||
+                        post.foreignId == commentId ||
+                        reportableId == commentId
+                )
+
         fun incLikesCount(cancel: Boolean = false): VideoComment {
             return thumbUp?.let {
                 copy(

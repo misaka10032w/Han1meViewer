@@ -15,7 +15,9 @@ import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.session.AppSession
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
+import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
+import com.yenaly.han1meviewer.logic.state.isBusy
 import com.yenaly.han1meviewer.ui.comment.screen.CommentSortType
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader
@@ -23,20 +25,20 @@ import com.yenaly.han1meviewer.ui.viewmodel.UiEffect
 import com.yenaly.han1meviewer.ui.viewmodel.emitRefreshResult
 import com.yenaly.han1meviewer.ui.viewmodel.emitSuccess
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
-import com.yenaly.han1meviewer.util.file.loadAssetAs
 import com.yenaly.han1meviewer.util.ext.shortHash
 import com.yenaly.han1meviewer.util.ext.unsafeLazy
+import com.yenaly.han1meviewer.util.file.loadAssetAs
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.collections.plus
 
 /**
  * @project Han1meViewer
@@ -45,6 +47,11 @@ import kotlin.collections.plus
  */
 @HiltViewModel
 class CommentViewModel @Inject constructor(private val appSession: AppSession) : ViewModel() {
+
+    data class CommentAnchor(
+        val commentId: String,
+        val replyId: String? = null,
+    )
 
     data class CommentUiState(
         val firstVisibleItemIndex: Int = 0,
@@ -116,6 +123,85 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         _currentSortType.value = type
     }
 
+    private val _focusReady = MutableStateFlow<CommentAnchor?>(null)
+
+    /** 已确认主评论（必要时连同回复目标）存在，等待评论页滚动并高亮。 */
+    val focusReady: StateFlow<CommentAnchor?> = _focusReady.asStateFlow()
+
+    private var focusJob: Job? = null
+    private var lastFocusAnchor: CommentAnchor? = null
+
+    /**
+     * 定位到评论；回复目标还需要评论页打开父评论的回复面板。
+     *
+     * 主评论按网站游标分批加载，目标可能不在首批。这里逐批拉到目标或服务端没有更多为止，
+     * 找到后才交给界面滚动；失败提示由一次性 effect 统一展示。
+     */
+    fun focusComment(commentId: String, replyId: String? = null) {
+        val anchor = CommentAnchor(commentId, replyId?.takeIf { it.isNotBlank() })
+        // 屏幕旋转会重跑进场 effect，不能因为同一条路由就再次抢滚动位置。
+        if (anchor == lastFocusAnchor) return
+        lastFocusAnchor = anchor
+        _focusReady.value = null
+        focusJob?.cancel()
+        focusJob = viewModelScope.launch {
+            if (loadCommentsUntilContains(commentId)) {
+                _focusReady.value = anchor
+            } else {
+                _effects.tryEmit(
+                    UiEffect.Toast(
+                        R.string.comment_target_not_found,
+                        GlobalToasts.ToastLevel.WARNING,
+                    )
+                )
+            }
+        }
+    }
+
+    fun consumeFocus() {
+        _focusReady.value = null
+    }
+
+    fun onFocusTargetMissing() {
+        _focusReady.value = null
+        _effects.tryEmit(
+            UiEffect.Toast(
+                R.string.comment_target_not_found,
+                GlobalToasts.ToastLevel.WARNING,
+            )
+        )
+    }
+
+    private suspend fun loadCommentsUntilContains(commentId: String): Boolean {
+        while (true) {
+            when (val state = commentLoader.state.value) {
+                PageState.Loading -> {
+                    commentLoader.state.first { it !is PageState.Loading }
+                    continue
+                }
+
+                is PageState.Success -> {
+                    if (state.info.items.videoComment.any { it.matchesCommentId(commentId) }) return true
+                    if (state.isBusy) {
+                        commentLoader.state.first {
+                            it !is PageState.Loading && (it !is PageState.Success || !it.isBusy)
+                        }
+                        continue
+                    }
+                    if (!state.canLoadMore || state.info.items.nextCommentOffset == null) return false
+                    loadMoreComments()
+                    commentLoader.state.first {
+                        it !is PageState.Loading && (it !is PageState.Success || !it.isBusy)
+                    }
+                }
+
+                // 网络错误时页面已有错误与重试入口；保留这次定位，等用户重试成功后继续。
+                is PageState.Error -> commentLoader.state.first { it !is PageState.Error }
+                else -> return false
+            }
+        }
+    }
+
     fun getCommentUiState(code: String): CommentUiState {
         return commentUiStateMap[code] ?: CommentUiState()
     }
@@ -138,6 +224,10 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     }
 
     fun clearCommentData() {
+        focusJob?.cancel()
+        focusJob = null
+        _focusReady.value = null
+        lastFocusAnchor = null
         nextCommentOffset = null
         commentLoader.clear()
     }
@@ -145,6 +235,12 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     /** 首次加载；同一目标已有数据时（下拉刷新）保留列表并标记 isRefreshing，结束后弹 Toast。 */
     fun getComment(type: String, code: String) {
         val sameTarget = code == lastCommentCode
+        if (!sameTarget) {
+            focusJob?.cancel()
+            focusJob = null
+            _focusReady.value = null
+            lastFocusAnchor = null
+        }
         currentCommentType = type
         lastCommentCode = code
         nextCommentOffset = null
@@ -182,6 +278,17 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     private var replyJob: Job? = null
     private var currentReplyCommentId: String? = null
 
+    /**
+     * 定位回复前先清掉上一个父评论的回复，避免回复面板拿到旧列表后误判目标不存在。
+     * 实际请求仍由回复面板进场时的 [getCommentReply] 发起。
+     */
+    fun prepareCommentReply(commentId: String) {
+        if (currentReplyCommentId == commentId) return
+        replyJob?.cancel()
+        currentReplyCommentId = null
+        _videoReplyStateFlow.value = PageState.Loading
+    }
+
     /** 每次获取评论回复时都会重新加载；已有回复时的重拉（下拉刷新）结束后弹 Toast。 */
     fun getCommentReply(commentId: String) {
         val userRefresh = _videoReplyStateFlow.value is PageState.Success
@@ -194,13 +301,16 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                 if (commentId != currentReplyCommentId) return@collect
                 when (state) {
                     is PageState.Success -> {
-                        _videoReplyStateFlow.value = PageState.Success(state.info.videoComment.toList())
+                        _videoReplyStateFlow.value =
+                            PageState.Success(state.info.videoComment.toList())
                         if (userRefresh) _effects.emitRefreshResult(true)
                     }
+
                     is PageState.Error -> {
                         _videoReplyStateFlow.value = PageState.Error(state.throwable)
                         if (userRefresh) _effects.emitRefreshResult(false)
                     }
+
                     else -> Unit
                 }
             }
@@ -214,7 +324,13 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         text: String,
     ) {
         viewModelScope.launch {
-            NetworkRepo.postComment(appSession.csrfToken.value, currentUserId, targetUserId, type, text)
+            NetworkRepo.postComment(
+                appSession.csrfToken.value,
+                currentUserId,
+                targetUserId,
+                type,
+                text
+            )
                 .collect { state ->
                     logCommentPostEvent(type = type, isReply = false, state = state)
                     val result = (state as? PageState.Success)?.info
@@ -229,13 +345,20 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                     if (newComment != null) {
                         mutateComments { prev ->
                             val key = newComment.id
-                            if (key != null && prev.any { it.id == key }) prev else listOf(newComment) + prev
+                            if (key != null && prev.any { it.id == key }) prev else listOf(
+                                newComment
+                            ) + prev
                         }
                     } else {
                         // 響應裏沒有新評論（解析失敗），退回重拉
                         getComment(type, targetUserId)
                     }
-                    _effects.emit(UiEffect.Toast(R.string.comment_post_success, GlobalToasts.ToastLevel.SUCCESS))
+                    _effects.emit(
+                        UiEffect.Toast(
+                            R.string.comment_post_success,
+                            GlobalToasts.ToastLevel.SUCCESS
+                        )
+                    )
                     _effects.emit(UiEffect.CommentPosted(counted = newComment != null))
                 }
         }
@@ -278,7 +401,12 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                             }
                         }
                     }
-                    _effects.emit(UiEffect.Toast(R.string.reply_post_success, GlobalToasts.ToastLevel.SUCCESS))
+                    _effects.emit(
+                        UiEffect.Toast(
+                            R.string.reply_post_success,
+                            GlobalToasts.ToastLevel.SUCCESS
+                        )
+                    )
                 }
         }
     }
@@ -381,11 +509,19 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
                     PageState.Loading -> Unit
                     // 失败原先在主评论页静默、在回复面板弹原始异常，统一为都提示
                     is PageState.Error -> _effects.tryEmit(
-                        UiEffect.Message(state.throwable.message, R.string.unknown_error, GlobalToasts.ToastLevel.ERROR)
+                        UiEffect.Message(
+                            state.throwable.message,
+                            R.string.unknown_error,
+                            GlobalToasts.ToastLevel.ERROR
+                        )
                     )
 
                     else -> _effects.tryEmit(
-                        UiEffect.Message(null, R.string.unknown_error, GlobalToasts.ToastLevel.ERROR)
+                        UiEffect.Message(
+                            null,
+                            R.string.unknown_error,
+                            GlobalToasts.ToastLevel.ERROR
+                        )
                     )
                 }
             }
@@ -393,12 +529,13 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
     }
 
     /** 点赞结果提示：按点赞前的状态区分"点赞"与"取消点赞"。 */
-    private fun likeResultResId(comment: VideoComments.VideoComment, isPositive: Boolean): Int = when {
-        isPositive && comment.post.likeCommentStatus -> R.string.cancel_thumb_up_success
-        isPositive -> R.string.thumb_up_success
-        comment.post.unlikeCommentStatus -> R.string.cancel_thumb_down_success
-        else -> R.string.thumb_down_success
-    }
+    private fun likeResultResId(comment: VideoComments.VideoComment, isPositive: Boolean): Int =
+        when {
+            isPositive && comment.post.likeCommentStatus -> R.string.cancel_thumb_up_success
+            isPositive -> R.string.thumb_up_success
+            comment.post.unlikeCommentStatus -> R.string.cancel_thumb_down_success
+            else -> R.string.thumb_down_success
+        }
 
     private fun VideoComments.VideoComment.handleCommentLike(
         args: VideoCommentArgs,
@@ -414,7 +551,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
         redirectUrl: String,
         reportableType: String?,
         reportableId: String?
-    ){
+    ) {
         viewModelScope.launch {
             Log.i("ReportComment", "csrfToken: ${appSession.csrfToken.value?.shortHash()}")
             NetworkRepo.reportComment(
@@ -443,6 +580,7 @@ class CommentViewModel @Inject constructor(private val appSession: AppSession) :
             level = GlobalToasts.ToastLevel.ERROR,
             formatArgs = listOf(reason ?: "unknown"),
         )
+
     fun clearVideoReplyList() {
         replyJob?.cancel()
         currentReplyCommentId = null

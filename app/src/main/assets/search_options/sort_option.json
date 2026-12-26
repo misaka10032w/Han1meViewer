@@ -64,20 +64,20 @@
   },
   {
     "lang": {
-      "zh-rCN": "他们在看",
-      "en": "Trending",
-      "zh-rTW": "他們在看",
-      "ja": "トレンド"
-    },
-    "search_key": "他們在看"
-  },
-  {
-    "lang": {
       "zh-rCN": "时长最长",
       "en": "Longest duration",
       "zh-rTW": "時長最長",
       "ja": "再生時間が長い"
     },
     "search_key": "時長最長"
+  },
+  {
+    "lang": {
+      "zh-rCN": "他们在看",
+      "en": "Trending",
+      "zh-rTW": "他們在看",
+      "ja": "トレンド"
+    },
+    "search_key": "他們在看"
   }
 ]

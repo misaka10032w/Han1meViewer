@@ -55,6 +55,30 @@
         <item quantity="other">查看 %1$d 則回覆</item>
     </plurals>
     <string name="comment_not_found">未發現評論</string>
+    <string name="my_comments_and_replies">我的評論與回覆</string>
+    <string name="my_comments_desc">查看已發表的評論與回覆</string>
+    <string name="comment_filter_all">全部</string>
+    <string name="comment_filter_comments">評論</string>
+    <string name="comment_filter_replies">回覆</string>
+    <string name="no_comment_history">尚未發表評論或回覆</string>
+    <string name="comment_target_not_found">找不到這則評論，可能已被刪除</string>
+    <string name="notifications">通知</string>
+    <string name="notification_filter_unread">未讀</string>
+    <string name="notification_filter_replies">評論與回覆</string>
+    <string name="notification_filter_likes">讚好與訂閱</string>
+    <string name="notification_filter_system">系統</string>
+    <string name="no_notifications">暫無通知</string>
+    <string name="no_system_notifications">目前沒有系統通知</string>
+    <string name="notifications_with_unread">通知，%1$s 條未讀</string>
+    <string name="profile_with_unread">我的，%1$s 條未讀</string>
+    <string name="notification_read_failed">標記已讀失敗，請稍後再試</string>
+    <string name="mark_all_read">全部已讀</string>
+    <string name="mark_all_read_title">全部標為已讀？</string>
+    <string name="mark_all_read_message">這會把目前所有未讀通知標為已讀，且無法復原。</string>
+    <string name="all_notifications_read">已將所有通知標為已讀</string>
+    <string name="mark_all_read_failed">部分通知標記失敗，請稍後再試</string>
+    <string name="notification_type_like">讚好</string>
+    <string name="notification_type_reply">回覆</string>
     <string name="hanime_list">新番列表</string>
     <string name="latest_hanime_list_monthly">%s 裏番新番列表</string>
     <string name="preview_page_updating_getchu_hint">暫無新番預告，可先查看 Getchu 新番預告。Getchu 可能需要 VPN 才能正常訪問。</string>
@@ -777,6 +801,9 @@
     <string name="refresh_failed">重新整理失敗</string>
     <plurals name="video_count">
         <item quantity="other">%d部影片</item>
+    </plurals>
+    <plurals name="reply_count">
+        <item quantity="other">共 %d 則回覆</item>
     </plurals>
     <plurals name="load_complete_with_pages">
         <item quantity="other">載入完畢，共%d頁</item>

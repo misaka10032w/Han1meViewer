@@ -65,6 +65,7 @@ android {
         abi {
             isEnable = (gradle.startParameter.taskRequests.toString().contains("Release"))
             reset()
+            //noinspection ChromeOsAbiSupport
             include("arm64-v8a")
             isUniversalApk = false
         }
@@ -94,7 +95,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        compose  =  true
+        compose = true
     }
     androidResources {
         // 只打包应用自身支持的语言（默认繁中在无修饰符的 values/ 中，始终保留）。

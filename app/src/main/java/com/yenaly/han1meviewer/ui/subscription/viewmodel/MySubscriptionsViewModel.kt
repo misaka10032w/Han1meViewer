@@ -59,6 +59,7 @@ class MySubscriptionsViewModel @Inject constructor() : ViewModel() {
                 ),
                 hasMore = newVideos.isNotEmpty(),
                 totalPages = incoming.maxPage,
+                pageAddedItems = newVideos.isNotEmpty(),
             )
         },
     )
@@ -77,7 +78,8 @@ class MySubscriptionsViewModel @Inject constructor() : ViewModel() {
     fun toggleSpecialFollow(artistName: String) {
         val key = artistName.trim()
         if (key.isEmpty()) return
-        val isSpecialFollow = key in AppDataStore.settings.snapshot.subscription.specialFollowArtists
+        val isSpecialFollow =
+            key in AppDataStore.settings.snapshot.subscription.specialFollowArtists
         AppDataStore.settings.set { settings ->
             val artists = settings.subscription.specialFollowArtists
             settings.copy(

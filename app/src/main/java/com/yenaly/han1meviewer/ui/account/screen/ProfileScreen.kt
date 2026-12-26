@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.account.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -13,21 +14,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.VideoCall
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,9 +52,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.component.settings.ExpressiveEntryCard
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyVerticalGrid
+import com.yenaly.han1meviewer.ui.component.notification.formatUnreadNotificationCount
+import com.yenaly.han1meviewer.ui.component.settings.ExpressiveEntryCard
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewSeason
 import java.time.LocalDate
 
@@ -70,11 +76,14 @@ fun ProfileScreen(
     avatarUrl: String?,
     username: String?,
     currentSite: String,
+    unreadNotificationCount: Int,
     onAccountClick: () -> Unit,
     onAvatarLongClick: () -> Unit,
     onDailyCheckInClick: () -> Unit,
     onYearInReviewClick: () -> Unit,
     onCreatorCenterClick: () -> Unit,
+    onMyCommentsClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSwitchSiteClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -87,6 +96,12 @@ fun ProfileScreen(
     val inSeason = remember(today) { YearInReviewSeason.isSeason(today) }
 
     val entries = listOf(
+        ProfileEntry(
+            icon = Icons.Filled.Forum,
+            title = stringResource(R.string.my_comments_and_replies),
+            subtitle = stringResource(R.string.my_comments_desc),
+            onClick = onMyCommentsClick,
+        ),
         ProfileEntry(
             icon = Icons.Filled.ThumbUp,
             title = stringResource(R.string.has_mastur),
@@ -117,6 +132,39 @@ fun ProfileScreen(
         title = stringResource(R.string.my_account),
         onBack = null,
         modifier = modifier,
+        actions = {
+            val unreadCount = if (isLoggedIn) unreadNotificationCount else 0
+            // 角标画在 IconButton 外侧的 48dp 容器内：IconButton 自身的形状裁剪不到它。
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(onClick = onNotificationsClick) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = if (unreadCount > 0) {
+                            stringResource(
+                                R.string.notifications_with_unread,
+                                formatUnreadNotificationCount(unreadCount),
+                            )
+                        } else {
+                            stringResource(R.string.notifications)
+                        },
+                    )
+                }
+                if (unreadCount > 0) {
+                    Badge(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-2).dp, y = 4.dp),
+                        containerColor = Color(0xFFCC0000),
+                        contentColor = Color.White,
+                    ) {
+                        Text(formatUnreadNotificationCount(unreadCount))
+                    }
+                }
+            }
+        },
     ) { paddingValues ->
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val horizontalPadding = 20.dp
