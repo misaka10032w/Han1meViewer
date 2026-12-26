@@ -48,8 +48,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,9 +76,11 @@ import com.yenaly.han1meviewer.ui.component.preview.fakeCommentList
 import com.yenaly.han1meviewer.ui.component.video.VideoCommentCard
 import com.yenaly.han1meviewer.util.text.parseTimeStrToMinutes
 import com.yenaly.han1meviewer.util.text.safeSortedBy
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +105,10 @@ fun CommentScreen(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onCommentScrollChange: (Int, Int) -> Unit = { _, _ -> },
     headerScrollConnection: NestedScrollConnection? = null,
+    focusedCommentId: String? = null,
+    consumeFocusAfterScroll: Boolean = true,
+    onFocusConsumed: () -> Unit = {},
+    onFocusTargetMissing: () -> Unit = {},
 ) {
     val state by commentStateFlow.collectAsStateWithLifecycle()
     val comments = state.dataOrNull?.items?.videoComment.orEmpty()
@@ -141,6 +147,34 @@ fun CommentScreen(
         }
     }
     val showCommentFab by rememberCommentFabVisibility(listState)
+    val hasListHeader = allSortedComments.size >= 3 || blockedCommentCount > 0
+    var highlightedCommentId by remember { mutableStateOf<String?>(null) }
+    // 先暂存定位目标：回复跳转会在子回复高亮后清掉外部 focus，但父评论的滚动动画不能因此被取消。
+    var pendingFocusId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(focusedCommentId) {
+        if (!focusedCommentId.isNullOrBlank()) pendingFocusId = focusedCommentId
+    }
+
+    LaunchedEffect(pendingFocusId, sortedComments) {
+        val targetId = pendingFocusId ?: return@LaunchedEffect
+        val targetIndex = sortedComments.indexOfFirst { it.matchesCommentId(targetId) }
+        if (targetIndex < 0) {
+            pendingFocusId = null
+            onFocusTargetMissing()
+            return@LaunchedEffect
+        }
+        listState.animateScrollToItem(targetIndex + if (hasListHeader) 1 else 0)
+        highlightedCommentId = targetId
+        pendingFocusId = null
+        if (consumeFocusAfterScroll) onFocusConsumed()
+    }
+
+    LaunchedEffect(highlightedCommentId) {
+        val targetId = highlightedCommentId ?: return@LaunchedEffect
+        delay(2_500.milliseconds)
+        if (highlightedCommentId == targetId) highlightedCommentId = null
+    }
 
     // 分批加载：滚动接近列表底部时自动拉取下一批评论。
     // 状态里带上 totalItemsCount：append 新一批后若仍接近底部（比如快速 fling 到底
@@ -301,7 +335,7 @@ fun CommentScreen(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (allSortedComments.size >= 3 || blockedCommentCount > 0) {
+                            if (hasListHeader) {
                                 item {
                                     Row(
                                         modifier = Modifier
@@ -338,6 +372,7 @@ fun CommentScreen(
                                 VideoCommentCard(
                                     comment = comment,
                                     isKeywordBlocked = contentFilter.matchesComment(comment.content),
+                                    isHighlighted = comment.matchesCommentId(highlightedCommentId),
                                     onReply = {
                                         if (!isAlreadyLogin) {
                                             GlobalToasts.show(

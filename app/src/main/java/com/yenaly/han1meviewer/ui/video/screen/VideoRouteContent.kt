@@ -15,8 +15,8 @@ import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.comment.viewmodel.CommentViewModel
+import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.video.viewmodel.VideoViewModel
 import kotlinx.coroutines.launch
 
@@ -26,6 +26,8 @@ fun VideoRouteContent(
     videoState: PageState<*>,
     videoViewModel: VideoViewModel,
     commentViewModel: CommentViewModel,
+    commentId: String? = null,
+    replyId: String? = null,
     fromDownload: Boolean,
     pendingDownloadPrompt: DownloadPromptState?,
     onPendingDownloadPromptChange: (DownloadPromptState?) -> Unit,
@@ -60,13 +62,20 @@ fun VideoRouteContent(
         buildList {
             add(VideoTabItem(VideoTabKind.INTRODUCTION, R.string.introduction))
             if (!fromDownload && !disableComments) {
-                add(VideoTabItem(VideoTabKind.COMMENT, R.string.comment, badgeCount = commentBadgeCount))
+                add(
+                    VideoTabItem(
+                        VideoTabKind.COMMENT,
+                        R.string.comment,
+                        badgeCount = commentBadgeCount
+                    )
+                )
             }
             if (relatedAsTab) {
                 add(VideoTabItem(VideoTabKind.RELATED, R.string.related_video))
             }
         }
     }
+    val commentsAvailable = tabs.any { it.kind == VideoTabKind.COMMENT }
 
     // 评论预取上提到 tabs 层：评论页不再预组合（见 VideoTabsContent），
     // 这里在进场时即请求评论数据并更新角标，首次切到评论 tab 时数据已就绪。
@@ -93,6 +102,19 @@ fun VideoRouteContent(
                     videoViewModel.setCommentBadgeCount(state.info.items.videoComment.size)
                 }
             }
+        }
+    }
+
+    // 从评论档案 / 通知进入时先切到评论 tab，再交给 CommentViewModel 拉齐目标所在批次。
+    // getCommentIfNeeded 负责保证主列表已开始加载；focusComment 会等待加载完成。
+    LaunchedEffect(videoCode, commentId, replyId, commentsAvailable) {
+        val targetCommentId = commentId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (!commentsAvailable) return@LaunchedEffect
+        commentViewModel.getCommentIfNeeded(VIDEO_COMMENT_PREFIX, videoCode)
+        val commentTabIndex = tabs.indexOfFirst { it.kind == VideoTabKind.COMMENT }
+        if (commentTabIndex >= 0) {
+            videoViewModel.setSelectedTabIndex(commentTabIndex)
+            commentViewModel.focusComment(targetCommentId, replyId)
         }
     }
 

@@ -27,25 +27,26 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import com.yenaly.han1meviewer.constant.FirebaseConstants
-import com.yenaly.han1meviewer.base.PermissionRequester
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.BaseFragmentActivity
-import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.base.PermissionRequester
+import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.logic.network.SiteRotationMonitor
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.session.AppSession
+import com.yenaly.han1meviewer.logic.session.NotificationCenter
 import com.yenaly.han1meviewer.logic.session.logout
 import com.yenaly.han1meviewer.logic.session.logoutAndPersist
-import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.ui.component.feedback.ActionPrompts
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
-import com.yenaly.han1meviewer.ui.navigation.VideoRoute
-import com.yenaly.han1meviewer.ui.main.MainActivityContent
 import com.yenaly.han1meviewer.ui.home.viewmodel.HomePageViewModel
-import com.yenaly.han1meviewer.util.ext.ActivityManager
-import com.yenaly.han1meviewer.util.clip.ClipboardVideoLinkGuard
+import com.yenaly.han1meviewer.ui.main.MainActivityContent
+import com.yenaly.han1meviewer.ui.navigation.VideoRoute
+import com.yenaly.han1meviewer.ui.player.VideoPageHost
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import com.yenaly.han1meviewer.util.clip.ClipboardVideoLinkGuard
+import com.yenaly.han1meviewer.util.ext.ActivityManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -62,6 +63,9 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
 
     @Inject
     lateinit var appSession: AppSession
+
+    @Inject
+    lateinit var notificationCenter: NotificationCenter
 
     val viewModel by viewModels<HomePageViewModel>()
 
@@ -147,7 +151,10 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
                 )
             } else {
                 // Android 7~8，不支持 BiometricPrompt
-                GlobalToasts.show(getString(R.string.not_compact_lock_screen), level = GlobalToasts.ToastLevel.WARNING)
+                GlobalToasts.show(
+                    getString(R.string.not_compact_lock_screen),
+                    level = GlobalToasts.ToastLevel.WARNING
+                )
                 hasAuthenticated = true
                 showAuthGuard = false
                 initData()
@@ -286,7 +293,12 @@ class MainActivity : BaseFragmentActivity(), PermissionRequester {
         // 等设置落盘后再重启进程，否则新域名可能来不及保存
         lifecycleScope.launch {
             AppDataStore.settings.update {
-                it.copy(network = it.network.copy(selectedBaseUrl = targetUrl, domainName = targetUrl))
+                it.copy(
+                    network = it.network.copy(
+                        selectedBaseUrl = targetUrl,
+                        domainName = targetUrl
+                    )
+                )
             }
             Handler(Looper.getMainLooper()).postDelayed({
                 ActivityManager.restart(killProcess = true)

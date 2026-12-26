@@ -906,9 +906,11 @@ fun VideoRouteHostScreen(
                         headerContent = { maxRenderSize ->
                             if (showFullscreenOverlay) {
                                 // 播放器已移至全屏覆盖层（含切换动画期间），占位避免高度塌陷
-                                Box(modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black)
+                                )
                             } else {
                                 PlayerSlot(
                                     Modifier.fillMaxSize(),
@@ -925,6 +927,8 @@ fun VideoRouteHostScreen(
                                 videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value,
                                 viewModel = viewModel,
                                 commentViewModel = commentViewModel,
+                                commentId = route.commentId,
+                                replyId = route.replyId,
                                 fromDownload = fromDownload,
                                 pendingDownloadPrompt = pendingDownloadPrompt,
                                 actions = actions,
@@ -1066,6 +1070,8 @@ fun VideoRouteHostScreen(
                                         videoState = viewModel.hanimeVideoStateFlow.collectAsStateWithLifecycle().value,
                                         viewModel = viewModel,
                                         commentViewModel = commentViewModel,
+                                        commentId = route.commentId,
+                                        replyId = route.replyId,
                                         fromDownload = fromDownload,
                                         pendingDownloadPrompt = pendingDownloadPrompt,
                                         actions = actions,
@@ -1312,6 +1318,8 @@ private fun VideoTabsHost(
     videoState: PageState<*>,
     viewModel: VideoViewModel,
     commentViewModel: CommentViewModel,
+    commentId: String?,
+    replyId: String?,
     fromDownload: Boolean,
     pendingDownloadPrompt: DownloadPromptState?,
     actions: VideoRouteActions,
@@ -1329,6 +1337,8 @@ private fun VideoTabsHost(
             videoState = videoState,
             videoViewModel = viewModel,
             commentViewModel = commentViewModel,
+            commentId = commentId,
+            replyId = replyId,
             fromDownload = fromDownload,
             pendingDownloadPrompt = pendingDownloadPrompt,
             onPendingDownloadPromptChange = onPendingDownloadPromptChange,

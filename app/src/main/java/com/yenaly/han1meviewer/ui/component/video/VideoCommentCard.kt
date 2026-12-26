@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,6 +50,7 @@ import com.yenaly.han1meviewer.util.text.DisplayTextLocalizer
  * @param onReport 举报回调
  * @param onViewMoreReplies 查看更多回复回调，为 null 时不显示入口
  * @param isKeywordBlocked 评论内容是否命中关键词屏蔽
+ * @param isHighlighted 是否因从评论档案或通知定位到此而高亮
  */
 @Composable
 fun VideoCommentCard(
@@ -60,11 +62,19 @@ fun VideoCommentCard(
     onReport: () -> Unit,
     onViewMoreReplies: (() -> Unit)? = null,
     isKeywordBlocked: Boolean = false,
+    isHighlighted: Boolean = false,
 ) {
     ElevatedCard(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = {}, onLongClick = {}),
+        colors = if (isHighlighted) {
+            CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+            )
+        } else {
+            CardDefaults.elevatedCardColors()
+        },
     ) {
         KeywordBlockedMask(
             blocked = isKeywordBlocked,

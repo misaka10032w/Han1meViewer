@@ -42,8 +42,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.navigation.MainTopLevelDestination
+import com.yenaly.han1meviewer.ui.component.notification.UnreadNotificationBadge
+import com.yenaly.han1meviewer.ui.component.notification.formatUnreadNotificationCount
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.navigation.MainTopLevelDestination
 
 /** 导航轨每个 item 的固定高度，避免展开/折叠时高度变化影响图标间距。 */
 private val RailItemHeight = 64.dp
@@ -66,6 +68,7 @@ fun MainActivityScaffold(
     showNavigationSuite: Boolean,
     onDestinationSelected: (MainTopLevelDestination) -> Unit,
     autoHideBottomNavBar: Boolean = true,
+    profileUnreadCount: Int = 0,
     content: @Composable () -> Unit,
 ) {
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
@@ -171,10 +174,24 @@ fun MainActivityScaffold(
                     selected = selectedDestination == destination,
                     onClick = { onDestinationSelected(destination) },
                     icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                        )
+                        val unreadCount = if (destination == MainTopLevelDestination.Profile) {
+                            profileUnreadCount
+                        } else {
+                            0
+                        }
+                        UnreadNotificationBadge(count = unreadCount) {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = if (unreadCount > 0) {
+                                    stringResource(
+                                        R.string.profile_with_unread,
+                                        formatUnreadNotificationCount(unreadCount),
+                                    )
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     },
                     label = { Text(stringResource(destination.titleRes)) },
                     navigationSuiteType = bottomNavigationType,
@@ -202,14 +219,26 @@ fun MainActivityScaffold(
                             onClick = { onDestinationSelected(destination) },
                             modifier = Modifier.height(RailItemHeight),
                             icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = if (shouldExpandRail) {
-                                        null
+                                val unreadCount =
+                                    if (destination == MainTopLevelDestination.Profile) {
+                                        profileUnreadCount
                                     } else {
-                                        stringResource(destination.titleRes)
-                                    },
-                                )
+                                        0
+                                    }
+                                UnreadNotificationBadge(count = unreadCount) {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = when {
+                                            unreadCount > 0 -> stringResource(
+                                                R.string.profile_with_unread,
+                                                formatUnreadNotificationCount(unreadCount),
+                                            )
+
+                                            shouldExpandRail -> null
+                                            else -> stringResource(destination.titleRes)
+                                        },
+                                    )
+                                }
                             },
                             label = if (shouldExpandRail) {
                                 { Text(stringResource(destination.titleRes)) }

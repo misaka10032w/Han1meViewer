@@ -5,7 +5,6 @@ import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.canLoadMore
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isBusy
-import com.yenaly.han1meviewer.ui.viewmodel.PagedListLoader.Companion.ofItems
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,8 +25,16 @@ class PagedListLoader<P : Any>(
     private val onPageLoaded: (page: Int, payload: P) -> Unit = { _, _ -> },
     private val onUserRefreshFinished: (Boolean) -> Unit,
 ) {
-    /** 一次合并的结果：累积后的载荷、是否还有下一页、服务端总页数。 */
-    class Merged<P>(val payload: P, val hasMore: Boolean, val totalPages: Int)
+    /**
+     * 一次合并的结果：累积后的载荷、是否还有下一页、服务端总页数，
+     * 以及本页是否真的新增了条目（用于区分有数据的末页和接口返回的空尾页）。
+     */
+    class Merged<P>(
+        val payload: P,
+        val hasMore: Boolean,
+        val totalPages: Int,
+        val pageAddedItems: Boolean,
+    )
 
     private val _state = MutableStateFlow<PageState<PagedList<P>>>(PageState.Loading)
     val state: StateFlow<PageState<PagedList<P>>> = _state.asStateFlow()
@@ -59,7 +66,12 @@ class PagedListLoader<P : Any>(
         val paged = current.dataOrNull ?: return
         val request = when {
             current is PageState.Error -> lastRequest ?: return
-            current.canLoadMore -> LoadRequest(page = paged.page + 1, replace = false, userRefresh = false)
+            current.canLoadMore -> LoadRequest(
+                page = paged.page + 1,
+                replace = false,
+                userRefresh = false
+            )
+
             else -> return
         }
         _state.value = PageState.Success(
@@ -72,7 +84,10 @@ class PagedListLoader<P : Any>(
     fun goToPage(page: Int, keepVisible: Boolean = false) {
         if (isBusy) return
         val snapshot = _state.value.dataOrNull?.takeIf { keepVisible }
-        _state.value = if (snapshot != null) PageState.Success(snapshot, isNextPageLoading = true) else PageState.Loading
+        _state.value = if (snapshot != null) PageState.Success(
+            snapshot,
+            isNextPageLoading = true
+        ) else PageState.Loading
         load(LoadRequest(page = page, replace = true, userRefresh = false))
     }
 
@@ -109,14 +124,25 @@ class PagedListLoader<P : Any>(
                             val merged = merge(if (replace) null else current?.items, result.info)
                             totalPages = merged.totalPages
                             onPageLoaded(page, result.info)
-                            publish(page, merged.payload, merged.hasMore)
+                            // 有些旧接口在越界时返回「成功但空」的载荷，而不是 Empty；
+                            // 这种页没有新增条目，不应把已加载页码向前推进。
+                            val loadedPage = if (merged.pageAddedItems) page else current?.page ?: 0
+                            publish(loadedPage, merged.payload, merged.hasMore)
                             if (userRefresh) onUserRefreshFinished(true)
                         }
 
                         // 越界页码：仓库发 Empty / NoMoreData，这一页没有数据
                         PageState.Empty, PageState.NoMoreData -> {
-                            if (!replace && current != null) publish(page, current.items, hasMore = false)
-                            else _state.value = PageState.Empty
+                            // 越界的空页不增加已加载页数，停留在上一页。
+                            if (!replace && current != null) {
+                                publish(
+                                    current.page.coerceAtLeast(1),
+                                    current.items,
+                                    hasMore = false
+                                )
+                            } else {
+                                _state.value = PageState.Empty
+                            }
                             if (userRefresh) onUserRefreshFinished(true)
                         }
 
@@ -139,12 +165,12 @@ class PagedListLoader<P : Any>(
         }
     }
 
-    // 空页不计入已加载页数
     private fun publish(page: Int, payload: P, hasMore: Boolean) {
         _state.value = PageState.Success(
             PagedList(
                 items = payload,
-                page = if (hasMore) page else (page - 1).coerceAtLeast(0),
+                // page 是实际成功加载的页码；只有请求到越界空页时才由调用方保留上一页。
+                page = page,
                 totalPages = totalPages,
                 hasMore = hasMore,
             )
@@ -172,12 +198,17 @@ class PagedListLoader<P : Any>(
             merge = { cached, incoming ->
                 val previous = cached?.let(items).orEmpty()
                 val seen = previous.mapNotNull(key).toHashSet()
-                val added = items(incoming).filter { item -> key(item)?.let { seen.add(it) } != false }
-                Merged(wrap(previous + added, incoming), hasMore(incoming, added.isNotEmpty()), totalPages(incoming))
+                val added =
+                    items(incoming).filter { item -> key(item)?.let { seen.add(it) } != false }
+                Merged(
+                    payload = wrap(previous + added, incoming),
+                    hasMore = hasMore(incoming, added.isNotEmpty()),
+                    totalPages = totalPages(incoming),
+                    pageAddedItems = added.isNotEmpty(),
+                )
             },
             onPageLoaded = onPageLoaded,
             onUserRefreshFinished = onUserRefreshFinished,
         )
     }
 }
-

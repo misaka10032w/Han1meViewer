@@ -1,28 +1,30 @@
 package com.yenaly.han1meviewer.logic
 
 import android.util.Log
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.EMPTY_STRING
 import com.yenaly.han1meviewer.constant.NEW_ANIME_PREVIEW_GENRE
-import com.yenaly.han1meviewer.logic.prefs.Preferences
-import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
-import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.constant.replaceBackupMediaCdnHost
 import com.yenaly.han1meviewer.logic.exception.CloudFlareBlockedException
 import com.yenaly.han1meviewer.logic.exception.HanimeNotFoundException
 import com.yenaly.han1meviewer.logic.exception.IPBlockedException
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.model.CommentPlace
 import com.yenaly.han1meviewer.logic.model.CreatorSort
+import com.yenaly.han1meviewer.logic.model.HanimeNotificationFilter
 import com.yenaly.han1meviewer.logic.model.HanimePreview
 import com.yenaly.han1meviewer.logic.model.ModifiedPlaylistArgs
 import com.yenaly.han1meviewer.logic.model.MyListType
 import com.yenaly.han1meviewer.logic.model.OnlineWatchHistorySort
+import com.yenaly.han1meviewer.logic.model.UserCommentHistoryFilter
 import com.yenaly.han1meviewer.logic.model.VideoCommentArgs
 import com.yenaly.han1meviewer.logic.model.VideoComments
 import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.network.HanimeNetwork
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
 import com.yenaly.han1meviewer.logic.state.PageState
-import com.yenaly.han1meviewer.constant.replaceBackupMediaCdnHost
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import kotlinx.coroutines.CancellationException
@@ -118,6 +120,43 @@ object NetworkRepo {
         request = { HanimeNetwork.hanimeService.getMySubscriptions(page) },
         action = Parser::getMySubscriptions
     )
+    //</editor-fold>
+
+    //<editor-fold desc="Notifications">
+
+    fun getNotifications(filter: HanimeNotificationFilter, page: Int) = websiteIOFlow(
+        source = "notifications",
+        request = {
+            HanimeNetwork.notificationService.getNotifications(filter.queryValue, page)
+        },
+        action = { NotificationParser.parsePage(it, page) },
+    )
+
+    fun getNotificationDropdown() = websiteIOFlow(
+        source = "notification_dropdown",
+        request = { HanimeNetwork.notificationService.getNotificationDropdown() },
+        action = NotificationParser::parseDropdown,
+    )
+
+    /**
+     * 网站只在点击未读通知时标记已读。请求失败返回 false，由调用方恢复/刷新未读数。
+     * 网站发送的是 JSON `{type}`，类型值来自通知条目的 `data-notif-kind`。
+     */
+    suspend fun markNotificationRead(
+        notificationId: String,
+        type: String,
+        csrfToken: String?,
+    ): Boolean = runCatching {
+        if (csrfToken.isNullOrBlank()) return@runCatching false
+        val body = JSONObject().put("type", type).toString()
+            .toRequestBody("application/json".toMediaType())
+        HanimeNetwork.notificationService.markNotificationRead(
+            id = notificationId,
+            csrfToken = csrfToken,
+            body = body,
+        ).isSuccessful
+    }.getOrDefault(false)
+
     //</editor-fold>
 
     //<editor-fold desc="My List">
@@ -296,7 +335,7 @@ object NetworkRepo {
         }
     }
 
-    fun getPlaylists(page: Int, userId: String ) = websiteIOFlow(
+    fun getPlaylists(page: Int, userId: String) = websiteIOFlow(
         source = "playlists",
         request = { HanimeNetwork.myListService.getPlaylists(userId, page) },
         action = Parser::playlists
@@ -422,6 +461,22 @@ object NetworkRepo {
         source = "comment_reply",
         request = { HanimeNetwork.commentService.getCommentReply(commentId) },
         action = Parser::commentReply
+    )
+
+    fun getUserCommentHistory(
+        userId: String,
+        filter: UserCommentHistoryFilter,
+        page: Int,
+    ) = websiteIOFlow(
+        source = "user_comment_history",
+        request = {
+            HanimeNetwork.commentService.getUserCommentHistory(
+                userId = userId,
+                filter = filter.queryValue,
+                page = page,
+            )
+        },
+        action = { UserCommentHistoryParser.parse(it, page) },
     )
 
     fun postComment(

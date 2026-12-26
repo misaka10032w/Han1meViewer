@@ -27,9 +27,16 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
+import com.yenaly.han1meviewer.ui.account.screen.AccountScreen
+import com.yenaly.han1meviewer.ui.account.screen.AvatarCropScreen
+import com.yenaly.han1meviewer.ui.account.screen.ProfileScreen
+import com.yenaly.han1meviewer.ui.account.viewmodel.UserAccountViewModel
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.checkin.DailyCheckInRouteScreen
 import com.yenaly.han1meviewer.ui.comment.PreviewCommentRouteScreen
+import com.yenaly.han1meviewer.ui.comment.history.UserCommentHistoryRouteScreen
+import com.yenaly.han1meviewer.ui.creatorcenter.screen.CreatorCenterScreen
+import com.yenaly.han1meviewer.ui.creatorcenter.viewmodel.CreatorCenterViewModel
 import com.yenaly.han1meviewer.ui.download.DownloadRouteScreen
 import com.yenaly.han1meviewer.ui.getchu.GetchuPreviewDetailRouteScreen
 import com.yenaly.han1meviewer.ui.getchu.GetchuPreviewRouteScreen
@@ -37,43 +44,38 @@ import com.yenaly.han1meviewer.ui.home.HomeRouteScreen
 import com.yenaly.han1meviewer.ui.library.FavVideoRouteScreen
 import com.yenaly.han1meviewer.ui.library.WatchHistoryRouteScreen
 import com.yenaly.han1meviewer.ui.library.WatchLaterRouteScreen
+import com.yenaly.han1meviewer.ui.library.screen.ContentLibraryScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.AboutAppRoute
 import com.yenaly.han1meviewer.ui.navigation.settings.DownloadSettingsRoute
-import com.yenaly.han1meviewer.ui.settings.DownloadSettingsRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.HKeyframeSettingsRoute
-import com.yenaly.han1meviewer.ui.settings.HKeyframeSettingsRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.HKeyframesRoute
-import com.yenaly.han1meviewer.ui.settings.HKeyframesRouteScreen
-import com.yenaly.han1meviewer.ui.settings.HKeyframesTopBarActions
 import com.yenaly.han1meviewer.ui.navigation.settings.HomeSettingsRoute
 import com.yenaly.han1meviewer.ui.navigation.settings.MpvPlayerSettingsRoute
-import com.yenaly.han1meviewer.ui.settings.MpvPlayerSettingsRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.NetworkSettingsRoute
-import com.yenaly.han1meviewer.ui.settings.NetworkSettingsRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.PlayerSettingsRoute
-import com.yenaly.han1meviewer.ui.settings.PlayerSettingsRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsCategory
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsCategoryRoute
-import com.yenaly.han1meviewer.ui.settings.SettingsCategoryRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsDestinationSpec
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsHomeRouteScreen
 import com.yenaly.han1meviewer.ui.navigation.settings.SettingsScaffold
 import com.yenaly.han1meviewer.ui.navigation.settings.SharedHKeyframesRoute
-import com.yenaly.han1meviewer.ui.settings.SharedHKeyframesRouteScreen
-import com.yenaly.han1meviewer.ui.account.screen.AccountScreen
-import com.yenaly.han1meviewer.ui.account.screen.AvatarCropScreen
-import com.yenaly.han1meviewer.ui.creatorcenter.screen.CreatorCenterScreen
-import com.yenaly.han1meviewer.ui.library.screen.ContentLibraryScreen
+import com.yenaly.han1meviewer.ui.notification.NotificationRouteScreen
 import com.yenaly.han1meviewer.ui.playlist.MyPlaylistRouteScreen
 import com.yenaly.han1meviewer.ui.preview.PreviewRouteScreen
-import com.yenaly.han1meviewer.ui.account.screen.ProfileScreen
-import com.yenaly.han1meviewer.ui.settings.screen.AboutAppScreen
 import com.yenaly.han1meviewer.ui.search.SearchRouteScreen
+import com.yenaly.han1meviewer.ui.settings.DownloadSettingsRouteScreen
+import com.yenaly.han1meviewer.ui.settings.HKeyframeSettingsRouteScreen
+import com.yenaly.han1meviewer.ui.settings.HKeyframesRouteScreen
+import com.yenaly.han1meviewer.ui.settings.HKeyframesTopBarActions
+import com.yenaly.han1meviewer.ui.settings.MpvPlayerSettingsRouteScreen
+import com.yenaly.han1meviewer.ui.settings.NetworkSettingsRouteScreen
+import com.yenaly.han1meviewer.ui.settings.PlayerSettingsRouteScreen
+import com.yenaly.han1meviewer.ui.settings.SettingsCategoryRouteScreen
+import com.yenaly.han1meviewer.ui.settings.SharedHKeyframesRouteScreen
+import com.yenaly.han1meviewer.ui.settings.screen.AboutAppScreen
 import com.yenaly.han1meviewer.ui.subscription.SubscriptionRouteScreen
 import com.yenaly.han1meviewer.ui.video.VideoRouteScreen
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewRouteScreen
-import com.yenaly.han1meviewer.ui.creatorcenter.viewmodel.CreatorCenterViewModel
-import com.yenaly.han1meviewer.ui.account.viewmodel.UserAccountViewModel
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import kotlinx.serialization.json.Json
 
@@ -86,6 +88,7 @@ fun MainNavHost(
     avatarUrl: String?,
     username: String?,
     currentSite: String,
+    unreadNotificationCount: Int,
     onRequireLogin: () -> Unit,
     onSwitchSiteClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -143,6 +146,7 @@ fun MainNavHost(
                 avatarUrl = avatarUrl,
                 username = username,
                 currentSite = currentSite,
+                unreadNotificationCount = unreadNotificationCount,
                 onAccountClick = {
                     if (isLoggedIn) {
                         navigator.navigateSafely(AccountRoute)
@@ -156,6 +160,20 @@ fun MainNavHost(
                 onCreatorCenterClick = {
                     if (isLoggedIn) {
                         navigator.navigateSafely(CreatorCenterRoute)
+                    } else {
+                        onRequireLogin()
+                    }
+                },
+                onMyCommentsClick = {
+                    if (isLoggedIn) {
+                        navigator.navigateSafely(UserCommentHistoryRoute)
+                    } else {
+                        onRequireLogin()
+                    }
+                },
+                onNotificationsClick = {
+                    if (isLoggedIn) {
+                        navigator.navigateSafely(NotificationRoute)
                     } else {
                         onRequireLogin()
                     }
@@ -223,7 +241,12 @@ fun MainNavHost(
                 viewModel = creatorViewModel,
                 onBack = onBack,
                 onOpenUploadedVideo = { item -> onNavigateToVideo(item.videoCode) },
-                onOpenUploadingVideo = { item -> onNavigateToLocalVideo("-1", item.remoteVideoUrl) },
+                onOpenUploadingVideo = { item ->
+                    onNavigateToLocalVideo(
+                        "-1",
+                        item.remoteVideoUrl
+                    )
+                },
             )
         }
         screen<AccountRoute> {
@@ -238,6 +261,34 @@ fun MainNavHost(
                 onAvatarCropResultConsumed = { pendingAvatarCropResult = null },
                 onRefreshHome = { activity.viewModel.getHomePage() },
                 onLogout = { activity.requestLogout(closeCurrentPageOnConfirm = true) },
+            )
+        }
+        screen<UserCommentHistoryRoute> {
+            UserCommentHistoryRouteScreen(
+                onBack = onBack,
+                onOpenComment = { videoCode, commentId, replyId ->
+                    navigator.navigateSafely(
+                        VideoRoute(
+                            videoCode = videoCode,
+                            commentId = commentId,
+                            replyId = replyId,
+                        )
+                    )
+                },
+            )
+        }
+        screen<NotificationRoute> {
+            NotificationRouteScreen(
+                onBack = onBack,
+                onOpenTarget = { target ->
+                    navigator.navigateSafely(
+                        VideoRoute(
+                            videoCode = target.videoCode,
+                            commentId = target.commentId,
+                            replyId = target.replyId,
+                        )
+                    )
+                },
             )
         }
         screen<AvatarCropRoute> { key ->
@@ -441,15 +492,16 @@ fun MainNavHost(
                     // 双栏设置只切换右侧内容，左栏保持不动。
                     suppressSettingsPaneTransition(isExpandedWidth) ->
                         EnterTransition.None togetherWith ExitTransition.None
+
                     else -> slideIntoContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.Start,
                         animationSpec = tween(450, easing = FastOutSlowInEasing)
                     ) + fadeIn(animationSpec = tween(450)) togetherWith
-                        slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            targetOffset = { it / 3 },
-                            animationSpec = tween(450, easing = FastOutSlowInEasing)
-                        ) + scaleOut(targetScale = 0.9f) + fadeOut(animationSpec = tween(300))
+                            slideOutOfContainer(
+                                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                targetOffset = { it / 3 },
+                                animationSpec = tween(450, easing = FastOutSlowInEasing)
+                            ) + scaleOut(targetScale = 0.9f) + fadeOut(animationSpec = tween(300))
                 }
             },
             // 返回（pop/预测返回）：新页面从左侧滑入（1/3 宽度）并放大恢复，
@@ -506,8 +558,8 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.mainPopTransform(
             initialOffset = { it / 3 },
             animationSpec = tween(450, easing = FastOutSlowInEasing)
         ) + scaleIn(initialScale = 0.9f) + fadeIn(animationSpec = tween(450)) togetherWith
-            slideOutOfContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = tween(450, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(300))
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(450, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(300))
     }

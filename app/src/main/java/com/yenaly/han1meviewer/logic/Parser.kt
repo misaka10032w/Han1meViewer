@@ -2,18 +2,16 @@ package com.yenaly.han1meviewer.logic
 
 import android.annotation.SuppressLint
 import android.util.Log
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.EMPTY_STRING
 import com.yenaly.han1meviewer.constant.HanimeConstants.HANIME_URL
-import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.constant.LOCAL_DATE_FORMAT
-import com.yenaly.han1meviewer.logic.prefs.Preferences
-import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
-import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.exception.LoginStateExpiredException
 import com.yenaly.han1meviewer.logic.exception.ParseException
 import com.yenaly.han1meviewer.logic.model.CreatorUploadingItem
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.HanimePreview
+import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.logic.model.HanimeSearchResult
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.model.HomePage
@@ -26,6 +24,8 @@ import com.yenaly.han1meviewer.logic.model.SubscriptionItem
 import com.yenaly.han1meviewer.logic.model.SubscriptionVideosItem
 import com.yenaly.han1meviewer.logic.model.UserAccount
 import com.yenaly.han1meviewer.logic.model.VideoComments
+import com.yenaly.han1meviewer.logic.prefs.Preferences
+import com.yenaly.han1meviewer.logic.prefs.Preferences.isAlreadyLogin
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import com.yenaly.han1meviewer.util.toVideoCode
@@ -52,7 +52,8 @@ object Parser {
         val viewAndUploadTime = Regex("""(觀看次數|观看次数)：(.+次) *(\d{4}-\d{2}-\d{2})""")
 
         // AV 站的 CDN 節點（t26 / t27 / t30 等）可能已失效，需要統一切換成可用的 t33
-        val avCdnHost = Regex("""^(\s*(?:https?:)?//)t\d+\.cdn2020\.com(?=[/:]|\z)""", RegexOption.IGNORE_CASE)
+        val avCdnHost =
+            Regex("""^(\s*(?:https?:)?//)t\d+\.cdn2020\.com(?=[/:]|\z)""", RegexOption.IGNORE_CASE)
 
         // 同影片不同版本（#variation-switcher-bar）：資料在頁尾腳本的版本表 JSON 陣列，
         // 陣列內的物件不含巢狀陣列，非貪婪匹配到第一個 `];` 即為陣列結尾
@@ -60,8 +61,10 @@ object Parser {
             """\bvar\s+playbackVersions\s*=\s*(\[.*?])\s*;""",
             RegexOption.DOT_MATCHES_ALL,
         )
+
         // 頁面標記的當前版本 key（影片頁 `<video>` 來源即該版本）
         val activeVersionKey = Regex("""\bvar\s+activeKey\s*=\s*"([^"]*)"""")
+
         // 版本只給單條 sd 連結時，從檔名推斷清晰度，如 `409596-v1-1080p.mp4` → 1080
         val resolutionInUrl = Regex("""-(\d+)p\.""", RegexOption.IGNORE_CASE)
     }
@@ -82,7 +85,7 @@ object Parser {
         val userInfo = parseBody.selectFirst("div[id=user-modal-dp-wrapper]")
         val avatarUrl: String? = userInfo?.selectFirst("img")?.absUrl("src")
         val username: String? = userInfo?.getElementById("user-modal-name")?.text()
-        val userHomePageLink = parseBody.getElementById("user-modal-trigger")?.attr("href")?:""
+        val userHomePageLink = parseBody.getElementById("user-modal-trigger")?.attr("href") ?: ""
 
         if (isAlreadyLogin && isLoginStateExpired(userHomePageLink, username)) {
             return PageState.Error(LoginStateExpiredException(getString(R.string.login_state_expired)))
@@ -90,7 +93,7 @@ object Parser {
 
         val userIdRegex = Regex("""/user/(\d+)""")
         val userId: String = userIdRegex.find(userHomePageLink)?.groupValues?.get(1) ?: ""
-        Log.i("userInfo","name:$username;id:$userId")
+        Log.i("userInfo", "name:$username;id:$userId")
 
         // 头图及其描述
         val bannerCSS = parseBody.selectFirst("div[id=home-banner-wrapper]")
@@ -102,7 +105,7 @@ object Parser {
         }?.logIfParseNull(Parser::homePageVer2.name, "bannerPic")
         val bannerDesc = bannerCSS?.selectFirst("h4")?.ownText()
         val bannerVideoCodeScript = parseBody.select("script")
-            .firstOrNull{ it.data().contains("watch?v=")}
+            .firstOrNull { it.data().contains("watch?v=") }
             ?.data()
         val regex = Regex("""watch\?v=(\d+)""")
         var bannerVideoCode = bannerVideoCodeScript?.let { script ->
@@ -145,7 +148,7 @@ object Parser {
 
         val latestReleaseList = latestReleaseClass.extractHanimeInfo()
         val latestHanimeList = mutableListOf<HanimeInfo>()
-        if (isAVSite){
+        if (isAVSite) {
             latestHanimeList.addAll(latestUploadClass.extractHanimeInfo())
         } else {
             latestHanimeList.addAll(latestUploadClass.extractHanimeInfo())
@@ -156,7 +159,7 @@ object Parser {
         val threeDCGList = threeDCGClass.extractHanimeInfo()
         val twoPointFiveDAnimeList = twoPointFiveDAnimeClass.extractHanimeInfo()
         val twoDAnimeList = mutableListOf<HanimeInfo>()
-        if (isAVSite){
+        if (isAVSite) {
             twoDAnimeList.addAll(twoDAnimeClass.extractHanimeInfo())
         } else {
             twoDAnimeList.addAll(twoDAnimeClass.extractHanimeInfo())
@@ -168,7 +171,7 @@ object Parser {
         val watchingNowList = watchingNowClass.extractHanimeInfo()
 
         val newAnimeTrailerList = mutableListOf<HanimeInfo>()
-        if (isAVSite){
+        if (isAVSite) {
             newAnimeTrailerList.addAll(newAnimeTrailerClass.extractHanimeInfo())
         } else {
             val newAnimeTrailerItems =
@@ -266,15 +269,16 @@ object Parser {
         val views = durationAndViews.select("div[class^=stat-item]").getOrNull(1)?.text()
         val subtitleElement = hanimeSearchItem.selectFirst("div.subtitle, div.video-meta-data")
         val artistAndUploadTime = subtitleElement?.text()?.trim().orEmpty()
-        var artist = ""
-        var uploadTime = ""
+        var artist: String
+        var uploadTime: String
         if (artistAndUploadTime.contains("•")) {
             val parts = artistAndUploadTime.split("•").map { it.trim() }
             artist = parts.getOrNull(0).orEmpty()
             uploadTime = parts.getOrNull(1).orEmpty()
         } else {
             artist = subtitleElement?.selectFirst("a")?.text()?.trim().orEmpty()
-            uploadTime = subtitleElement?.selectFirst("span.subtitle-time, span")?.text()?.trim().orEmpty()
+            uploadTime =
+                subtitleElement?.selectFirst("span.subtitle-time, span")?.text()?.trim().orEmpty()
         }
         val infoBoxes = hanimeSearchItem.selectFirst(".stats-container .stat-item")
         val reviews = infoBoxes?.ownText()?.trim() ?: ""
@@ -377,7 +381,8 @@ object Parser {
         val empty = emptyList<HanimeVideo.Version>() to null
         val script = parseBody.select("script")
             .firstOrNull { it.data().contains("playbackVersions") }?.data() ?: return empty
-        val versionsJson = Regex.playbackVersions.find(script)?.groups?.get(1)?.value ?: return empty
+        val versionsJson =
+            Regex.playbackVersions.find(script)?.groups?.get(1)?.value ?: return empty
 
         val versionByKey = LinkedHashMap<String, HanimeVideo.Version>()
         runCatching {
@@ -565,12 +570,14 @@ object Parser {
                         val videoCode = parent.selectFirst("div > a")?.absUrl("href")?.toVideoCode()
                             .throwIfParseNull(Parser::hanimeVideoVer2.name, "videoCode")
                         val cardMobilePanel = parent.selectFirst("div[class^=card-mobile-panel]")
-                        val eachTitleCover = cardMobilePanel?.select("div > div > div > img")?.getOrNull(1)
+                        val eachTitleCover =
+                            cardMobilePanel?.select("div > div > div > img")?.getOrNull(1)
                         val eachIsPlaying = cardMobilePanel?.select("div > div > div > div")
                             ?.firstOrNull()
                             ?.text()
                             ?.contains("播放") == true
-                        val cardMobileDuration = cardMobilePanel?.select("div[class*=card-mobile-duration]")
+                        val cardMobileDuration =
+                            cardMobilePanel?.select("div[class*=card-mobile-duration]")
                         val eachDuration = cardMobileDuration?.firstOrNull()?.text()
                         val eachViews = cardMobileDuration?.getOrNull(2)?.text()
                         val playlistEachCoverUrl = eachTitleCover?.absUrl("src")
@@ -578,7 +585,8 @@ object Parser {
                         val playlistEachTitle = eachTitleCover?.attr("alt")
                             .throwIfParseNull(Parser::hanimeVideoVer2.name, "playlistEachTitle")
                         val artist = cardMobilePanel?.selectFirst("a.card-mobile-user")?.text()
-                        val infoBoxes = cardMobilePanel?.select("div.card-mobile-duration.card-playlist-large")
+                        val infoBoxes =
+                            cardMobilePanel?.select("div.card-mobile-duration.card-playlist-large")
                         val reviews = infoBoxes?.firstOrNull()?.ownText()?.trim()
                         playlistVideoList.add(
                             HanimeInfo(
@@ -677,7 +685,7 @@ object Parser {
         }
 
         // 同影片不同版本（#variation-switcher-bar）：單版本影片返回空列表
-        val (videoVersions, currentVersionKey) = parseVideoVersions(parseBody)
+        val [videoVersions, currentVersionKey] = parseVideoVersions(parseBody)
 
         val artistAvatarUrl = parseBody
             .select("div.video-details-wrapper > div > a > div > img[style*='position: absolute'][style*='border-radius: 50%']")
@@ -1050,8 +1058,9 @@ object Parser {
         val lists = parseBody.getElementsByClass("user-tab-item-wrapper")
         val playlists = mutableListOf<Playlists.Playlist>()
         lists.forEach {
-            val listCode = it.selectFirst("a[class=video-link]")?.absUrl("href")?.substringAfter('=')
-                .throwIfParseNull(Parser::playlists.name, "listCode")
+            val listCode =
+                it.selectFirst("a[class=video-link]")?.absUrl("href")?.substringAfter('=')
+                    .throwIfParseNull(Parser::playlists.name, "listCode")
             val listTitle = it.selectFirst("div[class=title]")?.ownText()
                 .throwIfParseNull(Parser::playlists.name, "listTitle")
             val listTotal = it.selectFirst("div[class=stat-item]")?.text()
@@ -1087,7 +1096,7 @@ object Parser {
         val commentBlocks: List<Element> = allCommentsClass
             ?.getElementsByClass("comment-item-block")
             ?.takeIf { it.isNotEmpty() }
-            // 兼容旧版架构：每 4 个兄弟节点为一条评论
+        // 兼容旧版架构：每 4 个兄弟节点为一条评论
             ?: buildList {
                 allCommentsClass?.children()?.chunked(4)?.forEach { elements ->
                     add(Element("div").apply { appendChildren(elements) })
@@ -1102,7 +1111,10 @@ object Parser {
         val hasMoreComments = sentinel?.attr("data-has-more") == "1"
         val nextCommentOffset = sentinel?.attr("data-next-offset")?.toIntOrNull()
         Log.d("commentList", commentList.toString())
-        Log.d("commentList", "first batch: ${commentList.size}, hasMore=$hasMoreComments, nextOffset=$nextCommentOffset")
+        Log.d(
+            "commentList",
+            "first batch: ${commentList.size}, hasMore=$hasMoreComments, nextOffset=$nextCommentOffset"
+        )
         return PageState.Success(
             VideoComments(
                 commentList,
@@ -1201,81 +1213,7 @@ object Parser {
     }
 
     fun commentReply(body: String): PageState<VideoComments> {
-        val jsonObject = JSONObject(body)
-        val replyBody = jsonObject.get("replies").toString()
-        val parseBody = Jsoup.parse(replyBody).body()
-        val replyStart = parseBody.selectFirst("div[id^=reply-start]")
-        val replyList = mutableListOf<VideoComments.VideoComment>()
-        val allRepliesClass = replyStart?.children() ?: return PageState.Success(VideoComments(replyList))
-        for (i in allRepliesClass.indices step 2) {
-            val basicClass = allRepliesClass.getOrNull(i)
-            val postClass = allRepliesClass.getOrNull(i + 1)
-            if (basicClass == null || postClass == null) continue
-            replyList.add(parseReplyPair(basicClass, postClass))
-        }
-
-        return PageState.Success(VideoComments(replyList))
-    }
-
-    /**
-     * 解析一條回覆（「基本信息 + 點讚表單」成對節點），loadReplies 與 replyComment 響應共用。
-     */
-    private fun parseReplyPair(
-        basicClass: Element,
-        postClass: Element,
-    ): VideoComments.VideoComment {
-        val avatarUrl = basicClass.selectFirst("img")?.absUrl("src")
-            .throwIfParseNull(Parser::commentReply.name, "avatarUrl")
-        val textClass = basicClass.getElementsByClass("comment-index-text")
-        val nameAndDateClass = textClass.firstOrNull()
-        val username = nameAndDateClass?.selectFirst("a")?.ownText()?.trim()
-            .throwIfParseNull(Parser::commentReply.name, "name")
-        val date = nameAndDateClass?.selectFirst("span")?.ownText()?.trim()
-            .throwIfParseNull(Parser::commentReply.name, "date")
-        val content = textClass.getOrNull(1)?.text()
-            .throwIfParseNull(Parser::commentReply.name, "content")
-        val thumbUp = postClass
-            .select("span[style]").getOrNull(1)
-            ?.text()?.toIntOrNull()
-
-        val foreignId = postClass.getElementById("foreign_id")?.attr("value")
-        val isPositive = postClass.getElementById("is_positive")?.attr("value")
-        val commentLikesCount =
-            postClass.selectFirst("input[name=comment-likes-count]")?.attr("value")
-        val commentLikesSum =
-            postClass.selectFirst("input[name=comment-likes-sum]")?.attr("value")
-        val likeCommentStatus =
-            postClass.selectFirst("input[name=like-comment-status]")?.attr("value")
-        val unlikeCommentStatus =
-            postClass.selectFirst("input[name=unlike-comment-status]")?.attr("value")
-        val post = VideoComments.VideoComment.POST(
-            foreignId.logIfParseNull(
-                Parser::commentReply.name,
-                "foreignId",
-                loginNeeded = true
-            ),
-            isPositive == "1",
-            commentLikesCount?.toIntOrNull().logIfParseNull(
-                Parser::commentReply.name,
-                "commentLikesCount", loginNeeded = true
-            ),
-            commentLikesSum?.toIntOrNull().logIfParseNull(
-                Parser::commentReply.name,
-                "commentLikesSum", loginNeeded = true
-            ),
-            likeCommentStatus == "1",
-            unlikeCommentStatus == "1",
-        )
-        val reportableId = basicClass.select("span.report-btn").first()?.attr("data-reportable-id")
-        val reportableType = basicClass.select("span.report-btn").first()?.attr("data-reportable-type")
-        return VideoComments.VideoComment(
-            avatar = avatarUrl, username = username, date = date,
-            content = content,
-            thumbUp = thumbUp.logIfParseNull(Parser::commentReply.name, "thumbUp"),
-            id = null,
-            isChildComment = true, post = post, reportableId = reportableId,
-            reportableType = reportableType, redirectUrl = ""
-        )
+        return CommentReplyParser.parseReplies(body)
     }
 
     /**
@@ -1299,22 +1237,15 @@ object Parser {
     }
 
     /**
-     * 2025-11 改版後 replyComment 響應：
-     * {comment_id: "父評論id", single_video_comment: "<成對回覆節點>…"}
+     * replyComment 響應：{comment_id: "父評論id", single_video_comment: "<回覆 HTML>…"}
      */
     fun postReplyResponse(body: String): PageState<PostCommentResult> {
         return runCatching {
             val jsonObject = JSONObject(body)
             val parentId = jsonObject.optString("comment_id").takeIf { it.isNotBlank() }
-            val replyBody = Jsoup.parse(jsonObject.optString("single_video_comment")).body()
-            // 新回覆與 loadReplies 相同，是「基本信息 + 點讚表單」成對節點
-            val basicClass = replyBody.children().firstOrNull()
-            val postClass = replyBody.children().getOrNull(1)
-            val reply = if (basicClass != null && postClass != null) {
-                runCatching { parseReplyPair(basicClass, postClass) }.getOrNull()
-            } else {
-                null
-            }
+            val reply = runCatching {
+                CommentReplyParser.parseSingleReplyHtml(jsonObject.optString("single_video_comment"))
+            }.getOrNull()
             PageState.Success(PostCommentResult(comment = reply, parentCommentId = parentId))
         }.getOrElse {
             Log.e("Parse::postReplyResponse", "parse failed: ${it.message}")
@@ -1369,25 +1300,31 @@ object Parser {
             .mapNotNull { videoCard ->
                 try {
                     val link =
-                        videoCard.selectFirst("a[class^=video-link]")?.absUrl("href") ?: return@mapNotNull null
+                        videoCard.selectFirst("a[class^=video-link]")?.absUrl("href")
+                            ?: return@mapNotNull null
                     val videoCode = Regex("""watch\?v=(\d+)""").find(link)?.groupValues?.get(1)
                         ?: return@mapNotNull null
-                    val coverUrl = videoCard.select("img[class^=main-thumb]").getOrNull(0)?.absUrl("src") ?: return@mapNotNull null
+                    val coverUrl =
+                        videoCard.select("img[class^=main-thumb]").getOrNull(0)?.absUrl("src")
+                            ?: return@mapNotNull null
                     val title = videoCard.attr("title").trim()
                     val durationAndViews = videoCard.select("div[class^=thumb-container]")
                     val duration = durationAndViews.select("div[class^=duration]").text()
-                    val views = durationAndViews.select("div[class^=stat-item]").getOrNull(1)?.text()
+                    val views =
+                        durationAndViews.select("div[class^=stat-item]").getOrNull(1)?.text()
                     val subtitleElement = videoCard.selectFirst("div.subtitle")
                     val artistAndUploadTime = subtitleElement?.text()?.trim().orEmpty()
-                    var artist = ""
-                    var uploadTime = ""
+                    var artist: String
+                    var uploadTime: String
                     if (artistAndUploadTime.contains("•")) {
                         val parts = artistAndUploadTime.split("•").map { it.trim() }
                         artist = parts.getOrNull(0).orEmpty()
                         uploadTime = parts.getOrNull(1).orEmpty()
                     } else {
                         artist = subtitleElement?.selectFirst("a")?.text()?.trim().orEmpty()
-                        uploadTime = subtitleElement?.selectFirst("span.subtitle-time, span")?.text()?.trim().orEmpty()
+                        uploadTime =
+                            subtitleElement?.selectFirst("span.subtitle-time, span")?.text()?.trim()
+                                .orEmpty()
                     }
                     val infoBoxes = videoCard.selectFirst(".stats-container .stat-item")
                     val reviews = infoBoxes?.ownText()?.trim() ?: ""
@@ -1422,7 +1359,8 @@ object Parser {
             .lastOrNull()
             ?.select("a.page-link[href]")
             ?.mapNotNull {
-                Regex("""[?&]page=(\d+)""").find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull()
+                Regex("""[?&]page=(\d+)""").find(it.attr("href"))?.groupValues?.get(1)
+                    ?.toIntOrNull()
             }
             ?.maxOrNull() ?: 1
     }

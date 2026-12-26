@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,28 +20,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toDrawable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.logic.exception.CloudFlareBlockedException
 import com.yenaly.han1meviewer.logic.model.github.Latest
+import com.yenaly.han1meviewer.logic.network.getUpdateIfExists
+import com.yenaly.han1meviewer.logic.network.installApkPackage
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
-import com.yenaly.han1meviewer.ui.component.feedback.ActionPromptHost
 import com.yenaly.han1meviewer.ui.component.dialog.ChoiceDialog
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogHost
+import com.yenaly.han1meviewer.ui.component.dialog.UpdateDialog
+import com.yenaly.han1meviewer.ui.component.dialog.UsageNoticeDialog
+import com.yenaly.han1meviewer.ui.component.feedback.ActionPromptHost
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToastHost
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
-import com.yenaly.han1meviewer.ui.component.dialog.UpdateDialog
-import com.yenaly.han1meviewer.ui.component.dialog.UsageNoticeDialog
-import com.yenaly.han1meviewer.ui.navigation.Navigator
+import com.yenaly.han1meviewer.ui.home.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.navigation.ContentLibraryRoute
 import com.yenaly.han1meviewer.ui.navigation.HomeRoute
 import com.yenaly.han1meviewer.ui.navigation.MainDestinationSpec
 import com.yenaly.han1meviewer.ui.navigation.MainNavHost
+import com.yenaly.han1meviewer.ui.navigation.Navigator
 import com.yenaly.han1meviewer.ui.navigation.ProfileRoute
 import com.yenaly.han1meviewer.ui.navigation.SubscriptionRoute
 import com.yenaly.han1meviewer.ui.navigation.YearInReviewRoute
@@ -49,12 +56,9 @@ import com.yenaly.han1meviewer.ui.navigation.navigateTopLevelDestination
 import com.yenaly.han1meviewer.ui.navigation.rememberNavigationState
 import com.yenaly.han1meviewer.ui.navigation.settings.buildDomainOptions
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.ui.home.viewmodel.HomePageViewModel
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewPromptDialog
 import com.yenaly.han1meviewer.ui.yearinreview.YearInReviewSeason
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
-import com.yenaly.han1meviewer.logic.network.getUpdateIfExists
-import com.yenaly.han1meviewer.logic.network.installApkPackage
 import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.HUpdateWorker
 import kotlinx.coroutines.flow.Flow
@@ -111,6 +115,24 @@ fun MainActivityContent(
 
         val homeState by viewModel.homePageFlow.collectAsStateWithLifecycle()
         val isLoggedIn by AppDataStore.session.isLoggedIn.collectAsStateWithLifecycle()
+        val unreadNotificationCount by activity.notificationCenter.unreadCount.collectAsStateWithLifecycle()
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(isLoggedIn) {
+            if (isLoggedIn) {
+                activity.notificationCenter.refreshUnreadCount()
+            } else {
+                activity.notificationCenter.reset()
+            }
+        }
+        DisposableEffect(lifecycleOwner, isLoggedIn) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && isLoggedIn) {
+                    activity.notificationCenter.refreshUnreadCount()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
         val headerAvatarUrl = if (isLoggedIn) {
             (homeState as? PageState.Success)?.info?.page?.avatarUrl
         } else {
@@ -151,6 +173,7 @@ fun MainActivityContent(
             selectedDestination = selectedTopLevelDestination,
             showNavigationSuite = currentMainDestination.showNavigationSuite,
             autoHideBottomNavBar = settings.appearance.autoHideBottomNavBar,
+            profileUnreadCount = unreadNotificationCount,
             onDestinationSelected = { destination ->
                 appNavigator.navigateTopLevelDestination(
                     destination = destination,
@@ -168,6 +191,7 @@ fun MainActivityContent(
                     avatarUrl = headerAvatarUrl,
                     username = headerUsername,
                     currentSite = settings.network.baseUrl,
+                    unreadNotificationCount = unreadNotificationCount,
                     onRequireLogin = onRequireLogin,
                     onSwitchSiteClick = onSwitchSiteClick,
                     onLogoutClick = onLogoutClick,
@@ -201,7 +225,10 @@ fun MainActivityContent(
                                 } else {
                                     if (activity.requestPostNotificationPermission()) {
                                         HUpdateWorker.enqueue(activity.applicationContext, latest)
-                                        GlobalToasts.show(updateDownloadBackground, level = GlobalToasts.ToastLevel.INFO)
+                                        GlobalToasts.show(
+                                            updateDownloadBackground,
+                                            level = GlobalToasts.ToastLevel.INFO
+                                        )
                                     }
                                 }
                             }
