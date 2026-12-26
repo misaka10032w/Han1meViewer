@@ -81,6 +81,7 @@ class VideoViewModel @Inject constructor(
     /** 按 videoCode 记录的简介页 UI 状态：系列列表与简介列表的位置。 */
     private data class VideoIntroUiState(
         val playlistFirstVisibleIndex: Int? = null,
+        val reverseSeriesOrder: Boolean = false,
         val scrollState: IntroScrollState = IntroScrollState(),
     )
 
@@ -124,6 +125,9 @@ class VideoViewModel @Inject constructor(
     fun setAutoPlayNext(enabled: Boolean) =
         AppDataStore.settings.set { it.copy(player = it.player.copy(autoPlayNext = enabled)) }
 
+    fun setReverseSeriesOrder(reverse: Boolean) =
+        AppDataStore.settings.set { it.copy(player = it.player.copy(reverseSeriesOrder = reverse)) }
+
     /**
      * 评论数角标独立成流：评论数据在进场后异步到达，若放在
      * [VideoHostUiState] 里会让整个播放页宿主随之重组（播放器子树等），
@@ -166,12 +170,16 @@ class VideoViewModel @Inject constructor(
                 initialValue = emptyList(),
             )
 
-    fun getPlaylistFirstVisibleIndex(videoCode: String): Int? {
-        return videoIntroUiStateMap[videoCode]?.playlistFirstVisibleIndex
+    fun getPlaylistFirstVisibleIndex(videoCode: String, reverse: Boolean): Int? {
+        return videoIntroUiStateMap[videoCode]
+            ?.takeIf { it.reverseSeriesOrder == reverse }
+            ?.playlistFirstVisibleIndex
     }
 
-    fun setPlaylistFirstVisibleIndex(videoCode: String, index: Int) {
-        updateVideoIntroUiState(videoCode) { copy(playlistFirstVisibleIndex = index) }
+    fun setPlaylistFirstVisibleIndex(videoCode: String, reverse: Boolean, index: Int) {
+        updateVideoIntroUiState(videoCode) {
+            copy(playlistFirstVisibleIndex = index, reverseSeriesOrder = reverse)
+        }
     }
 
     fun getIntroScrollState(videoCode: String): IntroScrollState {

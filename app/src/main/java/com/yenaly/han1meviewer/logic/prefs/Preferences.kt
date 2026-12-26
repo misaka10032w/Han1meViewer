@@ -99,6 +99,9 @@ object Preferences {
     val autoPlayNext: Boolean
         get() = s.player.autoPlayNext
 
+    val reverseSeriesOrder: Boolean
+        get() = s.player.reverseSeriesOrder
+
     /**
      * 播放頁中「相關影片」是否作為跟隨在簡介、評論之後的獨立標籤頁顯示。
      */

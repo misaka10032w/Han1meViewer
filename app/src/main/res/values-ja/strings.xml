@@ -33,6 +33,7 @@
     <string name="expand">展開する</string>
     <string name="series_video">シリーズ作品</string>
     <string name="auto_play_next">自動再生</string>
+    <string name="reverse_series_order">逆順</string>
     <string name="related_video">関連動画</string>
     <string name="related_video_as_tab">関連動画をタブで表示</string>
     <string name="related_video_as_tab_summary">再生ページの「あらすじ・コメント」の後に「関連動画」タブを追加します。タブレット横画面ではタブが右側に移動し、プレイヤーが縦方向の中央に配置されます</string>
