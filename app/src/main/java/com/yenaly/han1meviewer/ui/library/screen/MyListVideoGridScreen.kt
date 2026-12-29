@@ -41,9 +41,7 @@ import com.yenaly.han1meviewer.ui.component.list.PageContent
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
-import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
-import kotlinx.coroutines.launch
 
 /**
  * 通用视频网格页面 Screen 层。
@@ -85,7 +83,14 @@ fun VideoGridScreen(
     var qualityDialogVisible by remember { mutableStateOf(false) }
     val searchPagination = Preferences.searchPagination
     val items = state.dataOrNull?.items?.hanimeInfo.orEmpty()
-    val allSelected = items.isNotEmpty() && selectedCodes.size == items.size
+    val currentItemCodes = remember(items) { items.map { it.videoCode }.toSet() }
+    val allSelected = currentItemCodes.isNotEmpty() && selectedCodes.size == currentItemCodes.size
+
+    LaunchedEffect(currentItemCodes) {
+        if (selectedCodes.isNotEmpty()) {
+            selectedCodes = selectedCodes.intersect(currentItemCodes)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (state is PageState.Loading) onRefresh()
@@ -125,8 +130,7 @@ fun VideoGridScreen(
             qualityDialogVisible = false
             selectionMode = false
             selectedCodes = emptySet()
-            scope.launch {
-                context.requestPostNotificationPermission()
+            runWithDownloadPermissions(context, scope) {
                 BatchDownloadHelper.enqueueVideos(
                     context = appContext,
                     items = targets,

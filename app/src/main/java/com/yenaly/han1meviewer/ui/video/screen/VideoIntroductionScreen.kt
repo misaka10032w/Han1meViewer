@@ -122,16 +122,15 @@ import com.yenaly.han1meviewer.ui.component.video.TagChipGroup
 import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.component.video.rememberCardResponsiveWidth
 import com.yenaly.han1meviewer.ui.library.screen.BatchQualityDialog
+import com.yenaly.han1meviewer.ui.library.screen.runWithDownloadPermissions
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.theme.VideoSimplifiedCardMinWidth
-import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.util.text.DisplayTextLocalizer
 import com.yenaly.han1meviewer.util.text.toSimplified
 import com.yenaly.han1meviewer.util.text.toTraditional
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
 import java.time.LocalTime
@@ -1046,8 +1045,7 @@ private fun PlaylistBottomSheet(
             qualityDialogVisible = false
             selectionMode = false
             selectedCodes = emptySet()
-            scope.launch {
-                context.requestPostNotificationPermission()
+            runWithDownloadPermissions(context, scope) {
                 BatchDownloadHelper.enqueueVideos(
                     context = appContext,
                     items = targets,

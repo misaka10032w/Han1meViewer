@@ -132,8 +132,13 @@ object BatchDownloadHelper {
                         }
 
                         val resolvedQuality = resolveQuality(videoData, preferredQuality)
-                        val link = resolvedQuality?.let { videoData.videoUrls[it] }
-                        if (resolvedQuality == null || link == null || link.link.isBlank()) {
+                        if (resolvedQuality == null) {
+                            skipped++
+                            Log.w(TAG, "视频无满足画质条件的下载链接：$videoCode (preferred=$preferredQuality)")
+                            return@forEachIndexed
+                        }
+                        val link = videoData.videoUrls[resolvedQuality]
+                        if (link == null || link.link.isBlank()) {
                             failed++
                             Log.w(TAG, "视频无可用下载链接：$videoCode")
                             return@forEachIndexed
@@ -213,14 +218,33 @@ object BatchDownloadHelper {
 
     /**
      * 解析目标清晰度。
-     * `videoUrls` 已由 [com.yenaly.han1meviewer.logic.model.HanimeResolution] 按高度降序排列，
-     * 因此找不到指定清晰度时取第一个键即可得到最高可用清晰度。
+     *
+     * - [QUALITY_HIGHEST]：`videoUrls` 已按高度降序排列，直接取第一个键（最高可用画质）。
+     * - 固定画质：优先精确匹配；若缺失则仅向下回退至不超过目标高度的最高可用画质，
+     *   避免在用户选择低画质时意外下载更高画质（如 4K）。若无满足条件的画质则返回 null。
      */
     private fun resolveQuality(videoData: HanimeVideo, preferredQuality: String): String? {
         if (videoData.videoUrls.isEmpty()) return null
-        if (preferredQuality != QUALITY_HIGHEST && videoData.videoUrls.containsKey(preferredQuality)) {
+        if (preferredQuality == QUALITY_HIGHEST) {
+            return videoData.videoUrls.keys.firstOrNull()
+        }
+        if (videoData.videoUrls.containsKey(preferredQuality)) {
             return preferredQuality
         }
-        return videoData.videoUrls.keys.firstOrNull()
+        val targetHeight = parseQualityHeight(preferredQuality) ?: return null
+        return videoData.videoUrls.keys.firstOrNull { key ->
+            val height = parseQualityHeight(key)
+            height != null && height <= targetHeight
+        }
+    }
+
+    private fun parseQualityHeight(quality: String): Int? = when (quality.trim().uppercase()) {
+        "4K", "UHD" -> 2160
+        "8K" -> 4320
+        else -> quality.trim().uppercase()
+            .removeSuffix("P")
+            .takeWhile { it.isDigit() }
+            .toIntOrNull()
+            ?.takeIf { it > 0 }
     }
 }

@@ -72,11 +72,11 @@ import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
 import com.yenaly.han1meviewer.ui.component.video.RetryableImage
 import com.yenaly.han1meviewer.ui.library.screen.BatchQualityDialog
 import com.yenaly.han1meviewer.ui.library.screen.SelectableVideoCardOverlay
+import com.yenaly.han1meviewer.ui.library.screen.runWithDownloadPermissions
 import com.yenaly.han1meviewer.ui.theme.SpacingNormal
 import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.MyPlayListViewModel
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.PlaylistDeleted
-import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -218,7 +218,14 @@ private fun PlaylistSheetContent(
     val desc by playlistDesc.collectAsState()
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
-    val allSelected = playlist.isNotEmpty() && selectedCodes.size == playlist.size
+    val currentPlaylistCodes = remember(playlist) { playlist.map { it.videoCode }.toSet() }
+    val allSelected = currentPlaylistCodes.isNotEmpty() && selectedCodes.size == currentPlaylistCodes.size
+
+    LaunchedEffect(currentPlaylistCodes) {
+        if (selectedCodes.isNotEmpty()) {
+            selectedCodes = selectedCodes.intersect(currentPlaylistCodes)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(Modifier
@@ -469,8 +476,7 @@ private fun PlaylistSheetContent(
                     qualityDialogVisible = false
                     selectionMode = false
                     selectedCodes = emptySet()
-                    scope.launch {
-                        context.requestPostNotificationPermission()
+                    runWithDownloadPermissions(context, scope) {
                         BatchDownloadHelper.enqueueVideos(
                             context = appContext,
                             items = targets,

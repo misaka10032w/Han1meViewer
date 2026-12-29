@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.ui.library.screen
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,8 +33,51 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.base.PermissionRequester
 import com.yenaly.han1meviewer.logic.model.HanimeResolution
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * 复用应用现有的存储权限（API 27–28 的 WRITE_EXTERNAL_STORAGE）与通知权限检查流程。
+ * 权限弹窗等待在调用方 UI 协程中进行，避免阻塞后台队列状态锁。
+ */
+fun runWithDownloadPermissions(
+    context: Context,
+    scope: CoroutineScope,
+    onGranted: () -> Unit,
+) {
+    val requester = context as? PermissionRequester
+    val proceedWithNotification = {
+        scope.launch {
+            context.requestPostNotificationPermission()
+            onGranted()
+        }
+        Unit
+    }
+    if (requester == null) {
+        proceedWithNotification()
+        return
+    }
+    requester.requestStoragePermission(
+        onGranted = proceedWithNotification,
+        onDenied = {
+            GlobalToasts.show(
+                context.getString(R.string.storage_permission_denied_toast),
+                level = GlobalToasts.ToastLevel.WARNING,
+            )
+        },
+        onPermanentlyDenied = {
+            GlobalToasts.show(
+                context.getString(R.string.storage_permission_denied_toast),
+                level = GlobalToasts.ToastLevel.WARNING,
+            )
+        },
+    )
+}
 
 /**
  * 多选模式下覆盖在视频卡片上的选中遮罩与勾选角标。
