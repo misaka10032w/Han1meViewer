@@ -660,17 +660,21 @@ object Parser {
         val hanimeResolution = HanimeResolution()
         val videoClass = parseBody.selectFirst("video[id=player]")
         val videoCoverUrl = videoClass?.absUrl("poster").orEmpty()
-        val videos = videoClass?.children()
-        if (!videos.isNullOrEmpty()) {
-            videos.forEach { source ->
-                // 站点用 size 表示高度（720/1080/2160），不要再补 "P"：
-                // 2160 需要映射成 4K，其他分辨率也应由解析层统一处理。
-                val resolution = source.attr("size").ifBlank { source.attr("label") }
-                val sourceUrl = fixAvCdnHost(source.absUrl("src"))
-                val videoType = source.attr("type")
-                hanimeResolution.parseResolution(resolution, sourceUrl, videoType)
-            }
-        } else {
+        var hasVideoSource = false
+        videoClass?.children()?.forEach { source ->
+            // 2026-12 站点把 <source> 的地址移到 data-src，由页面脚本在 DOMContentLoaded 时
+            // 写回 src；旧页面仍直接给 src。优先读 data-src（脚本也以它为准），再回退 src。
+            val rawUrl = source.videoSourceUrl()
+            if (rawUrl.isBlank()) return@forEach
+            // 站点用 size 表示高度（720/1080/2160），不要再补 "P"：
+            // 2160 需要映射成 4K，其他分辨率也应由解析层统一处理。
+            val resolution = source.attr("size").ifBlank { source.attr("label") }
+            val sourceUrl = fixAvCdnHost(rawUrl)
+            val videoType = source.attr("type")
+            hanimeResolution.parseResolution(resolution, sourceUrl, videoType)
+            hasVideoSource = true
+        }
+        if (!hasVideoSource) {
             val playerDivWrapper = parseBody.selectFirst("div[id=player-div-wrapper]")
             playerDivWrapper?.select("script")?.let { scripts ->
                 for (script in scripts) {
@@ -1439,4 +1443,16 @@ object Parser {
             }
         }
     }
+}
+
+/**
+ * 读取 `<source>` 的真实影片地址。
+ *
+ * 站点改版后把地址放到 `data-src`（页面脚本在 DOMContentLoaded 时写回 `src`），
+ * 旧页面则只有 `src`。`data-src` 存在时以它为准，与站点脚本行为一致。
+ */
+internal fun Element.videoSourceUrl(): String {
+    val lazyUrl = absUrl("data-src").ifBlank { attr("data-src") }
+    if (lazyUrl.isNotBlank()) return lazyUrl
+    return absUrl("src").ifBlank { attr("src") }
 }
