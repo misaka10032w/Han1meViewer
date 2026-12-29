@@ -3,10 +3,11 @@ package com.yenaly.han1meviewer.ui.comment.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,11 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -222,35 +225,26 @@ private fun UserCommentHistoryCard(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    val cardColors = CardDefaults.elevatedCardColors(
-        containerColor = colorScheme.surfaceContainerLow,
+    val colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
 
-    val cardElevation = CardDefaults.elevatedCardElevation(
-        defaultElevation = 1.dp,
-    )
-
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardModifier = modifier.fillMaxWidth()
 
     if (onClick != null) {
-        ElevatedCard(
+        Card(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
-            shape = cardShape,
-            colors = cardColors,
-            elevation = cardElevation,
+            modifier = cardModifier,
+            shape = MaterialTheme.shapes.large,
+            colors = colors,
         ) {
             UserCommentHistoryCardContent(item)
         }
     } else {
-        // 网站部分记录链接为 "#"，仅展示内容，不提供点击交互。
-        ElevatedCard(
-            modifier = modifier.fillMaxWidth(),
-            shape = cardShape,
-            colors = cardColors,
-            elevation = cardElevation,
+        Card(
+            modifier = cardModifier,
+            shape = MaterialTheme.shapes.large,
+            colors = colors,
         ) {
             UserCommentHistoryCardContent(item)
         }
@@ -261,148 +255,155 @@ private fun UserCommentHistoryCard(
 private fun UserCommentHistoryCardContent(
     item: UserCommentHistoryItem,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val isReply = item.kind == UserCommentHistoryKind.REPLY
+
+    val accentColor = if (isReply) {
+        colors.tertiary
+    } else {
+        colors.primary
+    }
 
     Column(
-        modifier = Modifier.padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // 类型与时间
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 视频缩略图
-            item.thumbnailUrl?.let { url ->
-                AsyncImage(
-                    model = url,
+            Surface(
+                shape = CircleShape,
+                color = if (isReply) {
+                    colors.tertiaryContainer
+                } else {
+                    colors.primaryContainer
+                },
+            ) {
+                Icon(
+                    imageVector = if (isReply) {
+                        Icons.AutoMirrored.Rounded.Reply
+                    } else {
+                        Icons.Rounded.ChatBubbleOutline
+                    },
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    tint = if (isReply) {
+                        colors.onTertiaryContainer
+                    } else {
+                        colors.onPrimaryContainer
+                    },
                     modifier = Modifier
-                        .width(108.dp)
-                        .height(76.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .padding(8.dp)
+                        .size(18.dp),
                 )
             }
 
-            // 评论内容
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                // 类型标签及互动信息
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val isComment = item.kind == UserCommentHistoryKind.COMMENT
+            Spacer(Modifier.width(10.dp))
 
-                    Surface(
-                        color = colorScheme.secondaryContainer,
-                        contentColor = colorScheme.onSecondaryContainer,
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (isComment) {
-                                    R.string.comment
-                                } else {
-                                    R.string.reply
-                                }
-                            ),
-                            modifier = Modifier.padding(
-                                horizontal = 9.dp,
-                                vertical = 4.dp,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+            Text(
+                text = stringResource(
+                    if (isReply) R.string.reply
+                    else R.string.comment
+                ),
+                style = typography.titleSmall,
+                color = accentColor,
+                fontWeight = FontWeight.Medium,
+            )
 
-                    // 时间
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        if (item.date.isNotBlank()) {
-                            Text(
-                                text = DisplayTextLocalizer.localizeRelativeTime(
-                                    item.date
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+            Spacer(Modifier.width(12.dp))
 
-                    // 点赞数量
-                    item.likeCount?.let { count ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ThumbUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = colorScheme.onSurfaceVariant,
-                            )
-
-                            Text(
-                                text = count.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                // 评论正文
+            if (item.date.isNotBlank()) {
                 Text(
-                    text = item.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurface,
-                    maxLines = 4,
+                    text = DisplayTextLocalizer.localizeRelativeTime(item.date),
+                    modifier = Modifier.weight(1f),
+                    style = typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
-        // 上下文 / 原评论
-        item.context?.let { context ->
+        // 评论正文
+        Text(
+            text = item.content,
+            modifier = Modifier.fillMaxWidth(),
+            style = typography.bodyLarge,
+            color = colors.onSurface,
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        // 关联内容
+        if (!item.thumbnailUrl.isNullOrBlank() || !item.context.isNullOrBlank()) {
             Surface(
-                color = colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = colors.surfaceContainerHigh,
             ) {
                 Row(
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 9.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // 引用装饰线
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(36.dp)
-                            .clip(CircleShape)
-                            .background(colorScheme.outlineVariant),
-                    )
+                    item.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                            AsyncImage(
+                                model = url,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .then(
+                                        if (item.context.isNullOrBlank()) {
+                                            Modifier.fillMaxWidth()
+                                        } else {
+                                            Modifier.width(96.dp)
+                                        }
+                                    )
+                                    .aspectRatio(16f / 9f)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(
+                                        colors.surfaceContainerHighest
+                                    ),
+                            )
+                        }
 
-                    Text(
-                        text = context,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    item.context?.takeIf { it.isNotBlank() }?.let { context ->
+                            Text(
+                                text = context,
+                                modifier = Modifier.weight(1f),
+                                style = typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                 }
+            }
+        }
+
+        // 点赞信息
+        item.likeCount?.let { likeCount ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ThumbUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = colors.onSurfaceVariant,
+                )
+
+                Text(
+                    text = likeCount.toString(),
+                    style = typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
         }
     }
@@ -412,20 +413,40 @@ private fun UserCommentHistoryCardContent(
 @Composable
 private fun UserCommentHistoryCardPreview() {
     ComponentPreview {
-        UserCommentHistoryCard(
-            item = UserCommentHistoryItem(
-                id = "1001",
-                kind = UserCommentHistoryKind.REPLY,
-                videoCode = "410028",
-                thumbnailUrl = null,
-                context = "评论 • 这是一条用于预览的父评论内容。",
-                content = "这是一条用于预览的回复内容。",
-                likeCount = 12,
-                date = "2小时前",
-                commentId = "900",
-                replyId = "1001",
-            ),
-            onClick = {},
-        )
+        Column {
+            UserCommentHistoryCard(
+                item = UserCommentHistoryItem(
+                    id = "1001",
+                    kind = UserCommentHistoryKind.REPLY,
+                    videoCode = "410028",
+                    thumbnailUrl = "https://example.com",
+                    context = "评论 • 这是一条用于预览的父评论内容。",
+                    content = "这是一条用于预览的回复内容。",
+                    likeCount = 12,
+                    date = "2小时前",
+                    commentId = "900",
+                    replyId = "1001",
+                ),
+                onClick = {},
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            UserCommentHistoryCard(
+                item = UserCommentHistoryItem(
+                    id = "1002",
+                    kind = UserCommentHistoryKind.COMMENT,
+                    videoCode = "410028",
+                    thumbnailUrl = "https://example.com",
+                    context = "评论 • 这是一条用于预览的父评论内容。",
+                    content = "这是一条用于预览的回复内容。",
+                    likeCount = 12,
+                    date = "2小时前",
+                    commentId = "900",
+                    replyId = "1001",
+                ),
+                onClick = {},
+            )
+
+        }
+
     }
 }
