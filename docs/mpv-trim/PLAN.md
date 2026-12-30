@@ -18,6 +18,24 @@
 > - AAR 整体只大了 43 KB；旧 AAR 备份在 `D:\fftrim\mpv-android-lite-0.1.7.aar.bak-before-buildid`
 > - 重编入口改为 `bash /mnt/d/fftrim/start_buildid.sh --wait --clean <架构...>`（24 核约 1.5 分钟/架构）
 > - 已验证：模拟器启动、libmpv 加载、MPVLib init 正常；第四节的播放回归清单**尚未重跑**
+>
+> **✅ 2026-12-30 修复重编：**
+> - FFmpeg 协议补充 `httpproxy`（MPV + HTTP 代理播放 HTTPS）和 `data`（部分 HLS 的 data: URI）
+> - mpv 应用 `mpv_android_fdsan_fork.patch`：Android 禁用 raw `clone()` 子进程路径，改走 fork，规避 Android fdsan SIGABRT
+>   （补丁存于 `docs/mpv-trim/mpv_android_fdsan_fork.patch`；WSL `buildscripts/scripts/mpv.sh` 已加入幂等自动应用）
+> - 应用侧在 `MPVLib.init()` 前设置 `ytdl=no`，并禁止自定义参数重新启用 ytdl
+> - 应用侧修复 `http-proxy` / 插帧选项在关闭后残留的问题，并移除无效的 Vulkan 硬解选项
+>   （历史保存的 Vulkan/Vulkan+ 值在设置页与内核均回落到 Auto；对应无用字符串资源已清理）
+> - 本次重建了 FFmpeg 与 libmpv，**必须重新生成并上传 Crashlytics NDK 符号**（见第七节）
+> - 未 strip 归档：`D:\fftrim\symbols\20261230-211707\`（44 个库，build ID 校验 44/44 通过）；
+>   cSYM 已生成并上传到 Firebase release 应用。四个 ABI 均已确认含 `httpproxy`/`data` 协议且 `HAVE_CLONE=0`
+> - 已通过 Debug/Release Kotlin 编译与 Debug APK 打包；Release APK 因本机未配置 release keystore 未产出
+> - 2026-12-30 真机回归（PJZ110 / Android 16 / debug 包 / arm64-v8a）：MPV + HTTP 代理 + HTTPS、暂停/恢复、
+>   清晰度 1080P→720P→1080P、硬解 Auto→SW→Auto、GPU NEXT 开→关、本地已下载视频（`content://` → `fd://`）
+>   均通过；全程无 `ytdl_hook`/`Starting subprocess`/`fdsan`/`SIGABRT`，crash buffer 为空
+> - 回归观察到：720P→1080P 切换瞬间 UI 曾短暂显示“视频加载失败/网络连接失败”，随后该 1080P URL 实际
+>   `Opening done` 并把状态从 `ERROR` 自动恢复为 `PLAYING`、画面继续；疑似旧内核 `release()` 空 `loadfile`
+>   的 END_FILE 事件与新内核 prepare 的竞态，未在本轮修复，建议单独跟踪
 
 
 > 目标：把 `com.github.abdallahmehiz:mpv-android:v0.1.7` 里的 ffmpeg 全家桶
@@ -69,7 +87,7 @@
 | 硬解 wrapper | h264_mediacodec, hevc_mediacodec | 设置里 Auto/HW/HW+ 三档硬解 |
 | 音频软解 | aac, aac_latm, mp3, flac, opus, vorbis, ac3, eac3 | 全部加起来压缩后 <0.2 MB，全留 |
 | 解复用 | hls, mpegts, mov(mp4系), matroska, aac, flac, mp3, ogg, wav | HLS 段(TS/fMP4)、MP4 直链、本地文件 |
-| 协议 | file, http, https, tcp, tls, crypto, pipe, **fd** | 网络流 + 本地下载经 `fd://` 播放（MpvKernel.kt:356） |
+| 协议 | file, http, https, tcp, tls, crypto, pipe, **fd**, **httpproxy**, **data** | 网络流 + 本地下载经 `fd://` 播放；`httpproxy` 供 MPV 的 HTTP 代理 HTTPS 使用；`data` 供 HLS 的 data: URI 使用 |
 | 码流过滤 | aac_adtstoasc, h264_mp4toannexb, hevc_mp4toannexb, **extract_extradata** | extract_extradata 是 MediaCodec 初始化必需 |
 | 滤镜 | aformat/aresample/format/scale/null/anull/buffer 系 | libavfilter 是 mpv 硬依赖，留最小集 |
 | 功能开关 | jni, mediacodec, mbedtls, gpl, version3, --enable-small | TLS/证书校验依赖 mbedtls；small 省 32% |
@@ -181,7 +199,24 @@ splits {
 - [ ] Anime4K 超分各档（gpu 渲染器 GLSL，与本次改动无关但顺手验）
 - [ ] `tls-verify` 开/关各播一次（mbedtls 路径）
 - [ ] 断网重连、倍速、循环播放
+- [ ] MPV 内核：HTTP 代理 + HTTPS 播放（需要 `httpproxy` 协议）
+- [ ] MPV 内核：失败 URL / 0 字节视频重复播放，确认无 `ytdl_hook` 子进程、无 `fdsan`/SIGABRT
+- [ ] 插帧开启后关闭，确认关闭立即生效（不需重启应用）
+- [ ] Vulkan/Vulkan+ 选项不再显示；历史设置值自动回落到 Auto
 - [ ] x86/x86_64：模拟器安装 + 播放（注意 x86 软解无 SIMD，模拟器靠宿主 CPU + MediaCodec）
+
+**2026-12-30 真机回归记录**（PJZ110 / Android 16 / debug 包 / arm64-v8a）：
+
+| 项目 | 结果 |
+|---|---|
+| MPV + HTTP 代理 + HTTPS（1080P） | ✅ `http-proxy,http://192.168.2.105:7890`；`Opening done`；h264 Mediacodec 硬解；画面正常、时长 06:55 |
+| 暂停 / 恢复 | ✅ `pause=true` → `PLAYING -> PAUSED`；`pause=false` → `PAUSED -> PLAYING`，画面推进 |
+| 清晰度 1080P → 720P → 1080P | ✅ 720P/1080P URL 均 `Opening done` 并自动 `PLAYING`；切回 1080P 瞬间 UI 短暂误报“网络连接失败”，约 0.8 秒后 `ERROR -> PLAYING` 自动恢复（竞态，见文首） |
+| 硬解 Auto → SW → Auto | ✅ SW：`hwdec,no`、`Using software decoding.` 且出画面；Auto：`hwdec,auto`、`Using hardware decoding (mediacodec-copy).` |
+| GPU NEXT 开 → 关 | ✅ 开：`vo,gpu-next`（libplacebo）可播放；关：`vo,gpu` 恢复 |
+| 本地已下载 `fd://` | ✅ 下载列表“本地观看”：`content://…/408325_480P.mp4` → `Detached FD = 222`，实际出画面并推进，时长 16:46 |
+| ytdl / fdsan 崩溃 | ✅ 全程无 `ytdl_hook`、`youtube-dl`、`Starting subprocess`、`fdsan`、`unique_fd`、`SIGABRT`；crash buffer 为空、PID 不变 |
+| 未覆盖 | HLS、HW / HW+ 显式档位、`tls-verify` 开关、断点续播、x86 / x86_64 模拟器（本机无 AVD） |
 
 ## 五、故障对照表（出问题往回加）
 
@@ -191,6 +226,8 @@ splits {
 | 有画面无声音 | 对应音频 decoder/parser |
 | MediaCodec 初始化失败 | 确认 `--enable-jni --enable-mediacodec` 和 extract_extradata bsf 在 |
 | https 播放失败 | 确认 mbedtls 构建成功、tls/https 协议在（本机实验没编 TLS，正式构建必须带） |
+| MPV + HTTP 代理 + HTTPS 立即打开失败 | 确认 `httpproxy` 协议在（`CONFIG_HTTPPROXY_PROTOCOL 1`） |
+| 加载失败后 SIGABRT：`fdsan ... unique_fd ... expected to be unowned` | 检查 `ytdl=no` 是否在 `MPVLib.init()` 前设置；确认 mpv 应用了 `mpv_android_fdsan_fork.patch`（特性列表无 `clone`） |
 | `dlopen failed: library "libavcodec.so.61" not found` | soname 不匹配——没用 fork 锁定的 ffmpeg 版本，重对 depinfo.sh |
 | 本地文件打不开 | fd/file/pipe 协议缺失 |
 
@@ -268,10 +305,18 @@ java -jar <Gradle 缓存>/firebase-crashlytics-buildtools-3.0.8.jar -generateNat
 归档目录不要删：忘传符号或将来补传都靠它。libc++_shared.so 的未 strip 版取自 NDK r28b sysroot
 （目录名是 triple，不是 ABI 名），换 NDK 版本后要重新取。
 
+**2026-12-30 修复重编注意**：本次 FFmpeg（协议清单）与 mpv（fdsan fork 补丁）都重新编译，
+`libavformat/libavcodec/libavutil/libmpv/libplayer` 的 build ID 全部变化。发布前必须：
+
+1. 用 `build_all.sh aar` 生成新的未 strip 归档并确认 `check_symbols_archive.sh` 通过；
+2. 重新执行 `-generateNativeSymbols ... -symbolGenerator csym`；
+3. 再用 `-uploadNativeSymbols ... -symbolGenerator csym` 上传到 release 应用；
+4. 不传新符号会导致新版本的 native 崩溃栈无法从 build ID 匹配到符号。
+
 ### 遗留
 
 - mbedtls、lua 是 make 构建且没有 `-g`，链接进 libavformat / libmpv 的那部分帧只有函数名、没有行号。
-- 重编后的播放回归清单（第四节）尚未重跑。
+- 重编后的播放回归清单（第四节）已于 2026-12-30 真机补跑主要项，结果见第四节；HLS、HW/HW+、x86 模拟器仍未覆盖。
 
 ## 附：实验方法备忘
 
