@@ -594,7 +594,8 @@ object NetworkRepo {
 
     //<editor-fold desc="Base">
 
-    fun getLatestVersion(forceCheck: Boolean = true) = flow<PageState<Latest?>> {
+    fun getLatestVersion(forceCheck: Boolean = true) = flow {
+        emit(PageState.Loading)
         val versionInfo = HUpdater.checkForUpdate(forceCheck)
         emit(PageState.Success(versionInfo))
     }.catch { e ->

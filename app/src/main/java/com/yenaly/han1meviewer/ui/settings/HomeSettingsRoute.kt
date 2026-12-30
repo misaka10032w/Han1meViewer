@@ -45,6 +45,7 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_FORUM_URL
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_ISSUE_URL
 import com.yenaly.han1meviewer.constant.HanimeConstants
+import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
@@ -182,8 +183,12 @@ fun SettingsCategoryRouteScreen(
         when (val state = versionState) {
             is PageState.Error -> {
                 // 更新模块会把「限额耗尽 / 密钥失效 / 网络异常」等具体原因带在异常里，
-                // 优先展示具体原因，拿不到才回退到笼统的「检查更新失败，点击重试」
-                state.throwable.message?.takeIf { it.isNotBlank() }
+                // 优先展示本地化后的可读原因；GitHub 原始响应体只写入诊断日志，
+                // 不在界面上原样展示，拿不到分类信息才回退到异常原文/通用文案
+                HUpdater.errorMessage(state.throwable)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.toString()
+                    ?: state.throwable.message?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.check_update_failed)
             }
 
@@ -283,11 +288,13 @@ fun SettingsCategoryRouteScreen(
         onIgnoreSystemDisplaySizeChange = viewModel::setIgnoreSystemDisplaySize,
         onAutoHideBottomNavBarChange = viewModel::setAutoHideBottomNavBar,
         onCheckUpdate = {
-            val currentVersion = versionState
-            if (currentVersion is PageState.Success && currentVersion.info != null) {
-                activity.appSession.showUpdateDialogIfAvailable()
-            } else {
-                activity.appSession.getLatestVersion(forceShow = true)
+            when (val currentVersion = versionState) {
+                is PageState.Loading -> Unit
+                is PageState.Success if currentVersion.info != null -> {
+                    activity.appSession.showUpdateDialogIfAvailable()
+                }
+
+                else -> activity.appSession.getLatestVersion(forceShow = true)
             }
         },
         onUpdatePopupIntervalDaysChange = viewModel::setUpdatePopupIntervalDays,

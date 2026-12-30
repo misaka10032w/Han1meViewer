@@ -171,6 +171,11 @@
     <string name="update_error_no_release">更新確認に失敗しました：利用可能なリリースまたはビルド成果物がありません。しばらくしてから再試行してください。</string>
     <string name="update_error_server">更新確認に失敗しました：GitHub サーバーが一時的に応答していません（%s）。しばらくしてから再試行してください。</string>
     <string name="update_error_network">更新確認に失敗しました：ネットワークエラーです（%s）。ネットワークまたはプロキシ設定を確認して再試行してください。</string>
+    <string name="update_error_remote_config_failed">リモート設定（%1$s）の読み込みに失敗しました：%2$s</string>
+    <string name="update_error_ci_channel_disabled">CI 更新チャンネルはリモート設定（%1$s）により無効化されています</string>
+    <string name="update_error_ci_no_artifact">CI ワークフロー（%1$s）にダウンロード可能なビルド成果物がありません</string>
+    <string name="update_error_release_no_asset">Release %1$s にはダウンロード可能なアセットがありません</string>
+    <string name="update_error_empty_ci_archive">ダウンロードした CI アーカイブは空です（%1$s）</string>
     <string name="update_error_download_rate_limited">更新のダウンロードに失敗しました：GitHub のリクエスト回数が上限に達しました。しばらくしてから再試行するか、GitHub Releases から手動でダウンロードしてください。</string>
     <string name="update_error_download_bad_credentials">更新のダウンロードに失敗しました：組み込みの GitHub トークンが無効か期限切れです。GitHub Releases から手動でダウンロードしてください。</string>
     <string name="update_error_download_artifact_expired">更新のダウンロードに失敗しました：対応するビルド成果物が期限切れ、または削除されています。正式版をご利用ください。</string>
