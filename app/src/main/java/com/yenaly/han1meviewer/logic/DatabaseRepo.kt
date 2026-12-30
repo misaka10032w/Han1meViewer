@@ -324,6 +324,13 @@ object DatabaseRepo {
         suspend fun updateState(videoCode: String, quality: String, state: DownloadState) =
             hanimeDownloadDao.updateState(videoCode, quality, state)
 
+        suspend fun updateStateIf(
+            videoCode: String,
+            quality: String,
+            state: DownloadState,
+            expectedState: DownloadState,
+        ) = hanimeDownloadDao.updateStateIf(videoCode, quality, state, expectedState)
+
         suspend fun finishState(
             videoCode: String,
             quality: String,

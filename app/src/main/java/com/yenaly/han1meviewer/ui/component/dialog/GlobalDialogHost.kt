@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogs.dismiss
-import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogs.show
+import com.yenaly.han1meviewer.worker.BatchDownloadHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +43,9 @@ object GlobalDialogs {
         val onDismiss: () -> Unit = {},
     ) : Request
 
+    /** 批量入队的进度/结果弹窗；进度与最终状态由 [BatchDownloadHelper.progress] 驱动。 */
+    data class BatchEnqueueRequest(override val title: String) : Request
+
     data class QueuedRequest(
         val id: Long,
         val request: Request,
@@ -69,6 +72,7 @@ object GlobalDialogs {
 @Composable
 fun GlobalDialogHost() {
     val queue by GlobalDialogs.queue.collectAsState()
+    val batchEnqueueProgress by BatchDownloadHelper.progress.collectAsState()
     val head = queue.firstOrNull() ?: return
     when (val req = head.request) {
         is GlobalDialogs.ConfirmRequest -> {
@@ -115,6 +119,14 @@ fun GlobalDialogHost() {
                     dismiss(head.id)
                     req.onDismiss()
                 },
+            )
+        }
+
+        is GlobalDialogs.BatchEnqueueRequest -> {
+            BatchDownloadEnqueueDialog(
+                progress = batchEnqueueProgress,
+                runningTitle = req.title,
+                onAcknowledge = { dismiss(head.id) },
             )
         }
     }

@@ -1362,8 +1362,14 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="batch_download_quality_highest">最高画質（自動）</string>
     <string name="batch_download_start">ダウンロード開始</string>
     <string name="batch_download_deselect_all">選択をすべて解除</string>
-    <string name="batch_download_enqueuing">ダウンロードキューに追加中（%1$d/%2$d）…</string>
-    <string name="batch_download_result">追加完了：新規 %1$d、スキップ %2$d、失敗 %3$d</string>
+    <string name="batch_download_enqueuing_title">ダウンロードキューに追加中</string>
+    <string name="batch_download_enqueuing">%1$d / %2$d 件の動画を処理済み</string>
+    <string name="batch_download_progress_counts">追加済み %1$d、スキップ %2$d、失敗 %3$d</string>
+    <string name="batch_download_finished_title">一括追加完了</string>
+    <string name="batch_download_result">新規 %1$d、スキップ %2$d、失敗 %3$d</string>
+    <string name="batch_download_added">追加済み</string>
+    <string name="batch_download_skipped">スキップ</string>
+    <string name="batch_download_failed">失敗</string>
     <string name="batch_download_already_running">別の一括ダウンロードをキューに追加中です。しばらくお待ちください</string>
     <string name="batch_download_no_selection">ダウンロードする動画を選択してください</string>
 </resources>
