@@ -5,13 +5,11 @@ import android.util.Log
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.cache.HCacheManager
-import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
-import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogs
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 批量将选中的视频解析并加入现有 [HanimeDownloadManager] 下载队列。
@@ -50,6 +50,7 @@ object BatchDownloadHelper {
         val queued: Int,
         val skipped: Int,
         val failed: Int,
+        val isFinished: Boolean = false,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -63,7 +64,8 @@ object BatchDownloadHelper {
      *
      * @param context Android Context（会立即取 applicationContext 避免泄漏）
      * @param items 待下载的视频列表
-     * @param preferredQuality 目标清晰度（如 `1080P`、`720P`），传 [QUALITY_HIGHEST] 或缺失时自动回退至最高可用清晰度
+     * @param preferredQuality 目标清晰度（如 `1080P`、`720P`）；传 [QUALITY_HIGHEST] 时取最高可用画质，
+     * 固定画质缺失时仅向下回退到不高于目标的最高可用画质，没有合适画质则跳过该视频
      * @param autoGroupName 可选的目标下载分组名（如系列名或播放清单名）；为空白时不分组
      */
     fun enqueueVideos(
@@ -95,16 +97,27 @@ object BatchDownloadHelper {
             var failed = 0
             val total = uniqueItems.size
             try {
-                GlobalToasts.show(
-                    appContext.getString(R.string.batch_download_enqueuing, 0, total),
-                    level = GlobalToasts.ToastLevel.INFO,
+                _progress.value = EnqueueProgress(
+                    current = 0,
+                    total = total,
+                    queued = 0,
+                    skipped = 0,
+                    failed = 0,
                 )
+                withContext(Dispatchers.Main) {
+                    GlobalDialogs.show(
+                        GlobalDialogs.BatchEnqueueRequest(
+                            title = appContext.getString(R.string.batch_download_enqueuing_title),
+                        )
+                    )
+                }
 
-                val targetGroupId = resolveGroupId(autoGroupName)
-
+                // 延迟到第一个真正可入队的视频再解析/创建分组，避免全部跳过或失败时留下空分组。
+                var groupResolved = false
+                var targetGroupId: Int? = null
                 uniqueItems.forEachIndexed { index, item ->
                     _progress.value = EnqueueProgress(
-                        current = index + 1,
+                        current = index,
                         total = total,
                         queued = queued,
                         skipped = skipped,
@@ -144,40 +157,20 @@ object BatchDownloadHelper {
                             return@forEachIndexed
                         }
 
-                        HanimeDownloadManager.addTask(
-                            HanimeDownloadWorker.Args(
-                                quality = resolvedQuality,
-                                downloadUrl = link.link,
-                                videoType = link.suffix,
-                                hanimeName = videoData.title,
-                                videoCode = videoCode,
-                                coverUrl = videoData.coverUrl,
-                                groupId = targetGroupId,
-                            ),
-                            redownload = false,
-                        )
-
-                        // 与单视频下载保持一致：先插入占位记录，让下载管理页立即展示
-                        if (DatabaseRepo.HanimeDownload.find(videoCode, resolvedQuality) == null) {
-                            DatabaseRepo.HanimeDownload.insert(
-                                HanimeDownloadEntity(
-                                    groupId = targetGroupId ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
-                                    coverUrl = videoData.coverUrl,
-                                    coverUri = null,
-                                    title = videoData.title,
-                                    addDate = System.currentTimeMillis(),
-                                    videoCode = videoCode,
-                                    videoUri = "",
-                                    quality = resolvedQuality,
-                                    videoUrl = link.link,
-                                    length = 0,
-                                    downloadedLength = 0,
-                                    state = DownloadState.Unknown,
-                                )
-                            )
+                        if (!groupResolved) {
+                            targetGroupId = resolveGroupId(autoGroupName)
+                            groupResolved = true
                         }
 
-                        HCacheManager.saveHanimeVideoInfoDetached(appContext, videoCode, videoData)
+                        HanimeDownloadManager.enqueueResolvedVideo(
+                            context = appContext,
+                            videoCode = videoCode,
+                            videoData = videoData,
+                            quality = resolvedQuality,
+                            link = link,
+                            groupId = targetGroupId,
+                            redownload = false,
+                        )
                         queued++
                         Log.d(TAG, "已批量入队：$videoCode ($resolvedQuality)")
                     } catch (e: CancellationException) {
@@ -185,23 +178,45 @@ object BatchDownloadHelper {
                     } catch (t: Throwable) {
                         failed++
                         Log.e(TAG, "批量入队异常：$videoCode", t)
+                    } finally {
+                        // 每条（包括跳过/失败的提前返回）处理完都刷新一次，
+                        // 让弹窗中的进度与计数在同一次状态更新中保持一致。
+                        _progress.value = EnqueueProgress(
+                            current = index + 1,
+                            total = total,
+                            queued = queued,
+                            skipped = skipped,
+                            failed = failed,
+                        )
                     }
 
                     if (index < total - 1) {
-                        delay(RESOLVE_INTERVAL_MS)
+                        delay(RESOLVE_INTERVAL_MS.milliseconds)
                     }
                 }
 
-                GlobalToasts.show(
-                    appContext.getString(R.string.batch_download_result, queued, skipped, failed),
-                    level = if (failed > 0 && queued == 0) {
-                        GlobalToasts.ToastLevel.ERROR
-                    } else {
-                        GlobalToasts.ToastLevel.SUCCESS
-                    },
+                _progress.value = EnqueueProgress(
+                    current = total,
+                    total = total,
+                    queued = queued,
+                    skipped = skipped,
+                    failed = failed,
+                    isFinished = true,
+                )
+            } catch (e: CancellationException) {
+                _progress.value = null
+                throw e
+            } catch (t: Throwable) {
+                Log.e(TAG, "批量入队异常终止", t)
+                _progress.value = EnqueueProgress(
+                    current = total,
+                    total = total,
+                    queued = queued,
+                    skipped = skipped,
+                    failed = failed + (total - queued - skipped - failed).coerceAtLeast(0),
+                    isFinished = true,
                 )
             } finally {
-                _progress.value = null
                 isRunning.set(false)
             }
         }
@@ -210,11 +225,8 @@ object BatchDownloadHelper {
     /**
      * 解析或创建目标下载分组（与单视频下载自动分组逻辑保持一致）。
      */
-    private suspend fun resolveGroupId(autoGroupName: String?): Int? {
-        val groupName = autoGroupName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val existing = DatabaseRepo.HanimeDownload.findGroupByName(groupName)
-        return existing?.id ?: DatabaseRepo.HanimeDownload.createNewGroup(groupName).toInt()
-    }
+    private suspend fun resolveGroupId(autoGroupName: String?): Int? =
+        DatabaseRepo.HanimeDownload.resolveGroupByName(autoGroupName)?.id
 
     /**
      * 解析目标清晰度。
@@ -231,20 +243,10 @@ object BatchDownloadHelper {
         if (videoData.videoUrls.containsKey(preferredQuality)) {
             return preferredQuality
         }
-        val targetHeight = parseQualityHeight(preferredQuality) ?: return null
+        val targetHeight = HanimeResolution.parseHeight(preferredQuality) ?: return null
         return videoData.videoUrls.keys.firstOrNull { key ->
-            val height = parseQualityHeight(key)
+            val height = HanimeResolution.parseHeight(key)
             height != null && height <= targetHeight
         }
-    }
-
-    private fun parseQualityHeight(quality: String): Int? = when (quality.trim().uppercase()) {
-        "4K", "UHD" -> 2160
-        "8K" -> 4320
-        else -> quality.trim().uppercase()
-            .removeSuffix("P")
-            .takeWhile { it.isDigit() }
-            .toIntOrNull()
-            ?.takeIf { it > 0 }
     }
 }

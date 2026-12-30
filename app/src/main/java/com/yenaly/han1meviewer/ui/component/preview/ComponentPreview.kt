@@ -1,9 +1,13 @@
 package com.yenaly.han1meviewer.ui.component.preview
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,8 +21,15 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun ComponentPreview(content: @Composable () -> Unit) {
-    MaterialTheme {
-        Surface(color = MaterialTheme.colorScheme.background) {
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(
+        colorScheme = if (dark) {
+            darkColorScheme()
+        } else {
+            lightColorScheme()
+        },
+    ) {
+        Surface(color = colorScheme.background) {
             Box(modifier = Modifier.padding(16.dp)) {
                 content()
             }

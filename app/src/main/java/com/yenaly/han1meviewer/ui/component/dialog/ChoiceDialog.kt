@@ -16,6 +16,12 @@ import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.ui.component.settings.SettingChoiceItem
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 
+/**
+ * 通用单选对话框。
+ *
+ * 默认点击选项就通过 [onSelect] 生效；如果提供 [onConfirm]，
+ * 则 [onSelect] 只更新选中值，点击确认按钮后才执行 [onConfirm]。
+ */
 @Composable
 fun ChoiceDialog(
     title: String,
@@ -24,6 +30,8 @@ fun ChoiceDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
     visible: Boolean = true,
+    confirmText: String? = null,
+    onConfirm: (() -> Unit)? = null,
 ) {
     HanimeDialog(
         visible = visible,
@@ -45,7 +53,13 @@ fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            if (onConfirm != null) {
+                TextButton(onClick = onConfirm) {
+                    Text(confirmText ?: stringResource(R.string.confirm))
+                }
+            }
+        },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))

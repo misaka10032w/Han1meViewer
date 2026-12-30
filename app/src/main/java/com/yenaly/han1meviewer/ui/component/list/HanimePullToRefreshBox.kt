@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 /**
  * 全局统一的下拉刷新容器：M3 [PullToRefreshBox] + expressive 指示器，从容器顶边（顶栏下方）滑出。
  * 页面不要直接用 PullToRefreshBox 或 Modifier.pullToRefresh。
+ * AndroidView 里的 WebView 不会向 Compose 分发嵌套滚动，这类页面请用
+ * [HanimePullToRefreshWebView]。
  *
  * @param indicatorTopPadding 指示器距容器顶部的让位，配合 [com.yenaly.han1meviewer.ui.component.layout.CollapsingHeaderBox] 让指示器从条的下方滑出
  */

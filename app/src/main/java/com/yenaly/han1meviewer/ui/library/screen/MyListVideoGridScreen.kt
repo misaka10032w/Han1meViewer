@@ -78,7 +78,8 @@ fun VideoGridScreen(
     val gridState = rememberLazyGridState()
     var pendingDelete by remember { mutableStateOf<HanimeInfo?>(null) }
     var helpDialogVisible by rememberSaveable { mutableStateOf(false) }
-    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    // 选择状态是一组瞬态 UI 状态：页面重建时一起重置，避免恢复到“多选模式但未选中任何项”。
+    var selectionMode by remember { mutableStateOf(false) }
     var selectedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
     var qualityDialogVisible by remember { mutableStateOf(false) }
     val searchPagination = Preferences.searchPagination

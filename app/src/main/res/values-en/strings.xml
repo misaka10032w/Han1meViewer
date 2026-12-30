@@ -1386,7 +1386,13 @@ Recommendations are as follows:\n
     <string name="batch_download_quality_highest">Highest available</string>
     <string name="batch_download_start">Start download</string>
     <string name="batch_download_deselect_all">Deselect all</string>
-    <string name="batch_download_enqueuing">Queuing downloads (%1$d/%2$d)…</string>
+    <string name="batch_download_enqueuing_title">Adding to download queue</string>
+    <string name="batch_download_enqueuing">Processed %1$d of %2$d videos</string>
+    <string name="batch_download_progress_counts">Queued %1$d, skipped %2$d, failed %3$d</string>
+    <string name="batch_download_finished_title">Batch enqueue complete</string>
+    <string name="batch_download_added">Added</string>
+    <string name="batch_download_skipped">Skipped</string>
+    <string name="batch_download_failed">Failed</string>
     <string name="batch_download_result">Queued %1$d, skipped %2$d, failed %3$d</string>
     <string name="batch_download_already_running">A batch download job is already queuing items</string>
     <string name="batch_download_no_selection">Select at least one video first</string>

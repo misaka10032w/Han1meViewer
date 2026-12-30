@@ -21,6 +21,7 @@ import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.entity.download.VideoWithCategories
+import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.dialog.ImportProgressDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -61,11 +62,13 @@ fun DownloadRouteScreen(
 
     val handleEvent: (DownloadEvent) -> Unit = { event ->
         when (event) {
-            is DownloadEvent.OnPauseAll -> event.items.forEach { entity ->
-                if (entity.isDownloading) HanimeDownloadManager.stopTask(entity)
-            }
+            is DownloadEvent.OnPauseAll -> HanimeDownloadManager.pauseAll(event.items)
             is DownloadEvent.OnResumeAll -> event.items.forEach { entity ->
-                if (!entity.isDownloading) HanimeDownloadManager.resumeTask(entity)
+                // 只恢复确实处于暂停/失败状态的任务；Queued/Unknown 已在调度队列中，
+                // 重复 Resume 会打乱顺序，甚至重复创建任务。
+                if (entity.state == DownloadState.Paused || entity.state == DownloadState.Failed) {
+                    HanimeDownloadManager.resumeTask(entity)
+                }
             }
             is DownloadEvent.OnPauseItem -> HanimeDownloadManager.stopTask(event.item)
             is DownloadEvent.OnResumeItem -> HanimeDownloadManager.resumeTask(event.item)

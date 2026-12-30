@@ -1362,8 +1362,14 @@
     <string name="batch_download_quality_highest">最高可用画质</string>
     <string name="batch_download_start">开始下载</string>
     <string name="batch_download_deselect_all">取消全选</string>
-    <string name="batch_download_enqueuing">正在加入下载队列（%1$d/%2$d）…</string>
-    <string name="batch_download_result">批量加入完成：新增 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="batch_download_enqueuing_title">正在加入下载队列</string>
+    <string name="batch_download_enqueuing">已处理 %1$d / %2$d 个视频</string>
+    <string name="batch_download_progress_counts">已加入 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="batch_download_finished_title">批量加入完成</string>
+    <string name="batch_download_result">新增 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="batch_download_added">已加入</string>
+    <string name="batch_download_skipped">已跳过</string>
+    <string name="batch_download_failed">失败</string>
     <string name="batch_download_already_running">已有批量下载任务正在加入队列，请稍候</string>
     <string name="batch_download_no_selection">请先选择要下载的视频</string>
 </resources>

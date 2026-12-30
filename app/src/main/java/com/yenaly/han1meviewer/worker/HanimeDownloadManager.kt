@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.worker
 
+import android.content.Context
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
@@ -11,8 +12,12 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.DatabaseRepo
+import com.yenaly.han1meviewer.logic.cache.HCacheManager
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
+import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
+import com.yenaly.han1meviewer.logic.model.HanimeLink
+import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import com.yenaly.han1meviewer.util.net.runSuspendCatching
@@ -140,6 +145,14 @@ object HanimeDownloadManager {
         data class Stop(val args: HanimeDownloadWorker.Args) : DownloadMsg()
 
         /**
+         * 全部暂停。
+         *
+         * 必须与 Stop 分开处理：逐个 Stop 会在每条消息后继续推进等待队列，
+         * 导致刚暂停的任务又把排队任务启动起来。
+         */
+        data class PauseAll(val entities: List<HanimeDownloadEntity>) : DownloadMsg()
+
+        /**
          * 删除下载任务
          */
         data class Delete(val args: HanimeDownloadWorker.Args) : DownloadMsg()
@@ -207,7 +220,7 @@ object HanimeDownloadManager {
                             Log.d(TAG, "恢复任务：${msg.args.videoCode}")
                             // 如果 active 已满，则暂停一个任务，加入等待队列
                             while (activeDownloads.size >= maxConcurrentDownloadCount && activeDownloads.isNotEmpty()) {
-                                val (videoCode, task) = activeDownloads.entries.first()
+                                val [videoCode, task] = activeDownloads.entries.first()
                                 deregister(videoCode)
                                 stopWork(task, DownloadState.Queued)
                                 waitingQueue.addLast(task)
@@ -225,6 +238,8 @@ object HanimeDownloadManager {
                         stopWork(msg.args, DownloadState.Paused)
                         if (wasActive || wasWaiting) processNext()
                     }
+
+                    is DownloadMsg.PauseAll -> pauseAllTasks(msg.entities)
 
                     is DownloadMsg.Delete -> {
                         if (deregister(msg.args.videoCode) != null) {
@@ -323,6 +338,61 @@ object HanimeDownloadManager {
     }
 
     /**
+     * 将已解析的下载源加入队列，并立即写入占位记录、在后台补写 info.json。
+     *
+     * 单视频与批量入队共用这一流程，避免两处任务字段、占位记录或元数据写入顺序漂移。
+     * 注意：必须先入队再写元数据，SAF 写 info.json 可能很慢，不能挡在加入队列之前。
+     */
+    suspend fun enqueueResolvedVideo(
+        context: Context,
+        videoCode: String,
+        videoData: HanimeVideo,
+        quality: String?,
+        link: HanimeLink?,
+        groupId: Int? = null,
+        redownload: Boolean = false,
+    ) {
+        addTask(
+            HanimeDownloadWorker.Args(
+                quality = quality,
+                downloadUrl = link?.link,
+                videoType = link?.suffix,
+                hanimeName = videoData.title,
+                videoCode = videoCode,
+                coverUrl = videoData.coverUrl,
+                groupId = groupId,
+            ),
+            redownload = redownload,
+        )
+        Log.d(TAG, "已提交下载队列（addTask）：videoCode=$videoCode, quality=$quality")
+
+        // 占位入库：列表读 DB，而 Worker 要等慢速 SAF 目录创建/探测完成后才会入库。
+        // length=0 的占位由 Worker 的“长度补全”分支更新为真实值。
+        if (DatabaseRepo.HanimeDownload.find(videoCode, quality.orEmpty()) == null) {
+            DatabaseRepo.HanimeDownload.insert(
+                HanimeDownloadEntity(
+                    groupId = groupId ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
+                    coverUrl = videoData.coverUrl,
+                    coverUri = null,
+                    title = videoData.title,
+                    addDate = System.currentTimeMillis(),
+                    videoCode = videoCode,
+                    videoUri = "",
+                    quality = quality.orEmpty(),
+                    videoUrl = link?.link.orEmpty(),
+                    length = 0,
+                    downloadedLength = 0,
+                    state = DownloadState.Unknown,
+                )
+            )
+            Log.d(TAG, "占位实体已入库（length 待 Worker 补全）：videoCode=$videoCode")
+        }
+
+        // 后台补写 info.json（应用级作用域，页面退出不影响）
+        HCacheManager.saveHanimeVideoInfoDetached(context, videoCode, videoData)
+    }
+
+    /**
      * 恢复下载任务
      */
     fun resumeTask(entity: HanimeDownloadEntity) {
@@ -336,6 +406,17 @@ object HanimeDownloadManager {
     fun stopTask(entity: HanimeDownloadEntity) {
         val args = HanimeDownloadWorker.Args.fromEntity(entity)
         scope.launch { downloadChannel.send(DownloadMsg.Stop(args)) }
+    }
+
+    /**
+     * 暂停所有正在下载和等待中的任务。
+     *
+     * 排队任务不在 [activeDownloads] 里，不能只对 UI 中状态为 Downloading 的行调用 [stopTask]：
+     * 它们必须从 [waitingQueue] 一并移除并落库为 Paused，否则后续删除或单任务停止触发的
+     * [processNext] 仍会把它们启动。整个操作作为一条消息串行执行，处理完成前不会推进队列。
+     */
+    fun pauseAll(entities: List<HanimeDownloadEntity>) {
+        scope.launch { downloadChannel.send(DownloadMsg.PauseAll(entities)) }
     }
 
     /**
@@ -355,6 +436,48 @@ object HanimeDownloadManager {
             val next = waitingQueue.removeFirst()
             launchDownload(next, redownload = false, waiting = false)
         }
+    }
+
+    /**
+     * 在消息循环内一次性暂停全部可调度任务。
+     *
+     * [entities] 是 UI 当前看到的未完成任务，用于兜底暂停已经脱离调度表但仍处于
+     * Downloading/Queued/Unknown 的记录。仅暂停这三种状态，不能把 Failed 改成 Paused。
+     */
+    private suspend fun pauseAllTasks(entities: List<HanimeDownloadEntity>) {
+        val targets = linkedMapOf<String, HanimeDownloadWorker.Args>()
+        val schedulableStates = setOf(
+            DownloadState.Downloading,
+            DownloadState.Queued,
+            DownloadState.Unknown,
+        )
+
+        activeDownloads.forEach { [videoCode, args] -> targets[videoCode] = args }
+        waitingQueue.forEach { args -> targets.putIfAbsent(args.videoCode, args) }
+        entities.forEach { entity ->
+            // UI 传来的状态可能已经过期：必须读数据库当前值并做条件更新，
+            // 防止任务恰好完成时被旧快照覆盖成 Paused。
+            val current = DatabaseRepo.HanimeDownload.find(entity.videoCode, entity.quality)
+                ?: return@forEach
+            if (current.state !in schedulableStates) return@forEach
+            val updated = DatabaseRepo.HanimeDownload.updateStateIf(
+                entity.videoCode,
+                entity.quality,
+                DownloadState.Paused,
+                expectedState = current.state,
+            )
+            if (updated == 0) return@forEach
+            targets.putIfAbsent(entity.videoCode, HanimeDownloadWorker.Args.fromEntity(entity))
+        }
+
+        // 先让所有登记失效并清空队列，再逐个取消 Worker。
+        // 这样取消过程中完成的任务不会通过 finally 重新入队或触发 processNext 拉起其他任务。
+        val activeCount = activeDownloads.size
+        activeDownloads.keys.toList().forEach { deregister(it) }
+        waitingQueue.clear()
+        targets.values.forEach { args -> stopWork(args, DownloadState.Paused) }
+
+        Log.i(TAG, "全部暂停完成：共处理 ${targets.size} 个可调度任务，其中活跃任务 $activeCount 个")
     }
 
     /**
@@ -384,6 +507,12 @@ object HanimeDownloadManager {
                         awaitWorkCompletion(args.videoCode, existingWorkId)
                     } else {
                         semaphore.withPermit {
+                            // 等待并发许可期间可能已被暂停、删除或由新一轮任务接管。
+                            // 此时激活号已失效，不能在拿到许可后继续启动新的 Worker。
+                            if (activationId == null || activationIds[args.videoCode] != activationId) {
+                                Log.d(TAG, "任务等待并发许可期间已取消：${args.videoCode}")
+                                return@withPermit null
+                            }
                             Log.d(TAG, "launchDownload (start): ${args.videoCode}")
                             val workId = startWork(args, redownload)
                             Log.d(TAG, "WorkManager 已入队：videoCode=${args.videoCode}, workId=$workId, redownload=$redownload")
