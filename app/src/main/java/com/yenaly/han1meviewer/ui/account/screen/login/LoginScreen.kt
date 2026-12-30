@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,24 +16,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshBox
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
-import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.list.HanimePullToRefreshWebView
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 
 @Composable
 fun LoginScreen(
     isRefreshing: Boolean,
+    progress: Int,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowLoginDialog: () -> Unit,
     onOpenManualCookieInput: () -> Unit,
     webViewFactory: () -> WebView,
 ) {
-    val refreshingState = rememberPullToRefreshState()
     HanimeScaffold(
         title = stringResource(R.string.login),
         onBack = onBack,
@@ -53,19 +50,15 @@ fun LoginScreen(
             )
         },
     ) { paddingValues ->
-        HanimePullToRefreshBox(
+        HanimePullToRefreshWebView(
             isRefreshing = isRefreshing,
+            progress = progress,
             onRefresh = onRefresh,
-            state = refreshingState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-        ) {
-            AndroidView(
-                factory = { webViewFactory() },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+            webViewFactory = webViewFactory,
+        )
     }
 }
 
@@ -104,6 +97,7 @@ fun LoginScreenPreview() {
     ComponentPreview {
         LoginScreen(
             isRefreshing = true,
+            progress = 40,
             onBack = {},
             onRefresh = {},
             onShowLoginDialog = {},
@@ -116,7 +110,7 @@ fun LoginScreenPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun LoginDialogPreview() {
     ComponentPreview {

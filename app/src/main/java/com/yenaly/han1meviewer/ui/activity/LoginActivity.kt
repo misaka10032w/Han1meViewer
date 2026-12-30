@@ -2,10 +2,12 @@ package com.yenaly.han1meviewer.ui.activity
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -14,22 +16,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.analytics.FirebaseAnalytics
+import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.base.BaseActivity
 import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.constant.HANIME_LOGIN_URL
 import com.yenaly.han1meviewer.constant.HanimeConstants.HANIME_URL
-import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.USER_AGENT
-import com.yenaly.han1meviewer.base.BaseActivity
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.session.login
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.account.screen.login.LoginDialog
 import com.yenaly.han1meviewer.ui.account.screen.login.LoginScreen
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import com.yenaly.han1meviewer.util.net.CookieString
@@ -43,6 +46,7 @@ private const val TAG = "LoginActivity"
 class LoginActivity : BaseActivity() {
     private lateinit var manualCookieLauncher: ActivityResultLauncher<Intent>
     private var isRefreshing by mutableStateOf(true)
+    private var loadingProgress by mutableIntStateOf(0)
     private var showLoginDialog by mutableStateOf(false)
     private var isLoggingIn by mutableStateOf(false)
 
@@ -78,8 +82,14 @@ class LoginActivity : BaseActivity() {
                 }
                 LoginScreen(
                     isRefreshing = isRefreshing,
+                    progress = loadingProgress,
                     onBack = { onBackPressedDispatcher.onBackPressed() },
-                    onRefresh = { webView?.loadUrl(HANIME_LOGIN_URL) },
+                    onRefresh = {
+                        webView?.let { view ->
+                            isRefreshing = true
+                            view.loadUrl(HANIME_LOGIN_URL)
+                        }
+                    },
                     onShowLoginDialog = { showLoginDialog = true },
                     onOpenManualCookieInput = { openManualCookieInput() },
                     webViewFactory = { createWebView() },
@@ -101,7 +111,13 @@ class LoginActivity : BaseActivity() {
             settings.userAgentString = USER_AGENT
 
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    loadingProgress = 0
+                    super.onPageStarted(view, url, favicon)
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
+                    loadingProgress = 100
                     isRefreshing = false
                 }
 
@@ -113,7 +129,10 @@ class LoginActivity : BaseActivity() {
                     if (request.isRedirect && isSameUrl) {
                         val url = request.url
                         val cookieManager = CookieManager.getInstance().getCookie(url.host)
-                        Log.d(TAG, "登录 cookie: ${CookieString(cookieManager.orEmpty()).toLogString()}")
+                        Log.d(
+                            TAG,
+                            "登录 cookie: ${CookieString(cookieManager.orEmpty()).toLogString()}"
+                        )
                         // WebView Cookie 登录埋点（GA4 标准 login 事件）
                         HAnalytics.logEvent(
                             FirebaseAnalytics.Event.LOGIN,
@@ -141,9 +160,15 @@ class LoginActivity : BaseActivity() {
                             FirebaseConstants.PARAM_RESULT to "failure",
                             FirebaseConstants.PARAM_REASON to "webview_load_error",
                         )
+                        loadingProgress = 100
                         isRefreshing = false
                         showLoginDialog = true
                     }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    loadingProgress = newProgress
                 }
             }
             loadUrl(HANIME_LOGIN_URL)
@@ -187,9 +212,15 @@ class LoginActivity : BaseActivity() {
                             FirebaseConstants.PARAM_REASON to state.throwable.javaClass.simpleName,
                         )
                         if (state.throwable is IllegalStateException) {
-                            GlobalToasts.show(getString(R.string.account_or_password_wrong), level = GlobalToasts.ToastLevel.ERROR)
+                            GlobalToasts.show(
+                                getString(R.string.account_or_password_wrong),
+                                level = GlobalToasts.ToastLevel.ERROR
+                            )
                         } else {
-                            GlobalToasts.show(getString(R.string.login_failed), level = GlobalToasts.ToastLevel.ERROR)
+                            GlobalToasts.show(
+                                getString(R.string.login_failed),
+                                level = GlobalToasts.ToastLevel.ERROR
+                            )
                         }
                     }
 
@@ -203,7 +234,10 @@ class LoginActivity : BaseActivity() {
                         login(state.info)
                         setResult(RESULT_OK)
                         showLoginDialog = false
-                        GlobalToasts.show(getString(R.string.login_success), level = GlobalToasts.ToastLevel.SUCCESS)
+                        GlobalToasts.show(
+                            getString(R.string.login_success),
+                            level = GlobalToasts.ToastLevel.SUCCESS
+                        )
                         finish()
                     }
                 }

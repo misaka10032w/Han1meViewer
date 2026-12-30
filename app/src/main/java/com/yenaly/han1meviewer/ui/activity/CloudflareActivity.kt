@@ -1,9 +1,11 @@
 package com.yenaly.han1meviewer.ui.activity
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -12,8 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
+import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.account.screen.login.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
@@ -30,6 +32,8 @@ class CloudflareActivity : BaseActivity() {
 
     private val progressState = mutableIntStateOf(0)
     private val tipTextState = mutableStateOf("")
+    private val isRefreshingState = mutableStateOf(false)
+    private var webView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +51,13 @@ class CloudflareActivity : BaseActivity() {
                 CloudflareScreen(
                     progress = progressState.intValue,
                     tipText = tipTextState.value,
+                    isRefreshing = isRefreshingState.value,
+                    onRefresh = {
+                        webView?.let { view ->
+                            isRefreshingState.value = true
+                            view.reload()
+                        }
+                    },
                     onClose = { finish() },
                     webViewFactory = { createWebView(url) },
                 )
@@ -58,6 +69,7 @@ class CloudflareActivity : BaseActivity() {
     private fun createWebView(url: String): WebView {
         return WebView(this).apply {
             val wv = this
+            webView = wv
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -72,6 +84,28 @@ class CloudflareActivity : BaseActivity() {
             }
 
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    progressState.intValue = 0
+                    super.onPageStarted(view, url, favicon)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    progressState.intValue = 100
+                    isRefreshingState.value = false
+                    super.onPageFinished(view, url)
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        progressState.intValue = 100
+                        isRefreshingState.value = false
+                    }
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?,
