@@ -320,20 +320,22 @@ class MpvKernel(
                 "Auto" -> "auto"
                 "HW" -> "mediacodec-copy"
                 "HW+" -> "mediacodec"
-                "Vulkan" -> "vulkan-copy"
-                "vulkan+" -> "vulkan"
                 "SW" -> "no"
+                // FFmpeg 以 --disable-vulkan 编译，历史保存的 Vulkan/Vulkan+ 值回落到自动选择。
                 else -> "auto"
             })
 
             // 日志等级：fatal → error → warn → info → status → verbose → debug → trace
             put("msg-level", "all=" + if (BuildConfig.DEBUG) "debug" else "warn")
 
-            // 插帧设置
-            if (Preferences.mpvInterpolation) {
-                put("interpolation", "yes")       // 启用插帧
+            // 插帧设置：关闭时也要写回默认值，否则全局 mpv 实例会保留上一次的选项。
+            val interpolation = Preferences.mpvInterpolation
+            put("interpolation", if (interpolation) "yes" else "no")
+            if (interpolation) {
                 put("tscale", "oversample")       // 时间插值算法
                 put("video-sync", "display-resample") // 同步刷新率
+            } else {
+                put("video-sync", "audio")
             }
 
             // 缓存与性能
@@ -353,15 +355,16 @@ class MpvKernel(
             put("tls-ca-file", certFile)          // 为播放器指定根证书文件，解决 tls-verify 播放失败问题
             put("tls-verify", if (Preferences.mpvTlsVerify) "no" else "yes")
 
-            // 单独为 MPV 播放器配置代理，因为它不走 ProxySelector，也不支持 socks 代理
+            // 单独为 MPV 播放器配置代理，因为它不走 ProxySelector，也不支持 socks 代理。
+            // http-proxy 必须每次都写：切换到直连/系统代理/SOCKS 时显式写空串清除旧值。
             val proxyIp = Preferences.proxyIp
             val proxyPort = Preferences.proxyPort
-            if (proxyIp.isNotBlank() && proxyPort != -1) {
-                val proxyUrl = "$proxyIp:$proxyPort"
-                if (Preferences.proxyType == HProxySelector.TYPE_HTTP) {
-                    put("http-proxy", "http://$proxyUrl")
-                }
-            }
+            val useHttpProxy = Preferences.proxyType == HProxySelector.TYPE_HTTP &&
+                    proxyIp.isNotBlank() && proxyPort != -1
+            put(
+                "http-proxy",
+                if (useHttpProxy) "http://$proxyIp:$proxyPort" else "",
+            )
             put("user-agent", USER_AGENT)
         }
 
@@ -387,6 +390,8 @@ class MpvKernel(
             if (parts.size == 2) {
                 val key = parts[0].trim()
                 val value = parts[1].trim()
+                // ytdl hook 在 Android 上会 fork 子进程并可能触发 fdsan；不允许自定义参数重新启用。
+                if (key.equals("ytdl", ignoreCase = true)) return@forEach
                 if (key.isNotEmpty() && value.isNotEmpty()) {
                     map[key] = value
                 }
@@ -519,7 +524,7 @@ class MpvKernel(
         val fields = headers.entries
             .filterNot { it.key.equals("User-Agent", ignoreCase = true) }
             .joinToString(",") { "${it.key}: ${it.value}" }
-        if (fields.isEmpty()) return
+        // 空值也必须写入：mpv 是进程级单例，否则上一次请求的 Referer 等头会残留。
         MPVLib.setOptionString("http-header-fields", fields)
     }
 

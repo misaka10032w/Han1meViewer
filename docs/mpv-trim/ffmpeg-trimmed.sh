@@ -45,7 +45,8 @@ cpuflags=
 [[ "$ndk_triple" == "arm"* ]] && cpuflags="$cpuflags -mfpu=neon -mcpu=cortex-a8"
 
 # 组件清单（重复单标志，勿改成逗号列表）
-PROTOCOLS="file http https tcp tls crypto pipe fd"
+# httpproxy：HTTPS 走 HTTP 代理（CONNECT 隧道）必需；data：部分 HLS 的 data: URI 需要。
+PROTOCOLS="file http https tcp tls crypto pipe fd httpproxy data"
 DEMUXERS="hls mpegts mov matroska aac flac mp3 ogg wav"
 DECODERS="h264 hevc mpeg2video mpeg4 aac aac_latm mp3 flac opus vorbis ac3 eac3 h264_mediacodec hevc_mediacodec"
 PARSERS="h264 hevc mpegvideo mpeg4video mpegaudio aac aac_latm ac3 flac opus vorbis"
@@ -84,6 +85,10 @@ grep -q "CONFIG_HLS_DEMUXER 1" config_components.h \
 	|| { echo "FATAL: hls demuxer 未启用，中止"; exit 1; }
 grep -q "CONFIG_FD_PROTOCOL 1" config_components.h \
 	|| { echo "FATAL: fd 协议未启用，中止"; exit 1; }
+grep -q "CONFIG_HTTPPROXY_PROTOCOL 1" config_components.h \
+	|| { echo "FATAL: httpproxy 协议未启用，中止"; exit 1; }
+grep -q "CONFIG_DATA_PROTOCOL 1" config_components.h \
+	|| { echo "FATAL: data 协议未启用，中止"; exit 1; }
 
 make -j$cores
 make DESTDIR="$prefix_dir" install

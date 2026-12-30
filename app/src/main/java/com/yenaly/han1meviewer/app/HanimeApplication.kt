@@ -155,6 +155,13 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Confi
         initFirebase()
         initNotificationChannel()
         MPVLib.create(applicationContext)
+        // Android 上禁止 mpv 的 ytdl hook：加载失败时它会启动 yt-dlp/youtube-dl 子进程，
+        // 而当前 libmpv 的 raw clone 子进程路径可能触发 fdsan SIGABRT。
+        // 必须在 MPVLib.init() 之前设置，避免内置 ytdl_hook.lua 被加载。
+        val ytdlResult = MPVLib.setOptionString("ytdl", "no")
+        if (ytdlResult < 0) {
+            Log.e(TAG, "Failed to disable MPV ytdl hook: $ytdlResult")
+        }
         MPVLib.init()
 
         if (AnimeShaders.copyShaderAssets(applicationContext) <= 0) {

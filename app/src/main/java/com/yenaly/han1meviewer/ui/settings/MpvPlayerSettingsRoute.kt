@@ -35,8 +35,6 @@ fun MpvPlayerSettingsRouteScreen() {
             stringResource(R.string.decoding_auto) to "Auto",
             stringResource(R.string.decoding_hw) to "HW",
             stringResource(R.string.decoding_hw_plus) to "HW+",
-            stringResource(R.string.decoding_vulkan_copy) to "Vulkan",
-            stringResource(R.string.decoding_vulkan) to "Vulkan+",
             stringResource(R.string.decoding_sw) to "SW",
         ),
         activeDialog = activeDialog,
@@ -60,7 +58,10 @@ fun MpvPlayerSettingsRouteScreen() {
 private fun buildMpvPlayerSettingsUiState(settings: AppSettings, context: Context): MpvPlayerSettingsUiState {
     val mpv = settings.mpv
     val profile = mpv.profile
-    val hwdec = mpv.hwdec
+    // 历史版本可能保存已下线的 Vulkan/Vulkan+，内核会回落到 auto；设置页同步显示为 Auto。
+    val hwdec = mpv.hwdec.let {
+        if (it == "Auto" || it == "HW" || it == "HW+" || it == "SW") it else "Auto"
+    }
     return MpvPlayerSettingsUiState(
         profile = profile,
         profileDisplay = when (profile) {
