@@ -1,11 +1,9 @@
 package com.yenaly.han1meviewer.ui.download.screen
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,15 +33,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.yenaly.han1meviewer.constant.LOCAL_DATE_TIME_FORMAT
 import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.constant.LOCAL_DATE_TIME_FORMAT
 import com.yenaly.han1meviewer.logic.entity.download.VideoWithCategories
 import com.yenaly.han1meviewer.logic.model.DownloadHeaderNode
 import com.yenaly.han1meviewer.logic.model.DownloadItemNode
@@ -53,8 +51,10 @@ import com.yenaly.han1meviewer.util.file.formatFileSizeV2
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+
+private val DownloadedCoverWidth = 150.dp
+private val DownloadedContentSpacing = 8.dp
 
 /**
  * 已下载视频分组头部卡片。
@@ -129,7 +129,6 @@ fun DownloadGroupHeader(
  * @param isSelected 是否已选中
  * @param onToggleSelect 切换选中状态
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalTime::class)
 @Composable
 fun DownloadedVideoCard(
     item: VideoWithCategories,
@@ -167,21 +166,21 @@ fun DownloadedVideoCard(
         shape = RoundedCornerShape(24.dp),
     ) {
         Column {
-            Row(
+            // 以文字内容决定这一行的高度；封面通过 matchParentSize 只填充最终行高，
+            // 避免图片（以及加载中/加载失败的占位图）的固有尺寸参与测量把卡片撑高。
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(5.dp)
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(5.dp),
             ) {
-                Box {
+                Box(modifier = Modifier.matchParentSize()) {
                     AsyncImage(
                         model = item.video.coverUri ?: item.video.coverUrl,
                         contentDescription = item.video.title,
                         placeholder = painterResource(R.drawable.h_chan_loading),
                         error = painterResource(R.drawable.h_chan_load_failed),
                         modifier = Modifier
-                            .width(150.dp)
+                            .width(DownloadedCoverWidth)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(18.dp)),
                         contentScale = ContentScale.Crop,
@@ -207,7 +206,9 @@ fun DownloadedVideoCard(
                 }
 
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = DownloadedCoverWidth + DownloadedContentSpacing),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
