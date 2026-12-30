@@ -5,12 +5,9 @@ import android.util.Log
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.cache.HCacheManager
-import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
-import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
+import com.yenaly.han1meviewer.logic.model.HanimeResolution
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
-import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.component.dialog.GlobalDialogs
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
@@ -165,40 +162,15 @@ object BatchDownloadHelper {
                             groupResolved = true
                         }
 
-                        HanimeDownloadManager.addTask(
-                            HanimeDownloadWorker.Args(
-                                quality = resolvedQuality,
-                                downloadUrl = link.link,
-                                videoType = link.suffix,
-                                hanimeName = videoData.title,
-                                videoCode = videoCode,
-                                coverUrl = videoData.coverUrl,
-                                groupId = targetGroupId,
-                            ),
+                        HanimeDownloadManager.enqueueResolvedVideo(
+                            context = appContext,
+                            videoCode = videoCode,
+                            videoData = videoData,
+                            quality = resolvedQuality,
+                            link = link,
+                            groupId = targetGroupId,
                             redownload = false,
                         )
-
-                        // 与单视频下载保持一致：先插入占位记录，让下载管理页立即展示
-                        if (DatabaseRepo.HanimeDownload.find(videoCode, resolvedQuality) == null) {
-                            DatabaseRepo.HanimeDownload.insert(
-                                HanimeDownloadEntity(
-                                    groupId = targetGroupId ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
-                                    coverUrl = videoData.coverUrl,
-                                    coverUri = null,
-                                    title = videoData.title,
-                                    addDate = System.currentTimeMillis(),
-                                    videoCode = videoCode,
-                                    videoUri = "",
-                                    quality = resolvedQuality,
-                                    videoUrl = link.link,
-                                    length = 0,
-                                    downloadedLength = 0,
-                                    state = DownloadState.Unknown,
-                                )
-                            )
-                        }
-
-                        HCacheManager.saveHanimeVideoInfoDetached(appContext, videoCode, videoData)
                         queued++
                         Log.d(TAG, "已批量入队：$videoCode ($resolvedQuality)")
                     } catch (e: CancellationException) {
@@ -253,11 +225,8 @@ object BatchDownloadHelper {
     /**
      * 解析或创建目标下载分组（与单视频下载自动分组逻辑保持一致）。
      */
-    private suspend fun resolveGroupId(autoGroupName: String?): Int? {
-        val groupName = autoGroupName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val existing = DatabaseRepo.HanimeDownload.findGroupByName(groupName)
-        return existing?.id ?: DatabaseRepo.HanimeDownload.createNewGroup(groupName).toInt()
-    }
+    private suspend fun resolveGroupId(autoGroupName: String?): Int? =
+        DatabaseRepo.HanimeDownload.resolveGroupByName(autoGroupName)?.id
 
     /**
      * 解析目标清晰度。
@@ -274,20 +243,10 @@ object BatchDownloadHelper {
         if (videoData.videoUrls.containsKey(preferredQuality)) {
             return preferredQuality
         }
-        val targetHeight = parseQualityHeight(preferredQuality) ?: return null
+        val targetHeight = HanimeResolution.parseHeight(preferredQuality) ?: return null
         return videoData.videoUrls.keys.firstOrNull { key ->
-            val height = parseQualityHeight(key)
+            val height = HanimeResolution.parseHeight(key)
             height != null && height <= targetHeight
         }
-    }
-
-    private fun parseQualityHeight(quality: String): Int? = when (quality.trim().uppercase()) {
-        "4K", "UHD" -> 2160
-        "8K" -> 4320
-        else -> quality.trim().uppercase()
-            .removeSuffix("P")
-            .takeWhile { it.isDigit() }
-            .toIntOrNull()
-            ?.takeIf { it > 0 }
     }
 }

@@ -1,5 +1,6 @@
 package com.yenaly.han1meviewer.worker
 
+import android.content.Context
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
@@ -11,8 +12,12 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.DatabaseRepo
+import com.yenaly.han1meviewer.logic.cache.HCacheManager
 import com.yenaly.han1meviewer.logic.dao.DownloadDatabase
+import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
 import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
+import com.yenaly.han1meviewer.logic.model.HanimeLink
+import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import com.yenaly.han1meviewer.util.net.runSuspendCatching
@@ -330,6 +335,61 @@ object HanimeDownloadManager {
         redownload: Boolean = false, waiting: Boolean = false
     ) {
         scope.launch { downloadChannel.send(DownloadMsg.Add(args, redownload, waiting)) }
+    }
+
+    /**
+     * 将已解析的下载源加入队列，并立即写入占位记录、在后台补写 info.json。
+     *
+     * 单视频与批量入队共用这一流程，避免两处任务字段、占位记录或元数据写入顺序漂移。
+     * 注意：必须先入队再写元数据，SAF 写 info.json 可能很慢，不能挡在加入队列之前。
+     */
+    suspend fun enqueueResolvedVideo(
+        context: Context,
+        videoCode: String,
+        videoData: HanimeVideo,
+        quality: String?,
+        link: HanimeLink?,
+        groupId: Int? = null,
+        redownload: Boolean = false,
+    ) {
+        addTask(
+            HanimeDownloadWorker.Args(
+                quality = quality,
+                downloadUrl = link?.link,
+                videoType = link?.suffix,
+                hanimeName = videoData.title,
+                videoCode = videoCode,
+                coverUrl = videoData.coverUrl,
+                groupId = groupId,
+            ),
+            redownload = redownload,
+        )
+        Log.d(TAG, "已提交下载队列（addTask）：videoCode=$videoCode, quality=$quality")
+
+        // 占位入库：列表读 DB，而 Worker 要等慢速 SAF 目录创建/探测完成后才会入库。
+        // length=0 的占位由 Worker 的“长度补全”分支更新为真实值。
+        if (DatabaseRepo.HanimeDownload.find(videoCode, quality.orEmpty()) == null) {
+            DatabaseRepo.HanimeDownload.insert(
+                HanimeDownloadEntity(
+                    groupId = groupId ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
+                    coverUrl = videoData.coverUrl,
+                    coverUri = null,
+                    title = videoData.title,
+                    addDate = System.currentTimeMillis(),
+                    videoCode = videoCode,
+                    videoUri = "",
+                    quality = quality.orEmpty(),
+                    videoUrl = link?.link.orEmpty(),
+                    length = 0,
+                    downloadedLength = 0,
+                    state = DownloadState.Unknown,
+                )
+            )
+            Log.d(TAG, "占位实体已入库（length 待 Worker 补全）：videoCode=$videoCode")
+        }
+
+        // 后台补写 info.json（应用级作用域，页面退出不影响）
+        HCacheManager.saveHanimeVideoInfoDetached(context, videoCode, videoData)
     }
 
     /**

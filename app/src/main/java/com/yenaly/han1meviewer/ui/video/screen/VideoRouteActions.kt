@@ -8,17 +8,14 @@ import android.util.Log
 import androidx.core.net.toUri
 import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.logic.model.HAdvancedSearch
-import com.yenaly.han1meviewer.logic.cache.HCacheManager
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.util.getHanimeVideoDownloadLink
 import com.yenaly.han1meviewer.util.getHanimeVideoLink
 import com.yenaly.han1meviewer.logic.DatabaseRepo
 import com.yenaly.han1meviewer.logic.entity.download.DownloadGroupEntity
-import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.model.HanimeVideo
 import com.yenaly.han1meviewer.logic.model.SearchOption
-import com.yenaly.han1meviewer.logic.state.DownloadState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.navigation.SearchRoute
@@ -29,7 +26,6 @@ import com.yenaly.han1meviewer.util.clip.copyToClipboard
 import com.yenaly.han1meviewer.util.file.SafFileManager
 import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.HanimeDownloadManager
-import com.yenaly.han1meviewer.worker.HanimeDownloadWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -37,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.Serializable
-import kotlin.collections.get
 
 private const val TAG = "HanimeDownload"
 
@@ -298,41 +293,15 @@ class VideoRouteActions(
             }
             Log.d(TAG, "旧下载已清除，准备重新下载：videoCode=$videoCode")
         }
-        HanimeDownloadManager.addTask(
-            HanimeDownloadWorker.Args(
-                quality = quality,
-                downloadUrl = videoData.videoUrls[quality]?.link,
-                videoType = videoData.videoUrls[quality]?.suffix,
-                hanimeName = videoData.title,
-                videoCode = videoCode,
-                coverUrl = videoData.coverUrl,
-                groupId = autoGroup?.id,
-            ),
+        HanimeDownloadManager.enqueueResolvedVideo(
+            context = context,
+            videoCode = videoCode,
+            videoData = videoData,
+            quality = quality,
+            link = quality?.let { videoData.videoUrls[it] },
+            groupId = autoGroup?.id,
             redownload = redownload,
         )
-        Log.d(TAG, "已提交下载队列（addTask）：videoCode=${videoCode}, quality=$quality")
-        // 占位入库：让任务立刻出现在下载列表（列表读 DB，而 Worker 要先完成
-        // 慢速 SAF 目录走建/探长才会入库，期间可能长达十几秒）。
-        // length=0 的占位由 Worker 的"长度补全"分支补全真实值。
-        if (DatabaseRepo.HanimeDownload.find(videoCode, quality.orEmpty()) == null) {
-            DatabaseRepo.HanimeDownload.insert(
-                HanimeDownloadEntity(
-                    groupId = autoGroup?.id ?: DownloadGroupEntity.DEFAULT_GROUP_ID,
-                    coverUrl = videoData.coverUrl,
-                    coverUri = null,
-                    title = videoData.title,
-                    addDate = System.currentTimeMillis(),
-                    videoCode = videoCode,
-                    videoUri = "",
-                    quality = quality.orEmpty(),
-                    videoUrl = videoData.videoUrls[quality]?.link.orEmpty(),
-                    length = 0,
-                    downloadedLength = 0,
-                    state = DownloadState.Unknown,
-                )
-            )
-            Log.d(TAG, "占位实体已入库（length 待 Worker 补全）：videoCode=${videoCode}")
-        }
         // 下载启动埋点
         HAnalytics.logEvent(
             FirebaseConstants.EVENT_DOWNLOAD_START,
@@ -344,26 +313,22 @@ class VideoRouteActions(
             context.getString(R.string.added_to_download_queue),
             level = GlobalToasts.ToastLevel.SUCCESS,
         )
-        // 后台补写 info.json（应用级作用域，页面退出不影响）
-        HCacheManager.saveHanimeVideoInfoDetached(context, videoCode, videoData)
     }
-
-    private data class ResolvedGroup(val id: Int, val createdName: String?)
 
     /**
      * 解析自动分组：已有同名分组则复用，否则新建。
      *
      * @return 目标分组；分组名为空白时返回 null（即不自动分组）
      */
-    private suspend fun resolveAutoGroup(videoData: HanimeVideo, name: String): ResolvedGroup? =
+    private suspend fun resolveAutoGroup(
+        videoData: HanimeVideo,
+        name: String,
+    ): DatabaseRepo.HanimeDownload.ResolvedDownloadGroup? =
         withContext(Dispatchers.IO) {
-            val groupName = name.trim().takeIf { it.isNotEmpty() }
+            val group = DatabaseRepo.HanimeDownload.resolveGroupByName(name)
                 ?: return@withContext null
-            val existing = DatabaseRepo.HanimeDownload.findGroupByName(groupName)
-            val groupId = existing?.id
-                ?: DatabaseRepo.HanimeDownload.createNewGroup(groupName).toInt()
-            moveUngroupedSeriesToGroup(videoData, groupId)
-            ResolvedGroup(id = groupId, createdName = groupName.takeIf { existing == null })
+            moveUngroupedSeriesToGroup(videoData, group.id)
+            group
         }
 
     /**

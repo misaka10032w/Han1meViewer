@@ -3,23 +3,13 @@ package com.yenaly.han1meviewer.ui.library.screen
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.base.PermissionRequester
 import com.yenaly.han1meviewer.logic.model.HanimeResolution
+import com.yenaly.han1meviewer.ui.component.dialog.ChoiceDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.util.net.requestPostNotificationPermission
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
@@ -143,54 +134,21 @@ fun BatchQualityDialog(
 ) {
     if (!visible) return
 
-    val options = remember {
-        listOf(BatchDownloadHelper.QUALITY_HIGHEST) + HanimeResolution.QUALITY_OPTIONS.reversed()
+    val highestLabel = stringResource(R.string.batch_download_quality_highest)
+    val options = remember(highestLabel) {
+        listOf(highestLabel to BatchDownloadHelper.QUALITY_HIGHEST) +
+                HanimeResolution.QUALITY_OPTIONS.reversed().map { it to it }
     }
     var selectedQuality by remember { mutableStateOf(BatchDownloadHelper.QUALITY_HIGHEST) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(text = stringResource(R.string.batch_download_quality_title, selectedCount))
-        },
-        text = {
-            Column {
-                options.forEach { option ->
-                    val label = if (option == BatchDownloadHelper.QUALITY_HIGHEST) {
-                        stringResource(R.string.batch_download_quality_highest)
-                    } else {
-                        option
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { selectedQuality = option }
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                    ) {
-                        RadioButton(
-                            selected = selectedQuality == option,
-                            onClick = { selectedQuality = option },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(selectedQuality) }) {
-                Text(text = stringResource(R.string.batch_download_start))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        },
+    ChoiceDialog(
+        visible = true,
+        title = stringResource(R.string.batch_download_quality_title, selectedCount),
+        options = options,
+        selectedValue = selectedQuality,
+        onSelect = { selectedQuality = it },
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.batch_download_start),
+        onConfirm = { onConfirm(selectedQuality) },
     )
 }
