@@ -171,6 +171,11 @@
     <string name="update_error_no_release">检查更新失败：当前没有可用的发行版本或构建产物，请稍后再试。</string>
     <string name="update_error_server">检查更新失败：GitHub 服务器暂时无法响应（%s），请稍后重试。</string>
     <string name="update_error_network">检查更新失败：网络连接异常（%s），请检查网络或代理设置后重试。</string>
+    <string name="update_error_remote_config_failed">无法读取远端配置（%1$s）：%2$s</string>
+    <string name="update_error_ci_channel_disabled">CI 更新频道已被远端开关（%1$s）下线</string>
+    <string name="update_error_ci_no_artifact">CI 工作流（%1$s）没有可下载的构建产物</string>
+    <string name="update_error_release_no_asset">Release %1$s 没有任何可下载的安装包</string>
+    <string name="update_error_empty_ci_archive">下载到的 CI 压缩包内容为空（%1$s）</string>
     <string name="update_error_download_rate_limited">下载更新失败：GitHub 的请求次数已达上限，请稍后重试或前往 GitHub Releases 手动下载。</string>
     <string name="update_error_download_bad_credentials">下载更新失败：内置的 GitHub 访问令牌无效或已过期，请前往 GitHub Releases 手动下载。</string>
     <string name="update_error_download_artifact_expired">下载更新失败：对应的构建产物已过期或被清理，请改用正式版本或稍后再试。</string>

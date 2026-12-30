@@ -21,6 +21,7 @@ import com.yenaly.han1meviewer.worker.HanimeDownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +67,8 @@ class AppSession @Inject constructor(
 
     private val _versionFlow = MutableStateFlow<PageState<Latest?>>(PageState.Loading)
     val versionFlow: StateFlow<PageState<Latest?>> = _versionFlow.asStateFlow()
+
+    private var latestVersionJob: Job? = null
 
     private val _pendingUpdateDialog = MutableSharedFlow<Latest>(extraBufferCapacity = 1)
     val pendingUpdateDialog = _pendingUpdateDialog.asSharedFlow()
@@ -120,7 +123,11 @@ class AppSession @Inject constructor(
     }
 
     fun getLatestVersion(forceCheck: Boolean = true, delayMillis: Long = 0, forceShow: Boolean = false) {
-        scope.launch {
+        latestVersionJob?.cancel()
+        // 先同步切到 Loading：设置页依赖它展示「检查更新中…」，
+        // 否则重新检查期间会继续显示上一次的结果或错误，看起来像没有发起检查。
+        _versionFlow.value = PageState.Loading
+        latestVersionJob = scope.launch {
             delay(delayMillis.milliseconds)
             NetworkRepo.getLatestVersion(forceCheck).collect {
                 _versionFlow.value = it

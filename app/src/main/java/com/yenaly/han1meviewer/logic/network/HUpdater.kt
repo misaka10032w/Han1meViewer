@@ -4,13 +4,12 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.remoteconfig.remoteConfig
 import com.yenaly.han1meviewer.BuildConfig
+import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.FirebaseConstants
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.exception.HUpdaterException
 import com.yenaly.han1meviewer.logic.model.github.CommitComparison
 import com.yenaly.han1meviewer.logic.model.github.Latest
-import com.yenaly.han1meviewer.logic.network.HUpdater.checkForUpdate
-import com.yenaly.han1meviewer.logic.network.HUpdater.injectUpdate
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.util.ext.applicationContext
 import com.yenaly.han1meviewer.util.file.copyTo
 import com.yenaly.han1meviewer.util.net.runSuspendCatching
@@ -34,6 +33,11 @@ object HUpdater {
      * 避免把整段诊断信息塞进通知栏。
      */
     private const val MESSAGE_DETAIL_LIMIT = 120
+
+    /**
+     * 写入诊断日志 / Crashlytics 的原始响应体长度上限，避免整页 HTML 撑爆日志。
+     */
+    private const val RAW_RESPONSE_DETAIL_LIMIT = 2000
 
     /**
      * Regex to match multiple line feeds to a single line feed
@@ -88,17 +92,28 @@ object HUpdater {
             Firebase.remoteConfig.getBoolean(FirebaseConstants.ENABLE_CI_UPDATE)
         } catch (e: Exception) {
             Log.w(TAG, "读取 Remote Config 的 ${FirebaseConstants.ENABLE_CI_UPDATE} 失败：${e.message}")
+            val detail = applicationContext.getString(
+                R.string.update_error_remote_config_failed,
+                FirebaseConstants.ENABLE_CI_UPDATE,
+                e.message ?: e::class.java.simpleName,
+            )
             throw HUpdaterException.VersionCheck(
-                message = "无法读取远端配置（${FirebaseConstants.ENABLE_CI_UPDATE}）：${e.message}",
+                message = detail,
                 cause = e,
                 reason = HUpdaterException.VersionCheck.Reason.NETWORK,
+                userDetail = detail,
             )
         }
         if (!ciEnabled) {
             Log.w(TAG, "CI 频道已被 Remote Config（${FirebaseConstants.ENABLE_CI_UPDATE}）下线")
+            val detail = applicationContext.getString(
+                R.string.update_error_ci_channel_disabled,
+                FirebaseConstants.ENABLE_CI_UPDATE,
+            )
             throw HUpdaterException.VersionCheck(
-                message = "CI 更新频道已被远端开关（${FirebaseConstants.ENABLE_CI_UPDATE}）下线",
+                message = detail,
                 reason = HUpdaterException.VersionCheck.Reason.NO_RELEASE,
+                userDetail = detail,
             )
         }
         return Channel.CI
@@ -139,10 +154,15 @@ object HUpdater {
         if (archiveUrl.isNullOrBlank()) {
             // 有新的 commit 但产物被清理或构建失败，没有包可以下载
             Log.w(TAG, "工作流运行 ${workflowRun.headSha} 没有可下载的构建产物")
+            val detail = applicationContext.getString(
+                R.string.update_error_ci_no_artifact,
+                shortSha,
+            )
             throw HUpdaterException.VersionCheck(
-                message = "CI 工作流（$shortSha）没有可下载的构建产物",
+                message = detail,
                 cause = null,
                 reason = HUpdaterException.VersionCheck.Reason.NO_RELEASE,
+                userDetail = detail,
             )
         }
 
@@ -163,10 +183,15 @@ object HUpdater {
         if (asset == null) {
             // Release 存在但没有上传安装包
             Log.w(TAG, "Release ${ver.tagName} 没有任何可下载的 asset")
+            val detail = applicationContext.getString(
+                R.string.update_error_release_no_asset,
+                ver.tagName,
+            )
             throw HUpdaterException.VersionCheck(
-                message = "Release ${ver.tagName} 没有任何可下载的 asset",
+                message = detail,
                 cause = null,
                 reason = HUpdaterException.VersionCheck.Reason.NO_RELEASE,
+                userDetail = detail,
             )
         }
         return Latest(ver.tagName, ver.body, asset.browserDownloadURL, asset.nodeID)
@@ -248,11 +273,18 @@ object HUpdater {
             body.use {
                 it.byteStream().use { stream ->
                     ZipInputStream(stream).use { zip ->
-                        val entry = zip.nextEntry ?: throw HUpdaterException.Download(
-                            message = "下载到的 CI 压缩包内容为空（$url）",
-                            cause = null,
-                            reason = HUpdaterException.Download.Reason.INVALID_PAYLOAD,
-                        )
+                        val entry = zip.nextEntry ?: run {
+                            val detail = applicationContext.getString(
+                                R.string.update_error_empty_ci_archive,
+                                url,
+                            )
+                            throw HUpdaterException.Download(
+                                message = detail,
+                                cause = null,
+                                reason = HUpdaterException.Download.Reason.INVALID_PAYLOAD,
+                                userDetail = detail,
+                            )
+                        }
                         outputStream().use { out ->
                             Log.i(TAG, "content length: ${it.contentLength()}")
                             // 估摸着压缩率为0.56左右，稍微估算解压后大小，防止进度卡在100%时间过长
@@ -284,25 +316,54 @@ object HUpdater {
     fun errorMessage(e: Throwable?): CharSequence? {
         val reason = e as? HUpdaterException ?: return null
         val template = applicationContext.getString(reason.errorMessageRes)
-        if (!template.contains("%s")) return template
+        val userDetail = reason.userDetail?.takeIf { it.isNotBlank() }
 
-        // 模板带 %s 时补上简短细节：有状态码就用 `HTTP xxx`，
-        // 否则退回底层网络错误（如 “Connection refused”）
-        val detail = reason.statusCode?.let { "HTTP $it" }
+        if (!template.contains("%s")) {
+            // 模板不带占位符时（限额 / 权限 / 无发布等），若异常自带更具体的上下文
+            // （如 CI 频道已被远端下线、工作流没有构建产物），追加在模板下方，
+            // 避免设置页把可操作线索退化成泛化文案。
+            if (userDetail == null) return template
+            return "$template\n${userDetail.truncateWithEllipsis(MESSAGE_DETAIL_LIMIT)}"
+        }
+
+        // 模板带 %s 时补上简短细节：有状态码就用 `HTTP xxx`，如果 GitHub 错误 JSON
+        // 里有可读的 message，则一并附上；不再把整段 JSON 塞进用户文案。
+        val detail = reason.statusCode?.let { code ->
+            buildString {
+                append("HTTP ").append(code)
+                reason.responseMessage?.takeIf { it.isNotBlank() }?.let {
+                    append(" · ").append(it)
+                }
+            }
+        }
+            ?: userDetail
             ?: e.cause?.message?.takeIf { it.isNotBlank() }
             ?: e.message?.takeIf { it.isNotBlank() }
             ?: return template
 
         return runCatching {
-            applicationContext.getString(reason.errorMessageRes, detail.take(MESSAGE_DETAIL_LIMIT))
+            applicationContext.getString(
+                reason.errorMessageRes,
+                detail.truncateWithEllipsis(MESSAGE_DETAIL_LIMIT),
+            )
         }.getOrDefault(template)
     }
 
     /**
-     * 更新失败的详细诊断信息，写日志 / Crashlytics 用（含状态码与响应体片段）。
+     * 更新失败的详细诊断信息，写日志 / Crashlytics 用（含可读摘要与原始响应体片段）。
      */
     fun errorDetail(e: Throwable?): String? {
-        return e?.message?.takeIf { it.isNotBlank() }
+        val updaterError = e as? HUpdaterException
+            ?: return e?.message?.takeIf { it.isNotBlank() }
+        val message = updaterError.message?.takeIf { it.isNotBlank() }
+        val rawBody = updaterError.responseBody?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return message
+        return buildString {
+            if (message != null) append(message).append('\n')
+            append("原始响应：")
+                .append(rawBody.truncateWithEllipsis(RAW_RESPONSE_DETAIL_LIMIT))
+        }
     }
 
     /**

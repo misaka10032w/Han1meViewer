@@ -26,6 +26,21 @@ sealed class HUpdaterException(
      * 用于把 `HTTP 503` 这类简短细节补进展示文案。
      */
     val statusCode: Int? = null,
+    /**
+     * 从 GitHub 错误响应 JSON 里解析出的简短说明（例如 `API rate limit exceeded`），
+     * 作为本地化文案的补充细节展示。
+     */
+    val responseMessage: String? = null,
+    /**
+     * GitHub 原始响应体，仅用于日志 / Crashlytics 诊断，不直接展示给用户。
+     */
+    val responseBody: String? = null,
+    /**
+     * 客户端侧生成、带有具体上下文的用户可见补充说明（例如 CI 频道已被远端下线、
+     * 工作流没有构建产物、Release 没有 asset）。即使对应文案模板不带占位符，
+     * 也会追加展示，避免具体线索退化成泛化的分类文案。
+     */
+    val userDetail: String? = null,
 ) : IOException(message, cause) {
 
     /**
@@ -39,7 +54,13 @@ sealed class HUpdaterException(
          */
         val reason: Reason,
         statusCode: Int? = null,
-    ) : HUpdaterException(message, cause, reason.errorMessageRes, statusCode) {
+        responseMessage: String? = null,
+        responseBody: String? = null,
+        userDetail: String? = null,
+    ) : HUpdaterException(
+        message, cause, reason.errorMessageRes, statusCode,
+        responseMessage, responseBody, userDetail
+    ) {
 
         /**
          * 检查更新失败的细分原因。
@@ -76,7 +97,13 @@ sealed class HUpdaterException(
          */
         val reason: Reason,
         statusCode: Int? = null,
-    ) : HUpdaterException(message, cause, reason.errorMessageRes, statusCode) {
+        responseMessage: String? = null,
+        responseBody: String? = null,
+        userDetail: String? = null,
+    ) : HUpdaterException(
+        message, cause, reason.errorMessageRes, statusCode,
+        responseMessage, responseBody, userDetail
+    ) {
 
         /**
          * 下载更新包失败的细分原因。

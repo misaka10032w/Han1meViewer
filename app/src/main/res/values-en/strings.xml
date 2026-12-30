@@ -172,6 +172,11 @@
     <string name="update_error_no_release">Update check failed: no release version or build artifact is available right now. Please try again later.</string>
     <string name="update_error_server">Update check failed: the GitHub server is temporarily unavailable (%s). Please try again later.</string>
     <string name="update_error_network">Update check failed: network error (%s). Please check your network or proxy settings and try again.</string>
+    <string name="update_error_remote_config_failed">Failed to read Remote Config (%1$s): %2$s</string>
+    <string name="update_error_ci_channel_disabled">The CI update channel has been disabled by Remote Config (%1$s)</string>
+    <string name="update_error_ci_no_artifact">The CI workflow (%1$s) has no downloadable build artifact</string>
+    <string name="update_error_release_no_asset">Release %1$s has no downloadable asset</string>
+    <string name="update_error_empty_ci_archive">The downloaded CI archive is empty (%1$s)</string>
     <string name="update_error_download_rate_limited">Update download failed: GitHub rate limit exceeded. Please try again later or download manually from GitHub Releases.</string>
     <string name="update_error_download_bad_credentials">Update download failed: the bundled GitHub token is invalid or expired. Please download manually from GitHub Releases.</string>
     <string name="update_error_download_artifact_expired">Update download failed: the build artifact has expired or been cleaned up. Please use the official release instead.</string>
