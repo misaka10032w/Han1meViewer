@@ -1,7 +1,13 @@
 package com.yenaly.han1meviewer.ui.download.screen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +49,8 @@ import com.yenaly.han1meviewer.logic.entity.download.HanimeDownloadEntity
 import com.yenaly.han1meviewer.logic.entity.download.VideoWithCategories
 import com.yenaly.han1meviewer.logic.model.DownloadHeaderNode
 import com.yenaly.han1meviewer.logic.model.DownloadItemNode
-import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
 import com.yenaly.han1meviewer.ui.download.model.DownloadEvent
 import com.yenaly.han1meviewer.ui.download.model.DownloadSort
@@ -73,7 +79,6 @@ import kotlinx.coroutines.launch
  * @param onLoadDownloaded 初始加载已下载列表（一次性调用）
  * @param onEvent 业务事件回调（透传给 Route 层处理）
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DownloadScreen(
     downloadingFlow: Flow<List<HanimeDownloadEntity>>,
@@ -199,7 +204,11 @@ fun DownloadScreen(
             // 多选事件：Screen 自行处理
             is DownloadEvent.OnToggleMultiSelect -> {
                 multiSelectMode = !multiSelectMode
-                if (!multiSelectMode) selectedVideoIds = emptySet()
+                if (multiSelectMode) {
+                    sortMenuExpanded = false
+                } else {
+                    selectedVideoIds = emptySet()
+                }
             }
             is DownloadEvent.OnToggleVideoSelection -> {
                 selectedVideoIds = if (event.videoId in selectedVideoIds) {
@@ -251,63 +260,87 @@ fun DownloadScreen(
                     )
                 }
             } else {
-                if (!uiState.multiSelectMode) {
+                FilledIconButton(
+                    onClick = { searchBarVisible = !searchBarVisible },
+                    enabled = !uiState.multiSelectMode,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_search_24),
+                        contentDescription = stringResource(R.string.search),
+                    )
+                }
+                Box {
                     FilledIconButton(
-                        onClick = { searchBarVisible = !searchBarVisible }
+                        onClick = { sortMenuExpanded = true },
+                        enabled = !uiState.multiSelectMode,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_baseline_search_24),
-                            contentDescription = stringResource(R.string.search),
+                            painter = painterResource(R.drawable.baseline_sort_24),
+                            contentDescription = stringResource(R.string.sort_option),
                         )
                     }
-                    Box {
-                        FilledIconButton(
-                            onClick = { sortMenuExpanded = true }
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.baseline_sort_24),
-                                contentDescription = stringResource(R.string.sort_option),
+                    DropdownMenu(
+                        expanded = sortMenuExpanded && !uiState.multiSelectMode,
+                        onDismissRequest = { sortMenuExpanded = false },
+                    ) {
+                        DownloadSort.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(option.labelRes)) },
+                                onClick = {
+                                    sort = option
+                                    sortMenuExpanded = false
+                                },
                             )
                         }
-                        DropdownMenu(
-                            expanded = sortMenuExpanded,
-                            onDismissRequest = { sortMenuExpanded = false },
-                        ) {
-                            DownloadSort.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(option.labelRes)) },
-                                    onClick = {
-                                        sort = option
-                                        sortMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
                     }
+                }
+                AnimatedContent(
+                    targetState = uiState.multiSelectMode,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) +
+                                scaleIn(
+                                    initialScale = 0.9f,
+                                    animationSpec = tween(180),
+                                )) togetherWith
+                                (fadeOut(tween(100)) +
+                                        scaleOut(
+                                            targetScale = 0.9f,
+                                            animationSpec = tween(100),
+                                        ))
+                    },
+                    label = "download_multi_select_toggle",
+                ) { selecting ->
                     FilledIconButton(
                         onClick = { handleEvent(DownloadEvent.OnToggleMultiSelect) }
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.baseline_format_list_bulleted_24),
-                            contentDescription = stringResource(R.string.edit),
+                            painter = painterResource(
+                                if (selecting) R.drawable.ic_baseline_close_24
+                                else R.drawable.baseline_format_list_bulleted_24
+                            ),
+                            contentDescription = stringResource(
+                                if (selecting) R.string.close else R.string.edit
+                            ),
                         )
                     }
-                    FilledIconButton(
-                        onClick = { handleEvent(DownloadEvent.OnCreateGroupDialogChange(true)) }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.baseline_add_24),
-                            contentDescription = stringResource(R.string.create_new_group),
-                        )
-                    }
-                    FilledIconButton(
-                        onClick = { handleEvent(DownloadEvent.OnImportDownloaded) }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_baseline_download_24),
-                            contentDescription = stringResource(R.string.read_download_dir_title),
-                        )
-                    }
+                }
+                FilledIconButton(
+                    onClick = { handleEvent(DownloadEvent.OnCreateGroupDialogChange(true)) },
+                    enabled = !uiState.multiSelectMode,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.baseline_add_24),
+                        contentDescription = stringResource(R.string.create_new_group),
+                    )
+                }
+                FilledIconButton(
+                    onClick = { handleEvent(DownloadEvent.OnImportDownloaded) },
+                    enabled = !uiState.multiSelectMode,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_baseline_download_24),
+                        contentDescription = stringResource(R.string.read_download_dir_title),
+                    )
                 }
             }
         },
@@ -400,7 +433,7 @@ fun DownloadScreen(
         }
     }
 
-    pendingBatchMoveConfirm?.let { (videos, groupId) ->
+    pendingBatchMoveConfirm?.let { [videos, groupId] ->
         val groupName = displayGroups.find { it.id == groupId }?.name ?: "ID:$groupId"
         ConfirmDialog(
             visible = true,
