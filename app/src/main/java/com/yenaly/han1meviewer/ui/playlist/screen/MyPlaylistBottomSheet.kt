@@ -1,8 +1,14 @@
 package com.yenaly.han1meviewer.ui.playlist.screen
 
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,20 +21,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
 import androidx.compose.material3.rememberBottomSheetState
@@ -49,34 +56,37 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.logic.model.HanimeInfo
 import com.yenaly.han1meviewer.logic.model.MyListItems
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.logic.state.PagedList
 import com.yenaly.han1meviewer.logic.state.dataOrNull
 import com.yenaly.han1meviewer.logic.state.isLoadingNextPage
-import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
+import com.yenaly.han1meviewer.ui.component.content.EmptyContent
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
-import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
-import com.yenaly.han1meviewer.ui.component.list.LoadMoreFooter
-import com.yenaly.han1meviewer.ui.component.list.PaginationPager
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputDialog
 import com.yenaly.han1meviewer.ui.component.dialog.TextInputField
-import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
-import com.yenaly.han1meviewer.ui.component.content.EmptyContent
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.layout.BottomSheetHandler
+import com.yenaly.han1meviewer.ui.component.list.LoadMoreFooter
+import com.yenaly.han1meviewer.ui.component.list.PaginationPager
 import com.yenaly.han1meviewer.ui.component.list.lazy.LazyVerticalGrid
 import com.yenaly.han1meviewer.ui.component.list.lazy.LoadMoreEffect
+import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.component.preview.fakeHomePageVideos
 import com.yenaly.han1meviewer.ui.component.video.RetryableImage
+import com.yenaly.han1meviewer.ui.component.video.VideoCardItem
 import com.yenaly.han1meviewer.ui.library.screen.BatchQualityDialog
 import com.yenaly.han1meviewer.ui.library.screen.SelectableVideoCardOverlay
 import com.yenaly.han1meviewer.ui.library.screen.runWithDownloadPermissions
-import com.yenaly.han1meviewer.ui.theme.SpacingNormal
-import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.MyPlayListViewModel
 import com.yenaly.han1meviewer.ui.playlist.viewmodel.PlaylistDeleted
+import com.yenaly.han1meviewer.ui.theme.SpacingNormal
+import com.yenaly.han1meviewer.ui.theme.VideoNormalCardMinWidth
 import com.yenaly.han1meviewer.worker.BatchDownloadHelper
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -85,7 +95,9 @@ import kotlinx.coroutines.launch
 /** 播放清单面板的对话框状态；同一时刻只会出现一个。 */
 private sealed interface PlaylistSheetDialog {
     data object DeletePlaylistConfirm : PlaylistSheetDialog
-    data class DeleteItemConfirm(val itemId: String, val title: String, val index: Int) : PlaylistSheetDialog
+    data class DeleteItemConfirm(val itemId: String, val title: String, val index: Int) :
+        PlaylistSheetDialog
+
     data object EditPlaylist : PlaylistSheetDialog
 }
 
@@ -148,10 +160,9 @@ fun PlaylistBottomSheet(
     LaunchedEffect(Unit) { sheetState.show() }
 
     LaunchedEffect(gridState, currentCode) {
-        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
-                vm.updatePlaylistSheetScrollState(currentCode, index, offset)
-            }
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { [index, offset] ->
+            vm.updatePlaylistSheetScrollState(currentCode, index, offset)
+        }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
@@ -160,9 +171,11 @@ fun PlaylistBottomSheet(
                 CircularProgressIndicator()
             }
         } else if (playlist.isEmpty() && playlistState is PageState.Error) {
-            Box(Modifier
-                .fillMaxSize()
-                .height(200.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .height(200.dp), contentAlignment = Alignment.Center
+            ) {
                 Text(stringResource(R.string.load_failed_retry))
             }
         } else {
@@ -219,7 +232,8 @@ private fun PlaylistSheetContent(
     val searchPagination = Preferences.searchPagination
     val scope = rememberCoroutineScope()
     val currentPlaylistCodes = remember(playlist) { playlist.map { it.videoCode }.toSet() }
-    val allSelected = currentPlaylistCodes.isNotEmpty() && selectedCodes.size == currentPlaylistCodes.size
+    val allSelected =
+        currentPlaylistCodes.isNotEmpty() && selectedCodes.size == currentPlaylistCodes.size
 
     LaunchedEffect(currentPlaylistCodes) {
         if (selectedCodes.isNotEmpty()) {
@@ -228,160 +242,32 @@ private fun PlaylistSheetContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Box(Modifier
-            .fillMaxWidth()
-            .height(240.dp)) {
-            BottomSheetHandler()
-
-            if (playlist.isNotEmpty()) {
-                RetryableImage(
-                    model = playlist.first().coverUrl,
-                    contentDescription = playlist.first().title,
-                    placeholder = painterResource(R.drawable.h_chan_loading),
-                    error = painterResource(R.drawable.h_chan_load_failed),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                            ),
-                            startY = 0f, endY = Float.POSITIVE_INFINITY
-                        )
-                    )
-            )
-            TopAppBar(
-                title = { Text(playListTitle, color = Color.White) },
-                colors = topAppBarColors(containerColor = Color.Transparent)
-            )
-
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(Color.Transparent)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)) {
-                        Text(
-                            desc ?: "",
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                color = Color.White.copy(alpha = 0.8f)
-                            ),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (selectionMode) {
-                        Button(
-                            onClick = {
-                                selectedCodes = if (allSelected) {
-                                    emptySet()
-                                } else {
-                                    playlist.map { it.videoCode }.toSet()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.85f)),
-                            modifier = Modifier.height(40.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (allSelected) R.string.batch_download_deselect_all else R.string.select_all
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = { qualityDialogVisible = true },
-                            enabled = selectedCodes.isNotEmpty(),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.size(40.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_baseline_download_24),
-                                stringResource(R.string.batch_download),
-                                tint = Color.White
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                selectionMode = false
-                                selectedCodes = emptySet()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.7f)),
-                            modifier = Modifier.size(40.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_baseline_close_24),
-                                stringResource(R.string.cancel),
-                                tint = Color.Black
-                            )
-                        }
-                    } else {
-                        if (playlist.isNotEmpty()) {
-                            Button(
-                                onClick = {
-                                    selectionMode = true
-                                    selectedCodes = emptySet()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.size(40.dp),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_baseline_download_24),
-                                    stringResource(R.string.batch_download),
-                                    tint = Color.White
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Button(
-                            onClick = { dialog = PlaylistSheetDialog.DeletePlaylistConfirm },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
-                            modifier = Modifier.size(40.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_baseline_delete_24),
-                                stringResource(R.string.delete),
-                                tint = Color.White
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = { dialog = PlaylistSheetDialog.EditPlaylist },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.7f)),
-                            modifier = Modifier.size(40.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.baseline_edit_24),
-                                stringResource(R.string.edit),
-                                tint = Color.Red
-                            )
-                        }
-                    }
+        PlaylistSheetHeader(
+            title = playListTitle,
+            description = desc.orEmpty(),
+            coverItem = playlist.firstOrNull(),
+            selectionMode = selectionMode,
+            selectedCount = selectedCodes.size,
+            allSelected = allSelected,
+            onToggleSelectAll = {
+                selectedCodes = if (allSelected) {
+                    emptySet()
+                } else {
+                    playlist.map { it.videoCode }.toSet()
                 }
-            }
-        }
+            },
+            onDownloadSelected = { qualityDialogVisible = true },
+            onExitSelectionMode = {
+                selectionMode = false
+                selectedCodes = emptySet()
+            },
+            onEnterSelectionMode = {
+                selectionMode = true
+                selectedCodes = emptySet()
+            },
+            onDeletePlaylist = { dialog = PlaylistSheetDialog.DeletePlaylistConfirm },
+            onEditPlaylist = { dialog = PlaylistSheetDialog.EditPlaylist },
+        )
 
         Spacer(Modifier.height(8.dp))
 
@@ -421,7 +307,9 @@ private fun PlaylistSheetContent(
                                 }
                             } else {
                                 item.playlistItemId?.let { itemId ->
-                                    dialog = PlaylistSheetDialog.DeleteItemConfirm(itemId, item.title, index)
+                                    dialog = PlaylistSheetDialog.DeleteItemConfirm(
+                                        itemId, item.title, index
+                                    )
                                 }
                             }
                         }
@@ -497,8 +385,7 @@ private fun PlaylistSheetContent(
                     dismissText = context.getString(R.string.cancel),
                     onConfirm = {
                         vm.deleteFromPlaylist(
-                            itemId,
-                            index
+                            itemId, index
                         ); dialog = null
                     },
                     onDismiss = { dialog = null },
@@ -513,10 +400,7 @@ private fun PlaylistSheetContent(
                 dismissText = context.getString(R.string.cancel),
                 onConfirm = {
                     vm.modifyPlaylist(
-                        listCode,
-                        playListTitle,
-                        desc.orEmpty(),
-                        true
+                        listCode, playListTitle, desc.orEmpty(), true
                     ); dialog = null
                 },
                 onDismiss = { dialog = null },
@@ -549,5 +433,248 @@ private fun PlaylistSheetContent(
                 onDismiss = { dialog = null },
             )
         }
+    }
+}
+
+@Composable
+private fun PlaylistSheetHeader(
+    title: String,
+    description: String,
+    coverItem: HanimeInfo?,
+    selectionMode: Boolean,
+    selectedCount: Int,
+    allSelected: Boolean,
+    onToggleSelectAll: () -> Unit,
+    onDownloadSelected: () -> Unit,
+    onExitSelectionMode: () -> Unit,
+    onEnterSelectionMode: () -> Unit,
+    onDeletePlaylist: () -> Unit,
+    onEditPlaylist: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(240.dp)
+            .background(colors.surfaceContainerHighest)
+    ) {
+        // 封面
+        coverItem?.let { item ->
+            RetryableImage(
+                model = item.coverUrl,
+                contentDescription = item.title,
+                placeholder = painterResource(R.drawable.h_chan_loading),
+                error = painterResource(R.drawable.h_chan_load_failed),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // 上下渐变遮罩，兼顾标题和底部描述的可读性
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Black.copy(alpha = 0.25f),
+                            0.35f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.72f),
+                        )
+                    )
+                )
+        )
+
+        // 顶部标题
+        TopAppBar(
+            title = {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }, colors = topAppBarColors(
+                containerColor = Color.Transparent,
+                titleContentColor = Color.White,
+            )
+        )
+
+        // 底部描述与操作区
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = description,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.9f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            AnimatedContent(
+                targetState = selectionMode,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = tween(180),
+                    )) togetherWith (fadeOut(tween(120)) + scaleOut(
+                        targetScale = 0.92f,
+                        animationSpec = tween(120),
+                    ))
+                },
+                label = "playlist_sheet_actions",
+            ) { selecting ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (selecting) {
+                        TextButton(
+                            onClick = onToggleSelectAll,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(
+                                horizontal = 8.dp,
+                                vertical = 0.dp,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (allSelected) {
+                                        R.string.batch_download_deselect_all
+                                    } else {
+                                        R.string.select_all
+                                    }
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+
+                        FilledIconButton(
+                            onClick = onDownloadSelected,
+                            enabled = selectedCount > 0,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = colors.primary,
+                                contentColor = colors.onPrimary,
+                            ),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_download_24),
+                                contentDescription = stringResource(R.string.batch_download),
+                            )
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = onExitSelectionMode,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.85f),
+                                contentColor = colors.onSurface,
+                            ),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_close_24),
+                                contentDescription = stringResource(R.string.cancel),
+                            )
+                        }
+                    } else {
+                        if (coverItem != null) {
+                            FilledIconButton(
+                                onClick = onEnterSelectionMode,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = colors.onPrimary,
+                                ),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_baseline_download_24),
+                                    contentDescription = stringResource(R.string.batch_download),
+                                )
+                            }
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = onDeletePlaylist,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = colors.errorContainer,
+                                contentColor = colors.onErrorContainer,
+                            ),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_delete_24),
+                                contentDescription = stringResource(R.string.delete),
+                            )
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = onEditPlaylist,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.85f),
+                                contentColor = colors.onSurface,
+                            ),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.baseline_edit_24),
+                                contentDescription = stringResource(R.string.edit),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        BottomSheetHandler()
+    }
+}
+
+@Preview(showBackground = true, widthDp = 420, heightDp = 300)
+@Composable
+private fun PlaylistSheetHeaderPreview() {
+    ComponentPreview {
+        PlaylistSheetHeader(
+            title = "收藏清单",
+            description = "稍后观看和收藏的视频",
+            coverItem = fakeHomePageVideos.first(),
+            selectionMode = false,
+            selectedCount = 0,
+            allSelected = false,
+            onToggleSelectAll = {},
+            onDownloadSelected = {},
+            onExitSelectionMode = {},
+            onEnterSelectionMode = {},
+            onDeletePlaylist = {},
+            onEditPlaylist = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 420, heightDp = 300)
+@Composable
+private fun PlaylistSheetHeaderSelectionPreview() {
+    ComponentPreview {
+        PlaylistSheetHeader(
+            title = "收藏清单",
+            description = "已选择 2 个视频",
+            coverItem = fakeHomePageVideos.first(),
+            selectionMode = true,
+            selectedCount = 2,
+            allSelected = false,
+            onToggleSelectAll = {},
+            onDownloadSelected = {},
+            onExitSelectionMode = {},
+            onEnterSelectionMode = {},
+            onDeletePlaylist = {},
+            onEditPlaylist = {},
+        )
     }
 }
