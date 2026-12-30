@@ -1356,4 +1356,14 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <plurals name="keyword_blocked_comments_count">
         <item quantity="other">%1$d 件のコメントをブロックしました</item>
     </plurals>
+    <string name="batch_download">一括ダウンロード</string>
+    <string name="batch_download_selected">%1$d 件選択中</string>
+    <string name="batch_download_quality_title">画質を選択（%1$d 件）</string>
+    <string name="batch_download_quality_highest">最高画質（自動）</string>
+    <string name="batch_download_start">ダウンロード開始</string>
+    <string name="batch_download_deselect_all">選択をすべて解除</string>
+    <string name="batch_download_enqueuing">ダウンロードキューに追加中（%1$d/%2$d）…</string>
+    <string name="batch_download_result">追加完了：新規 %1$d、スキップ %2$d、失敗 %3$d</string>
+    <string name="batch_download_already_running">別の一括ダウンロードをキューに追加中です。しばらくお待ちください</string>
+    <string name="batch_download_no_selection">ダウンロードする動画を選択してください</string>
 </resources>
